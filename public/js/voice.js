@@ -20,7 +20,7 @@ export class Voice {
     this.me = myId; this.names = new Map(players.map((p) => [p.id, p.name]));
     if (!on || !window.RTCPeerConnection) { for (const id of [...this.peers.keys()]) this.drop(id); this.changed(); return; }   // alone in the room: connections close, but the mic button keeps its state
     const want = new Set(players.map((p) => p.id).filter((id) => id !== myId));
-    for (const id of [...this.peers.keys()]) if (!want.has(id)) this.drop(id);
+    for (const id of [...this.peers.keys()]) if (!want.has(id)) { this.drop(id); if (this.tries) this.tries.delete(id); }   // v664: a new group = a fresh start for the retry counter
     (this.iceP || (this.iceP = this.loadIce())).then(() => { if (this.me !== myId) return; for (const id of want) if (this.names.has(id) && !this.peers.has(id)) this.connect(id); for (const id of want) this.replayEarly(id); this.changed(); });
     if (!this.timer) this.timer = setInterval(() => this.poll(), 140);
     this.changed();
@@ -155,10 +155,10 @@ export class Voice {
   closeAec() { const a = this.aec; if (!a) return; this.aec = null; try { a.track.enabled = false; a.track.stop(); } catch { /* ignore */ } try { a.node.disconnect(); } catch { /* ignore */ } try { a.ctx.close(); } catch { /* ignore */ } }
   // ---- who is talking (8 times a second, only reads a tiny buffer)
   lvl(an) { if (!an) return 0; const b = this.buf || (this.buf = new Uint8Array(128)); an.getByteTimeDomainData(b); let m = 0; for (let i = 0; i < b.length; i += 2) { const v = Math.abs(b[i] - 128); if (v > m) m = v; } return m; }
-  // v439: a connection that is still not up after 12 s is thrown away and made again (up to 3 times); only the offering side (lower id) does it, the other side follows by itself
+  // v439 (v664: no limit, slower and slower): a connection that is still not up after 12 s is thrown away and made again; only the offering side (lower id) does it, the other side follows by itself
   retryTick(now) {
     if (!this.tries) this.tries = new Map();
-    for (const [id, o] of [...this.peers]) { if (o.polite || o.pc.connectionState === 'connected' || now - o.born < 12000) continue; const t = this.tries.get(id) || 0; if (t >= 3) continue; this.tries.set(id, t + 1); this.drop(id); this.connect(id); }
+    for (const [id, o] of [...this.peers]) { const t = this.tries.get(id) || 0; if (o.polite || o.pc.connectionState === 'connected' || now - o.born < Math.min(12000 + t * 6000, 36000)) continue; this.tries.set(id, t + 1); this.drop(id); this.connect(id); }   // v664: never gives up (it stopped after 3 tries, then the line stayed dead for the whole lobby): 12 s, 18 s, 24 s ... then every 36 s
   }
   reset() { if (this.tries) this.tries.clear(); const ids = [...this.peers.keys()]; for (const id of ids) this.drop(id); this.iceP = null; this.err = ''; this.changed(); }
   poll() {

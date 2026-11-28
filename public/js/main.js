@@ -2813,6 +2813,7 @@ function onLobby(m) {
   stopJoin();
   const first = !app.room;
   const prev = app.room; app.room = m;
+  { const tm = new Map(); for (const t of (m.teams || [])) for (const id of (t.ids || [])) tm.set(id, t.id); for (const q of m.players) q.team = tm.has(q.id) ? tm.get(q.id) : null; }   /* v664 VOICE FIX: the lobby message lists the teams separately and the players carry no team, so voiceMates() thought everybody was ONE group while the server (v429) only relays voice inside a group: as soon as a team was made the connect messages between different groups were thrown away, the connections stayed stuck on 'new' and nobody heard anybody. Every player now carries his team id (null = main lobby). */
   voiceSync();
   if (race && race.multi) { // someone joined / left mid-session: just refresh the room data
     for (const p of m.players) if (p.id !== app.myId && !race.remotes.has(p.id) && (m.phase === 'race' || m.phase === 'countdown')) race.addRemote(p);
