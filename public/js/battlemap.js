@@ -449,9 +449,9 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       const g = new THREE.CylinderGeometry(p.r + 0.05, p.r + 0.05, ph, 24, 1, true, face - arc / 2, arc);   // open cylinder slice
       const m = new THREE.Mesh(g, pm); m.position.set(p.x, y0 + ph / 2, p.z); m.name = 'siloPhoto'; group.add(m); }
   }
-  /* v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
+  /* v672: the selfie photo was removed on Haris's request; only the rock photo stays (east + west). v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
   if (GOJRA && typeof document !== 'undefined') {
-    const PICS = [['models/props/edge-selfie.webp', 855 / 1100, [[0, -1], [0, 1]]], ['models/props/edge-rock.webp', 674 / 1100, [[1, 0], [-1, 0]]]];
+    const PICS = [['models/props/edge-rock.webp', 674 / 1100, [[1, 0], [-1, 0]]]];
     for (const [file, asp, sides] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
