@@ -490,6 +490,12 @@ function buildGojra() {
   { const M = GJ.mosque, mq = mk('mosque', M.x, M.z, M.w, M.d, 'S', { c: '#efe9d8', rc: '#2d6a4f', doors: [{ s: 'S', o: 0, w: 3.8, h: 3.6 }, { s: 'E', o: 0, w: 3.2, h: 3.0 }, { s: 'W', o: 0, w: 3.2, h: 3.0 }, { s: 'N', o: 0, w: 3.2, h: 3.0 }] });
     mq.mosque = true; mq.noLoot = false; mq.minarets = [[M.x - M.w / 2 - 2.2, M.z + M.d / 2 + 0.6], [M.x + M.w / 2 + 2.2, M.z + M.d / 2 + 0.6]];
     for (const [mx, mz] of mq.minarets) mq.solids.push({ x0: mx - 1.4, z0: mz - 1.4, x1: mx + 1.4, z1: mz + 1.4, y0: mq.fy - 1, y1: mq.fy + 24, k: 'prop' });
+    /* v674: the roof drum, the big dome and the four small corner domes are SOLID (a player on the roof / with the jetpack walked into the dome and saw its inside). The dome is a stack of thin slabs, each a few strips wide, that follow the sphere (r 7.4, 0.92 high) so nothing invisible sticks out far */
+    { const ry = mq.fy + mq.fh + 0.3, P = (x0, z0, x1, z1, y0, y1) => mq.solids.push({ x0, z0, x1, z1, y0, y1, k: 'prop' });
+      P(M.x - 8.2, M.z - 8.2, M.x + 8.2, M.z + 8.2, ry, ry + 1.4);
+      const R0 = 7.4, HD = 7.4 * 0.92, DH = 0.75, NS = 5; for (let h = 0; h < HD; h += DH) { const r = R0 * Math.sqrt(Math.max(0, 1 - (h / HD) * (h / HD))), y0 = ry + 1.4 + h, y1 = Math.min(ry + 1.4 + HD, y0 + DH); if (r < 0.4) break;
+        for (let i = 0; i < NS; i++) { const xa = -r + 2 * r * i / NS, xb = -r + 2 * r * (i + 1) / NS, nx = Math.min(Math.abs(xa), Math.abs(xb)), spans = xa < 0 && xb > 0, zh = Math.sqrt(Math.max(0, r * r - (spans ? 0 : nx * nx))); P(M.x + xa, M.z - zh, M.x + xb, M.z + zh, y0, y1); } }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const cx = M.x + sx * 8.6, cz = M.z + sz * 8.6; P(cx - 1.2, cz - 1.2, cx + 1.2, cz + 1.2, ry, ry + 1.1); P(cx - 1.0, cz - 1.0, cx + 1.0, cz + 1.0, ry + 1.1, ry + 2.3); } }
     GJ_INFO.mosque = mq; }
   { const Pq = GJ.police, pq = mk('office2', Pq.x, Pq.z, Pq.w, Pq.d, 'N', { c: '#e4e0cf', rc: '#4c5560' }); pq.police = true; GJ_INFO.police = pq; }
   // ---- the houses, flats and bazaar blocks along the streets
@@ -536,12 +542,14 @@ function buildGojra() {
     GJ_INFO.lots++;
   };
   /* v668 THE STONE TOWN: every plain house / duplex / flat / apartment block of the town (108 of the 120 lots) is replaced, on the same footprint, by a PUBG-style stone building with a clay or a flat roof and props on the roof; Sada Ghar (the clinic), the 20 shops, the shop / mall lots, the mosque and the police station stay as they were */
-  const STONE_C = ['#ffffff', '#fff4e0', '#f5e8d0', '#ece1cc', '#fbeacf', '#f0e3d3', '#e9e4da'], STONE_RC = ['#ffe6d6', '#f3cdb8', '#e9d2c6', '#ffe9dc', '#f0c9b0'];
+  const GRP_C = ['#ffffff', '#f3d0a8', '#d6e2c6', '#ecc2b2', '#cbd8e6', '#f0dc92'], STONE_C = ['#ffffff', '#fff4e0', '#f5e8d0', '#ece1cc', '#fbeacf', '#f0e3d3', '#e9e4da'], STONE_RC = ['#ffe6d6', '#f3cdb8', '#e9d2c6', '#ffe9dc', '#f0c9b0'];
   const stoneLot = (l) => {
     if (l.kind === 'shop' || l.kind === 'mall2') return l;
     const h = Math.abs(Math.floor(l.x * 7.3 + l.z * 13.1)), small = l.kind === 'house';
     const kind = small ? (h % 5 < 3 ? 'stoneh' : 'stonef') : l.kind === 'flat3' ? 'pubf3' : (h % 6 === 0 ? 'pubh' : h % 6 === 1 ? 'pub2' : 'pubf');
-    return { ...l, kind, pm: 's', wide: Math.abs(Math.floor(l.x * 3.7 + l.z * 5.3)) % 5 < 2, c: STONE_C[h % STONE_C.length], rc: STONE_RC[(h >> 2) % STONE_RC.length] };   // v669: 2 homes in 5 get the wide glass windows
+    /* v674: COLOUR GROUPS: every 45 m block of streets has its own gentle tint (the next block another one, never the same as its neighbour), plus a tiny per-house shade, so the stone town is not one flat colour but still looks like one town */
+    const gx = Math.floor((l.x + 600) / 45), gz = Math.floor((l.z + 600) / 45), grp = (gx * 2 + gz * 3) % GRP_C.length, sh = 0.95 + (h % 5) * 0.0125, base = GRP_C[grp], tint = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(base.slice(i, i + 2), 16) * sh)).toString(16).padStart(2, '0')).join('');
+    return { ...l, kind, pm: 's', wide: Math.abs(Math.floor(l.x * 3.7 + l.z * 5.3)) % 5 < 2, c: tint, rc: STONE_RC[(grp + (h % 2)) % STONE_RC.length] };   // v669: 2 homes in 5 get the wide glass windows
   };
   /* v668 PROPS ON THE FLAT ROOFS: two or three of air-conditioner / crates / drum / dish / aerial mast / stair hut, in spots that are not the stair opening, not the water tank and not the edge. Every one is a small solid (a jetpack landing cannot sink into it; a prop of 1.1 m or lower can be vaulted); pubgblock.js draws them from b.roofProps */
   const roofProps = (bb, l) => {

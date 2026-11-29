@@ -461,7 +461,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
         let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
         const arcAt = [0]; while (arc < LEN && r < 297.5) { const r2 = r + 0.5; arc += Math.hypot(0.5, hAt(r2, 0) - hAt(r, 0)); r = r2; arcAt.push(arc); }
         const nr = arcAt.length - 1, base = pos.length / 3;
-        for (let j = 0; j <= NV; j++) { const want = arcAt[nr] * j / NV; let k = 0; while (k < nr && arcAt[k + 1] < want) k++; const fr = k + (arcAt[k + 1] === arcAt[k] ? 0 : (want - arcAt[k]) / (arcAt[k + 1] - arcAt[k])), rr = R0 + fr * 0.5;
+        for (let j = 0; j <= NV; j++) { const want = arcAt[nr] * j / NV; let k = 0; while (k < nr - 1 && arcAt[k + 1] < want) k++; const fr = Math.min(nr, k + (arcAt[k + 1] === arcAt[k] ? 0 : (want - arcAt[k]) / (arcAt[k + 1] - arcAt[k]))), rr = R0 + fr * 0.5;   /* v674: k stops at nr-1 (a rounding error at the top row read arcAt[nr+1] = undefined: NaN vertices) */
           for (let i = 0; i <= NU; i++) { const t = (i / NU - 0.5) * WID; pos.push(ox * rr + tx0 * t, hAt(rr, t) + 2.4, oz * rr + tz0 * t); uv.push(i / NU, j / NV); } }
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a0 = base + j * (NU + 1) + i, b0 = a0 + 1, c0 = a0 + NU + 1, d0 = c0 + 1; idx.push(a0, b0, d0, a0, d0, c0); }
       }
