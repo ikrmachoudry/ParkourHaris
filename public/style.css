@@ -1920,3 +1920,36 @@ body.btn-edit #c-jetbtn { display: flex !important; pointer-events: auto !import
 .lchat-in button { border: 0; background: #f5b800; color: #111; font: 800 12px var(--ui, system-ui); padding: 0 12px; cursor: pointer; }
 @media (max-width: 700px), (max-height: 460px) { .lchat { top: 52px; width: min(280px, 58vw); } .lchat-log { height: min(150px, 34vh); } }
 @media (max-height: 800px) { .lchat-log { height: 150px; } }
+
+/* ================= v675 LOBBY HEADER ROW + short-screen fit =================
+   The lobby controls (mic / speaker, MUTE MUSIC, CHAT, SETTINGS) used to be fixed boxes of their own, so they piled up on each other, on the room code and on the players list. They now live in ONE flex row (#lobby-dock) that is part of the header, so they can never overlap; the chat panel opens under that row. */
+#s-lobby .lobby-top { align-items: center !important; flex-wrap: nowrap; gap: 8px !important; padding-right: 0; }
+body:not(.touch) #s-lobby .lobby-top { padding-right: 58px; }   /* the round fullscreen button sits at the top right of laptops */
+#s-lobby .lobby-top > .code-box { min-width: 0; flex: 0 1 auto; max-width: none !important; }
+#s-lobby #lobby-dock { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; position: relative; z-index: 70; pointer-events: auto; }
+body.in-lobby #lobby-dock > #vc, body.in-lobby #lobby-dock > #mm-btn, #s-lobby #lobby-dock > #b-lobby-set, #s-lobby #lobby-dock > #lchat-t { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important; z-index: auto !important; width: auto; flex: none; }
+body.in-lobby #lobby-dock > #vc { background: none !important; padding: 0 !important; border-radius: 0 !important; }
+body.in-lobby #lobby-dock #vc::before, body.in-lobby #lobby-dock #vc-list, body.in-lobby #lobby-dock #vc-mode, body.in-lobby #lobby-dock #vc-stat { display: none !important; }
+body.in-lobby #lobby-dock #vc-btns { gap: 6px; }
+body.in-lobby #lobby-dock #vc button { width: 34px; height: 34px; transform: none !important; }
+body.in-lobby #lobby-dock #vc button svg { width: 19px; height: 19px; }
+body.in-lobby #lobby-dock #vc-msg { top: calc(100% + 6px); left: auto; right: 0; z-index: 90; width: 190px; }
+#s-lobby #lobby-dock #lchat-t { font: 800 clamp(9px, 1.7vh, 11px)/1 var(--ui, system-ui, sans-serif) !important; letter-spacing: .12em !important; padding: clamp(6px, 1.4vh, 9px) 12px !important; border: 0 !important; border-radius: 0 !important; background: linear-gradient(180deg, rgba(60,66,76,.92), rgba(28,32,39,.95)) !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 3px 0 0 #d93a3a !important; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+#s-lobby #lobby-dock #lchat-t i { font-style: normal; background: #ef4444; border-radius: 9px; padding: 1px 6px; margin-left: 5px; font-size: 10px; }
+#s-lobby #lobby-dock #b-lobby-set { padding: clamp(6px, 1.4vh, 9px) 12px !important; font-size: clamp(9px, 1.7vh, 11px) !important; white-space: nowrap; }
+.lchat { top: 52px; right: max(8px, env(safe-area-inset-right)); width: min(300px, 50vw); z-index: 72; }
+.lchat-b { margin-top: 0; }
+@media (max-width: 700px) { #s-lobby .lobby-top { gap: 5px !important; } #s-lobby #lobby-dock { gap: 4px; } #s-lobby #lobby-dock #lchat-t, #s-lobby #lobby-dock #b-lobby-set, body.in-lobby #lobby-dock > #mm-btn { padding: 6px 8px !important; letter-spacing: .06em !important; } body.in-lobby #lobby-dock #vc button { width: 30px; height: 30px; } body.in-lobby #lobby-dock #vc-btns { gap: 4px; } }
+@media (max-height: 460px) { .lchat-log { height: min(120px, 30vh); } }
+/* the choose-player page: the whole card fits a short phone screen (landscape), CONTINUE never needs a scroll */
+@media (max-height: 460px) {
+  #s-profile .panel { margin-top: 38px; padding: 6px 12px 8px; max-height: calc(100vh - 44px); max-height: calc(100dvh - 44px); }
+  #s-profile .panel h2 { margin: 0 0 4px; font-size: clamp(13px, 3.2vh, 20px); } #s-profile .panel h2::after { margin-top: 4px; height: 2px; }
+  #s-profile .field { display: block; font-size: 9px; letter-spacing: .18em; } #s-profile .field input { padding: 4px 10px; font-size: clamp(13px, 2.8vh, 17px); margin-top: 2px; }
+  #s-profile .cards.chars { margin: 6px 0; gap: 6px; }
+  #s-profile .card { padding: 4px 3px 5px; } #s-profile .card img { max-height: clamp(44px, 17vh, 110px); } #s-profile .card b { font-size: clamp(8px, 1.8vh, 12px); letter-spacing: .1em; }
+  #s-profile .btn { padding: 7px 12px; } #s-profile .row.end { gap: 8px; }
+}
+@media (max-height: 330px) { #s-profile .panel { margin-top: 34px; } #s-profile .card img { max-height: clamp(36px, 15vh, 90px); } #s-profile .panel h2 { display: none; } }
+@media (max-width: 640px) { body.in-lobby #lobby-dock > #mm-btn { font-size: 0 !important; padding: 6px 8px !important; } body.in-lobby #lobby-dock > #mm-btn span { font-size: 13px; } #s-lobby .code-box { padding: 3px 8px; } #s-lobby .code-box span:first-child { font-size: 10px; } #s-lobby #lobby-code { font-size: 15px !important; letter-spacing: 2px !important; } #s-lobby #lobby-dock #lchat-t, #s-lobby #lobby-dock #b-lobby-set { letter-spacing: 0 !important; padding: 6px 7px !important; } }
+@media (max-height: 460px) { .lchat { left: 50%; right: auto; transform: translateX(-50%); width: clamp(200px, 40vw, 300px); } .lchat-log { height: min(100px, 28vh); } }   /* phones: the chat opens in the free middle (over the soldiers), never over a button */

@@ -47,7 +47,7 @@
         <button class="btn purple" id="b-settings">&#9881; SETTINGS</button>
       </div>
     </div>
-    <div class="verbadge">VERSION v674</div>
+    <div class="verbadge">VERSION v675</div>
     <div class="made">&copy; HARIS &bull; Punjabi GTA</div>
   </section>
 
@@ -110,7 +110,7 @@
     <div class="lobby-top">
       <h2 class="lobby-title">MAIN LOBBY</h2>
       <div class="code-box"><span>ROOM</span><b id="lobby-code" style="font-size:22px;letter-spacing:4px">----</b><span class="note" style="margin:0">Friends: MULTIPLAYER &rarr; type this name &rarr; JOIN ROOM</span><button class="btn small blue hidden" id="b-copy">COPY INVITE LINK</button></div>
-      <button class="btn grey small" id="b-lobby-set">&#9881; SETTINGS</button><button class="btn grey small" id="b-leave">LEAVE</button>
+      <div id="lobby-dock"><button type="button" id="lchat-t" class="btn small lchat-t">&#128172; CHAT <i id="lchat-n" style="display:none">0</i></button><button class="btn grey small" id="b-lobby-set">&#9881; SETTINGS</button></div><button class="btn grey small" id="b-leave">LEAVE</button>
     </div>
     <div class="lobby-bottom">
       <div class="lobby-block"><h3>Players <em id="lobby-count">1/3</em></h3><div id="lobby-scroll"><div id="lobby-players" class="slots"></div><div id="lobby-teams" style="display:none"></div></div><button class="btn small pink" id="b-tdroid" style="display:none;width:100%;margin:6px 0 0">MY OWN TEAM + INTELLIDROID (AI TEAMMATE)</button><div id="lobby-tbar" style="display:none"><input id="lobby-tname" class="name-in" type="text" maxlength="12" placeholder="TEAM NAME" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:58%;box-sizing:border-box;font-size:16px"><button class="btn small green" id="b-tcreate">CREATE TEAM</button></div></div>
@@ -118,7 +118,7 @@
       <div class="lobby-block" id="lobby-level-block"><h3>Level <em id="lobby-level-note"></em></h3><div id="lobby-levels" class="cards levels small"></div></div>
       <div class="lobby-block start"><div class="dsel" id="lobby-dsel" style="display:none"><span>BOT DIFFICULTY (host)</span><button data-d="easy">EASY</button><button data-d="medium">MEDIUM</button><button data-d="hard">HARD</button></div><div id="lobby-dnote" class="note" style="display:none;font-weight:800"></div><button class="btn small blue" id="b-shuffle" style="display:none">SHUFFLE TEAMS</button><button class="btn big green" id="b-start"><b>START</b></button><div id="lobby-hint" class="note"></div></div>
     </div>
-    <div id="lchat" class="lchat"><button type="button" id="lchat-t" class="lchat-t">&#128172; CHAT <i id="lchat-n" style="display:none">0</i></button><div class="lchat-b" id="lchat-b"><div id="lchat-log" class="lchat-log"></div><div class="lchat-in"><input id="lchat-i" type="text" maxlength="120" placeholder="Type a message..." autocomplete="off" enterkeyhint="send"><button type="button" id="lchat-s">SEND</button></div></div></div>
+    <div id="lchat" class="lchat"><div class="lchat-b" id="lchat-b"><div id="lchat-log" class="lchat-log"></div><div class="lchat-in"><input id="lchat-i" type="text" maxlength="120" placeholder="Type a message..." autocomplete="off" enterkeyhint="send"><button type="button" id="lchat-s">SEND</button></div></div></div>
   </section>
 
   <!-- ============ HUD ============ -->

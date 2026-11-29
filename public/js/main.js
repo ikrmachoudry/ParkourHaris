@@ -315,7 +315,7 @@ class Stage {
     if (this.pods) for (const pd of this.pods) pd.visible = this.mode !== 'lobby' && !pvOn;
     if (this.floorM) { const lob = this.mode === 'lobby'; this.floorM.visible = this.ringM.visible = this.decalM.visible = !pvOn && !lob; this.sky.visible = this.water.visible = !pvOn && !lob; this.lbg.visible = lob; this.pdisc.visible = pvOn; this.ambient.points.visible = !pvOn; this.scene.background = pvOn ? PV_BG : lob ? (app.combat ? this.lobbyBg.jang : this.lobbyBg.gta) : this.bgNormal; }
     if (pvOn) { this.updatePreview(dt, cam); return; }
-    if (this.mode === 'lobby') { cam.position.set(Math.sin(this.t * 0.3) * 0.5, 1.4, 5.3); cam.lookAt(0, 0.8, 0); }   // v200: the lobby: everybody stands close and BIG, no podium
+    if (this.mode === 'lobby') { cam.position.set(Math.sin(this.t * 0.3) * 0.5, 1.4, 5.3); cam.lookAt(0, window.innerHeight < 460 ? 1.15 : 0.8, 0); }   // v200: the lobby: everybody stands close and BIG, no podium
     else {    cam.position.set(Math.sin(this.t * 0.25) * 1.8 + this.camX, 2.9 + Math.sin(this.t * 0.4) * 0.15, 10.5); cam.lookAt(this.camX, 1.9, 0);}
     this.sky.position.copy(cam.position);
     this.water.material.uniforms.time.value = this.t;
@@ -2487,7 +2487,13 @@ function show(name) {
   if (name === 'cmb' && stage) { try { stage.setTitle(app.char); stage.setPreview(app.char, app.skin); } catch (e) { /* stage not ready */ } }   /* v574: the combat menu shows YOUR player on the left, the buttons on the right (like the choose-player page) */
   app.screen = name; document.body.classList.toggle('in-lobby', name === 'lobby'); try { voiceUI(); } catch (e) { /* voice not ready yet */ }
   try { musicBtn(name); } catch (e) { /* noop */ }
+  try { lobbyDock(name === 'lobby'); } catch (e) { /* noop */ }
 }
+/* v675 ONE HEADER ROW in the lobby: the mic / speaker box and the MUTE MUSIC button used to float at fixed spots of their own and piled up on SETTINGS, CHAT and the players list. In the lobby they now sit IN the header row (next to CHAT and SETTINGS) and go back to the page when you leave, so no page keeps a button that belongs to another page */
+function lobbyDock(on) { const d = $('lobby-dock'); if (!d) return; const vc = document.getElementById('vc'), mm = document.getElementById('mm-btn');
+  if (on) { if (vc && vc.parentNode !== d) d.insertBefore(vc, d.firstChild); if (mm && mm.parentNode !== d) d.insertBefore(mm, $('lchat-t')); }
+  else { if (vc && vc.parentNode === d) document.body.appendChild(vc); if (mm && mm.parentNode === d) document.body.appendChild(mm); }
+  if (on) setTimeout(lobbyChatPlace, 30); }
 // v357: the MUTE MUSIC button (title, character select, lobby and the other menu pages; laptop + phone). It only stops the background music: sound effects, the team mic and the speaker are separate and never touched.
 // v402: a button that answers a finger on touchend itself (phones: the game's look / joystick handlers swallow the later click) and a mouse click, never twice
 const tapBtn = (el, fn) => { let t0 = 0; const run = (e) => { e.preventDefault(); e.stopPropagation(); const n = performance.now(); if (n - t0 < 400) return; t0 = n; fn(e); }; el.addEventListener('touchend', run, { passive: false }); el.addEventListener('click', run); };
@@ -2846,10 +2852,13 @@ function renderTeams(m) {
 }
 /* v672 MAIN LOBBY CHAT: text only, everybody in the room (any team) while the room is in the lobby; the server drops it once a match starts */
 const lchat = { n: 0, room: null, init: false };
+function lobbyChatPlace() { const box = $('lchat'), d = $('lobby-dock'); if (!box || !d) return; const r = d.getBoundingClientRect(); box.style.top = Math.round(Math.max(r.bottom, 40) + 6) + 'px';
+  if (window.innerHeight < 460) { const bl = document.querySelectorAll('#s-lobby .lobby-bottom .lobby-block'); if (bl.length > 1) { const L0 = bl[0].getBoundingClientRect().right + 8, R0 = bl[bl.length - 1].getBoundingClientRect().left - 8, w = Math.max(190, Math.min(300, R0 - L0)); box.style.width = w + 'px'; box.style.left = Math.round(L0 + Math.max(0, (R0 - L0 - w) / 2)) + 'px'; box.style.right = 'auto'; box.style.transform = 'none'; return; } }
+  box.style.left = box.style.right = box.style.width = box.style.transform = ''; }   /* v675: on a phone the chat opens in the free middle between the players box and the start box, so it never covers a button */
 function lobbyChatInit() {
   if (lchat.init) return; const t = $('lchat-t'), i = $('lchat-i'), sb = $('lchat-s'), box = $('lchat'); if (!t || !i || !sb || !box) return; lchat.init = true;
   const open = (on) => { box.classList.toggle('open', on); if (on) { lchat.n = 0; $('lchat-n').style.display = 'none'; const l = $('lchat-log'); l.scrollTop = l.scrollHeight; } };
-  t.addEventListener('click', () => { A.initAudio(); open(!box.classList.contains('open')); });
+  t.addEventListener('click', () => { A.initAudio(); lobbyChatPlace(); open(!box.classList.contains('open')); }); window.addEventListener('resize', lobbyChatPlace);
   const send = () => { const x = i.value.replace(/\s+/g, ' ').trim(); if (!x || !app.net || !app.net.connected) return; app.net.send({ t: 'lchat', x: x.slice(0, 120) }); i.value = ''; };
   sb.addEventListener('click', send); i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter') { e.preventDefault(); send(); } });
   i.addEventListener('keyup', (e) => e.stopPropagation()); if (innerWidth >= 1100 && innerHeight >= 600) box.classList.add('open');
