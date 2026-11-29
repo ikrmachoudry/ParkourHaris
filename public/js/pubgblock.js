@@ -141,6 +141,10 @@ export function pubgHouse(b, B, q) {
     if (o.k !== 'win') continue;
     const alongX = o.s === 'N' || o.s === 'S', sg = o.s === 'N' || o.s === 'W' ? -1 : 1, f = (alongX ? b.d : b.w) / 2 * sg, ex = alongX ? b.x + o.c : b.x + f, ez = alongX ? b.z + f : b.z + o.c, ya = fy + o.y0, yb = fy + o.y1, hw = o.hw, zo = sg * 0.36;
     const box = (xa, ya_, za, xb, yb_, zb, col) => { if (alongX) B.box('trim', ex + xa, ya_, ez + zo + za, ex + xb, yb_, ez + zo + zb, col, 0); else B.box('trim', ex + zo + za, ya_, ez + xa, ex + zo + zb, yb_, ez + xb, col, 0); };
+    if (o.wide) {   // v669 wide glass window: a slim aluminium frame, one centre mullion and a transom, no iron bars
+      const al = '#5d6166'; box(-hw, ya, -0.03, -hw + 0.07, yb, 0.03, al); box(hw - 0.07, ya, -0.03, hw, yb, 0.03, al); box(-hw, yb - 0.07, -0.03, hw, yb, 0.03, al); box(-0.035, ya, -0.03, 0.035, yb, 0.03, al); box(-hw, yb - 0.55, -0.02, hw, yb - 0.5, 0.02, al);
+      box(-hw - 0.12, ya - 0.08, -0.06 * sg - 0.02, hw + 0.12, ya, 0.16 * sg, '#f2efe6'); continue;
+    }
     for (let i = 0; i < nb; i++) { const xx = -hw + 0.08 + (2 * hw - 0.16) * i / (nb - 1); box(xx - 0.018, ya, -0.018, xx + 0.018, yb, 0.018, iron); }
     box(-hw, (ya + yb) / 2 - 0.02, -0.02, hw, (ya + yb) / 2 + 0.02, 0.02, iron);
     box(-hw - 0.22, ya - 0.1, -0.06 * sg - 0.02, hw + 0.22, ya, 0.2 * sg, '#f2efe6');   // sill

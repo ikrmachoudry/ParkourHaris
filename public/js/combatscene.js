@@ -1233,7 +1233,9 @@ export class CombatScene {
   }
   hurtPv(m) { if (!this.on || this.hp <= 0 || this.deadT > 0 || this.dropping) return; this.lastBy = m.from; this.lastByW = m.w || ''; this.lastByAt = performance.now(); { const g = this.mates.get(m.from); this.hurt(Math.max(0, Math.min(250, +m.d || 0)), g && g.has ? g.x : undefined, g && g.has ? g.z : undefined, (m.z | 0) & 3); } }   // v246: shot by a player of the other team
   onKillCredit() { this.kills++; this.stRec('ply', this.myW); this.R.toast && this.R.toast('ENEMY DOWN'); this.hitX(true); this.feed('YOU', this.wName(this.myW), 'ENEMY PLAYER', true); }
-  melee(x, z, fx, fz, reach, kind) { if (!this.active) return 0; const dm = kind === 'bat' ? 55 : kind === 'kick' ? 30 : 22; return this.sim.melee(x - CMB.x, z - CMB.z, fx, fz, reach, dm); }
+  melee(x, z, fx, fz, reach, kind) { if (!this.active) return 0;
+    if (this.glass) { const bd = this.R.me && this.R.me.body, by = bd && bd.y != null ? bd.y : cmbH(x - CMB.x, z - CMB.z); this.glass.seg(x - CMB.x, by + 1.1, z - CMB.z, x - CMB.x + fx * (reach + 0.5), by + 1.0, z - CMB.z + fz * (reach + 0.5)); }   /* v669: a bat swing / kick / punch shatters the window glass in front of you (the way out of a closed room) */
+    const dm = kind === 'bat' ? 55 : kind === 'kick' ? 30 : 22; return this.sim.melee(x - CMB.x, z - CMB.z, fx, fz, reach, dm); }
   blast(x, z, r) {
     if (!this.active) return; this.sim.blast(x - CMB.x, z - CMB.z, r, 3.2);
   }

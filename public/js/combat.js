@@ -147,7 +147,8 @@ const OPP = { N: 'S', S: 'N', W: 'E', E: 'W' };
 function buildSolids(o) {
   const nfl = o.fl || 1, fh = o.fh, top = nfl * fh + (nfl - 1) * SL, fy = o.fy, out = [], hx = o.w / 2, hz = o.d / 2, openings = [];
   const wall = (x0, z0, x1, z1, y0, y1, k = 'wall') => out.push({ x0: o.x + x0, z0: o.z + z0, x1: o.x + x1, z1: o.z + z1, y0: fy + y0, y1: fy + y1, k });
-  const W = o.win || {};
+  let W = o.win || {};
+  if (o.wide && W.ww && !o.civic) W = { ...W, ww: 2.6, y0: 0.2, y1: Math.min(fh - 0.45, 2.5), gap: Math.max(W.gap, 5.6) };   /* v669 WIDE GLASS WINDOWS: a 2.6 m window with a 0.2 m sill (0.55 m upstairs): shoot the glass out, then walk or jump through */
   /* v343 STAIRS (building-code numbers: flight flush against its wall, a banister on every OPEN side, a guard round the opening in the floor above). 'rail' solids are body-only blockers (bullets / camera ignore them). o.flights / o.guards tell battlemap.js what to draw. */
   const RT = 0.08, RH = 1.2, GH = 1.1; o.flights = []; o.guards = [];
   const flightRail = (ax, a0, tr, n, dir, l0, sw, yb, stp, flushLo, flushHi) => {   // steps run along ax from a0 (dir > 0: step i = a0 + i*tr, dir < 0: a0 - (i+1)*tr), lane l0..l0+sw, tread i top = yb + (i+1)*stp
@@ -169,8 +170,8 @@ function buildSolids(o) {
       const cs = s === 'S' && W.csS, n = cs ? cs.length : Math.floor((len - 3.2) / W.gap) + 1;
       for (let i = 0; i < n; i++) {
         const c = cs ? cs[i] : -(n - 1) * W.gap / 2 + i * W.gap; if (cols.some((q) => Math.abs(q.c - c) < q.hw + W.ww / 2 + 0.7)) continue;
-        const holes = []; for (let f = 0; f < nfl; f++) holes.push([f * (fh + SL) + W.y0, f * (fh + SL) + W.y1]);
-        cols.push({ c, hw: W.ww / 2, holes }); for (const [a, b] of holes) openings.push({ s, c, hw: W.ww / 2, y0: a, y1: b, k: 'win' });
+        const holes = []; for (let f = 0; f < nfl; f++) holes.push([f * (fh + SL) + (o.wide && f > 0 ? 0.55 : W.y0), f * (fh + SL) + W.y1]);
+        cols.push({ c, hw: W.ww / 2, holes }); for (const [a, b] of holes) openings.push({ s, c, hw: W.ww / 2, y0: a, y1: b, k: 'win', ...(o.wide ? { wide: 1 } : {}) });
       }
     }
     cols.sort((a, b) => a.c - b.c);
@@ -314,7 +315,7 @@ let RA_N = 0;
 function mk(kind, x, z, w, d, front, ov = {}) {
   if (ov.fy === undefined) { for (let k = 0; k < 30; k++) { const q = roadClear(x, z, w, d); if (!q) break; x += q[0]; z += q[1]; x = Math.round(x * 2) / 2; z = Math.round(z * 2) / 2; } }   /* v255: a road never runs through a room: a building that sits on a road is moved sideways until it is clear (rect to road centre line >= half road + 2.5 m) */
   const K = KIND[kind], rr = RB, fy = ov.fy !== undefined ? ov.fy : Math.round(rawH(x, z) * 10) / 10;
-  const o = { kind, x, z, w, d, front, fy, fh: ov.fh || K.fh, fl: K.fl || 1, win: ov.win === null ? null : (ov.win || K.win), roof: K.roof, fur: K.fur, c: ov.c || WALLS[Math.floor(rr() * WALLS.length)], rc: ov.rc || ROOFS[Math.floor(rr() * ROOFS.length)], noWin: ov.noWin || [] };
+  const o = { kind, x, z, w, d, front, fy, fh: ov.fh || K.fh, fl: K.fl || 1, win: ov.win === null ? null : (ov.win || K.win), roof: K.roof, fur: K.fur, c: ov.c || WALLS[Math.floor(rr() * WALLS.length)], rc: ov.rc || ROOFS[Math.floor(rr() * ROOFS.length)], noWin: ov.noWin || [], wide: ov.wide };
   if ((K.fl || 1) === 1 && !ov.stair && !ov.stair2 && !ov.roofStair && !ov.stairAlong && !ov.inner && !ov.tank && !ov.bay && ov.roofAcc !== null && w >= 8 && d >= 8 && o.fh + SL < 6 && ROOF_ACC_KINDS.includes(kind)) {   /* v493: about half of the ordinary one-storey buildings get the tested U-stair up to a flat roof terrace with a parapet: you can climb up and shoot from the roof (four of every five houses; shops and barracks always) */
     const always = kind === 'shop' || kind === 'barracks' || kind === 'warehouse' || kind === 'school' || kind === 'church';
     if (ov.roofAcc || always || (RA_N++ % 5 !== 4)) { o.roofAcc = true; o.roof = 'flat'; }
@@ -527,6 +528,7 @@ function buildGojra() {
       ov.doors = doors; if (bal.length) { ov.balc = bal; ov.udoors = ud; }
       ov.fh = K.fh + [0, 0.2, 0.4, -0.1][Math.floor(RG() * 4)];
     } else if (l.kind === 'house' || l.kind === 'stoneh' || l.kind === 'stonef') { ov.part = RG() < 0.6 ? undefined : null; }
+    if (l.wide) ov.wide = 1;
     const bb = mk(l.kind, l.x, l.z, l.w, l.d, l.front, ov); if (l.pm) { bb.pub = 1; bb.pm = l.pm; }
     if ((l.kind === 'pubf' || l.kind === 'pubf3' || l.kind === 'stonef') && !bb.roofHole) {   /* v650: a flat roof nobody climbs to by stairs carries a water tank on a brick stand in one back corner (solid, so a jetpack landing cannot sink into it) */
       const sx = Math.floor(l.x) % 2 ? 1 : -1, tz = OPPS[l.front] === 'N' ? -1 : OPPS[l.front] === 'S' ? 1 : (Math.floor(l.z) % 2 ? 1 : -1), tx = bb.x + sx * (bb.w / 2 - 2.4), tzz = bb.z + tz * (bb.d / 2 - 2.4), ry = bb.fy + bb.top + SL;
@@ -539,7 +541,7 @@ function buildGojra() {
     if (l.kind === 'shop' || l.kind === 'mall2') return l;
     const h = Math.abs(Math.floor(l.x * 7.3 + l.z * 13.1)), small = l.kind === 'house';
     const kind = small ? (h % 5 < 3 ? 'stoneh' : 'stonef') : l.kind === 'flat3' ? 'pubf3' : (h % 6 === 0 ? 'pubh' : h % 6 === 1 ? 'pub2' : 'pubf');
-    return { ...l, kind, pm: 's', c: STONE_C[h % STONE_C.length], rc: STONE_RC[(h >> 2) % STONE_RC.length] };
+    return { ...l, kind, pm: 's', wide: Math.abs(Math.floor(l.x * 3.7 + l.z * 5.3)) % 5 < 2, c: STONE_C[h % STONE_C.length], rc: STONE_RC[(h >> 2) % STONE_RC.length] };   // v669: 2 homes in 5 get the wide glass windows
   };
   /* v668 PROPS ON THE FLAT ROOFS: two or three of air-conditioner / crates / drum / dish / aerial mast / stair hut, in spots that are not the stair opening, not the water tank and not the edge. Every one is a small solid (a jetpack landing cannot sink into it; a prop of 1.1 m or lower can be vaulted); pubgblock.js draws them from b.roofProps */
   const roofProps = (bb, l) => {
@@ -585,6 +587,8 @@ function build() {
   /* v358 CAMERA PANES: every window opening gets an invisible sheet that only the third-person CAMERA collides with (the player / bullets / grenades still pass the opening as before). Standing at a wall with your back to a window used to put the camera THROUGH the window = you saw the inside of the room (PUBG: the camera never leaves the outside through a window) */
   const cbucket = new Map();
   for (const b of BUILDINGS) for (const op of b.openings || []) { if (op.k !== 'win') continue; const [aX, sg] = SIDES[op.s], fx = sg * (aX ? b.d / 2 : b.w / 2), T2 = TH / 2 + 0.05, s = aX ? { x0: b.x + op.c - op.hw - 0.05, x1: b.x + op.c + op.hw + 0.05, z0: b.z + fx - T2, z1: b.z + fx + T2 } : { x0: b.x + fx - T2, x1: b.x + fx + T2, z0: b.z + op.c - op.hw - 0.05, z1: b.z + op.c + op.hw + 0.05 }; s.y0 = b.fy + op.y0 - 0.05; s.y1 = b.fy + op.y1 + 0.05; s.k = 'wall'; s.pane = 1;
+    if (op.wide) { s.k = 'glass'; s.y0 = b.fy + op.y0; s.y1 = b.fy + op.y1; s.oy0 = s.y0; s.oy1 = s.y1; op.glass = s; addS(s); }   /* v669: an unbroken wide pane stops the BODY (not bullets, see rayWalls); Glass.shatter() opens it */
+
     for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j; let a = cbucket.get(k); if (!a) cbucket.set(k, a = []); a.push(s); } }
   // furniture inside the rooms (bigger things are solid cover; the loot spots keep away from all of it)
   const furn = (b) => {
@@ -917,6 +921,7 @@ export function rayWalls(L, x, z, dx, dz, len, hy = 1.3, yAbs, yAt) {   /* v614:
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       const key = i * 4099 + j; if (seen.has(key)) continue; seen.add(key); const a = L.bucket.get(key); if (!a) continue;
       for (let ai = 0; ai < a.length; ai++) { const s = a[ai];
+        if (s.k === 'glass') continue;   // v669: a bullet flies through window glass (client: Glass.seg shatters it); only the body is stopped
         const rf = s.k === 'roof' || s.k === 'floor';
         if (yAt) { if (!rf && (s.y1 < rlo - 0.2 || s.y0 > rhi + 0.2)) continue; } else if (rf || s.y1 < y - 0.2 || s.y0 > y + 0.2 || (s.vault && y > s.y1 - 0.3)) continue;   /* v493: a roof parapet / low rail (the 'vault' pieces, 1.1 m) is shot OVER by anyone standing or crouching behind it - before, a standing shooter (gun at 1.3 m) was blocked by the 1.1 m parapet and nobody on a rooftop could hit anything */   /* v444: 0.2 (was 0.4): a window sill (0.95 m) no longer eats the shots of a crouching player */
         let t0 = 0, t1 = best; if (Math.abs(dx) < 1e-9) { if (x < s.x0 || x > s.x1) continue; } else { let p = (s.x0 - x) / dx, q = (s.x1 - x) / dx; if (p > q) { const w = p; p = q; q = w; } t0 = Math.max(t0, p); t1 = Math.min(t1, q); }
@@ -956,7 +961,7 @@ export function shotClear(L, ax, az, bx, bz, ay, by, h0 = 1.3, h1 = 1.3, noGroun
     const t = Math.min(1, k * ST / d), px = ax + dx * t, pz = az + dz * t, ci = Math.floor(px / B), cj = Math.floor(pz / B);
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       const key = i * 4099 + j; if (seen.has(key)) continue; seen.add(key); const a = L.bucket.get(key); if (!a) continue;
-      for (let ai = 0; ai < a.length; ai++) { const s = a[ai];
+      for (let ai = 0; ai < a.length; ai++) { const s = a[ai]; if (s.k === 'glass') continue;   // v669: window glass does not stop shots
         let t0 = 0, t1 = 1;
         if (Math.abs(dx) < 1e-9) { if (ax < s.x0 || ax > s.x1) continue; } else { let p = (s.x0 - ax) / dx, q = (s.x1 - ax) / dx; if (p > q) { const w = p; p = q; q = w; } if (p > t0) t0 = p; if (q < t1) t1 = q; }
         if (t0 > t1) continue;
