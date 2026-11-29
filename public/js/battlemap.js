@@ -451,11 +451,11 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   }
   /* v672: the selfie photo was removed on Haris's request; only the rock photo stays (east + west). v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
   if (GOJRA && typeof document !== 'undefined') {
-    const PICS = [['models/props/edge-rock.webp', 674 / 1100, [[1, 0], [-1, 0]]]];
+    const PICS = [['models/props/edge-rock2.webp', 1000 / 854, [[1, 0], [-1, 0]]]];   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
     for (const [file, asp, sides] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const pos = [], uv = [], idx = [], NU = 8, NV = 20, LEN = 56, WID = LEN * asp;
+      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 56, WID = LEN * asp;
       for (const [ox, oz] of sides) {
         const tx0 = -oz, tz0 = ox, R0 = 266, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
         let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
