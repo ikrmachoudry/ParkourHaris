@@ -449,6 +449,26 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       const g = new THREE.CylinderGeometry(p.r + 0.05, p.r + 0.05, ph, 24, 1, true, face - arc / 2, arc);   // open cylinder slice
       const m = new THREE.Mesh(g, pm); m.position.set(p.x, y0 + ph / 2, p.z); m.name = 'siloPhoto'; group.add(m); }
   }
+  /* v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
+  if (GOJRA && typeof document !== 'undefined') {
+    const PICS = [['models/props/edge-selfie.webp', 855 / 1100, [[0, -1], [0, 1]]], ['models/props/edge-rock.webp', 674 / 1100, [[1, 0], [-1, 0]]]];
+    for (const [file, asp, sides] of PICS) {
+      const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
+      const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const pos = [], uv = [], idx = [], NU = 8, NV = 20, LEN = 56, WID = LEN * asp;
+      for (const [ox, oz] of sides) {
+        const tx0 = -oz, tz0 = ox, R0 = 266, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
+        let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
+        const arcAt = [0]; while (arc < LEN && r < 297.5) { const r2 = r + 0.5; arc += Math.hypot(0.5, hAt(r2, 0) - hAt(r, 0)); r = r2; arcAt.push(arc); }
+        const nr = arcAt.length - 1, base = pos.length / 3;
+        for (let j = 0; j <= NV; j++) { const want = arcAt[nr] * j / NV; let k = 0; while (k < nr && arcAt[k + 1] < want) k++; const fr = k + (arcAt[k + 1] === arcAt[k] ? 0 : (want - arcAt[k]) / (arcAt[k + 1] - arcAt[k])), rr = R0 + fr * 0.5;
+          for (let i = 0; i <= NU; i++) { const t = (i / NU - 0.5) * WID; pos.push(ox * rr + tx0 * t, hAt(rr, t) + 2.4, oz * rr + tz0 * t); uv.push(i / NU, j / NV); } }
+        for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a0 = base + j * (NU + 1) + i, b0 = a0 + 1, c0 = a0 + NU + 1, d0 = c0 + 1; idx.push(a0, b0, d0, a0, d0, c0); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const m = new THREE.Mesh(g, mat); m.name = 'edgePhoto'; m.frustumCulled = false; m.renderOrder = 1; group.add(m);
+    }
+  }
   /* v644: the PUBG-style houses' furniture = real CC0 models (kit.glb) scaled into the same boxes the solids use; anything the kit could not provide falls back to the plain box furniture above */
   const KD = { Sofa_01: [1.57, 0.8, 0.65], painted_wooden_table: [2.41, 0.96, 1.14], painted_wooden_chair_01: [0.43, 0.96, 0.54], painted_wooden_cabinet: [1.19, 1.18, 0.62], painted_wooden_nightstand: [0.5, 0.62, 0.51], Television_01: [0.6, 0.46, 0.47], cardboard_box_01: [0.38, 0.34, 0.51], barrel_stove: [0.59, 0.85, 0.59], propane_tank: [0.34, 0.55, 0.34] };
   const kb = (n, p, y, w, h, d, ry) => { const k = KD[n]; return placeKit(n, p.x, y, p.z, w / k[0], h / k[1], d / k[2], ry); };
