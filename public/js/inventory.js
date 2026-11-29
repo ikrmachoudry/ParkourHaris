@@ -1,5 +1,5 @@
 // The backpack screen of the match: the hands (1 bat + 2 guns) on the left, the backpack items on the right.
-// Tap an item (or its green USE button) to use it (heal / throw / zoom), tap a gun (or its USE button) to hold it, DROP to leave it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
+// Tap an item (or its green USE button) to use it (heal / throw / zoom), tap a gun (or its USE button) to hold it; ONLY the red DROP button (kept well apart from USE, v677) leaves it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
 import { WEAPONS } from './economy.js';
 
 export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3 };
@@ -20,6 +20,7 @@ const ITEMS = [
 ];
 const GUN_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 RIFLE', shotgun: 'SHOTGUN', ak: 'AK-47', ak49: 'AK-49', sniper: 'SNIPER RIFLE' };
 
+const BTNS = (use) => '<span class="iv-btns"><button type="button" class="iv-use">' + use + '</button><span class="iv-sep"></span><button type="button" class="iv-drop" aria-label="Drop"><b>\u2193</b> DROP</button></span>';   /* v677: USE (green, filled) | divider | DROP (red outline, small) */
 const pic = (cs, k, fb) => { const u = cs.icon && cs.icon(k); return u ? '<img alt="" src="' + u + '">' : fb; };
 export class Inventory {
   constructor(cs) { this.cs = cs; this.el = null; this.btn = null; this.open = false; }
@@ -30,6 +31,18 @@ export class Inventory {
     el.innerHTML = '<div class="iv-box"><div class="iv-h"><b>BACKPACK</b><span class="iv-cap"></span><button type="button" class="iv-x" aria-label="Close">✕</button></div><div class="iv-cols"><div class="iv-col iv-hands"><h4>IN YOUR HANDS</h4><div class="iv-list" data-l="hands"></div></div><div class="iv-col"><h4>ITEMS</h4><div class="iv-list" data-l="items"></div></div></div><div class="iv-hint">TAB = open / close • F first aid • P pain pills • A adrenaline • S smoke • O molotov • G grenade • V armor • H helmet • B binoculars</div></div>';
     el.addEventListener('pointerdown', (e) => { if (e.target === el) { e.preventDefault(); this.toggle(false); } });
     el.querySelector('.iv-x').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(false); });
+    /* v677: ONE delegated TAP handler (acts on finger-UP, only if the finger did not slide): scrolling the list with a finger that started on a button used to USE / DROP the item at once, and the rows are rebuilt while the bag is open so per-row handlers could be lost mid-tap */
+    let dn = null;
+    el.addEventListener('pointerdown', (e) => { const t = e.target, row = t && t.closest ? t.closest('.iv-row[data-a]') : null; dn = row ? { x: e.clientX, y: e.clientY, row, drop: !!t.closest('.iv-drop'), use: !!t.closest('.iv-use') } : null; if (row) e.preventDefault(); });
+    el.addEventListener('pointercancel', () => { dn = null; });
+    el.addEventListener('pointerup', (e) => {
+      const d = dn; dn = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || !this.open) return; e.preventDefault();
+      const t = e.target, endDrop = !!(t && t.closest && t.closest('.iv-drop')); if (d.drop !== endDrop) return;   /* pressed on DROP and lifted elsewhere (or the other way round): nothing happens */
+      const cs = this.cs, R = cs.R, a = d.row.dataset.a, id = d.row.dataset.id;
+      if (a === 'gun') { if (d.drop) { cs.dropGun(id); return; } R.equip(id); if (d.use) { this.toggle(false); return; } this.render(); }
+      else if (a === 'fist') { R.equip('fist'); this.render(); }
+      else if (a === 'item') { if (d.drop) { cs.dropItem(id); return; } cs.useItem(id); this.render(); }
+    });
     document.body.appendChild(el); this.el = el;
   }
   bag() {   // the round bag button next to the map buttons
@@ -47,16 +60,16 @@ export class Inventory {
     const hands = this.el.querySelector('[data-l="hands"]'), items = this.el.querySelector('[data-l="items"]'); hands.innerHTML = ''; items.innerHTML = '';
     const gs = cs.guns(); for (let i = 0; i < 2; i++) {
       const w = gs[i], row = document.createElement('div'); row.className = 'iv-row' + (w ? '' : ' empty') + (w && R.weapon === w ? ' sel' : '');
-      if (w) { row.innerHTML = '<i>' + pic(cs, w, '🔫') + '</i><div><b>' + GUN_NAME[w] + '</b><small>' + (cb.mag[w] | 0) + ' / ' + (cb.ammo[w] | 0) + ' ammo</small></div><span class="iv-btns"><button type="button" class="iv-use">' + (R.weapon === w ? 'IN HAND' : 'USE') + '</button><button type="button" class="iv-drop">DROP</button></span>'; row.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.classList.contains('iv-drop')) { cs.dropGun(w); return; } R.equip(w); if (e.target.classList.contains('iv-use')) { this.toggle(false); return; } this.render(); }); }   /* v671: USE button = take the gun in hand and close the bag */
+      if (w) { row.dataset.a = 'gun'; row.dataset.id = w; row.innerHTML = '<i>' + pic(cs, w, '🔫') + '</i><div><b>' + GUN_NAME[w] + '</b><small>' + (cb.mag[w] | 0) + ' / ' + (cb.ammo[w] | 0) + ' ammo</small></div>' + BTNS(R.weapon === w ? 'IN HAND' : 'USE'); }   /* v671: USE = take the gun in hand and close the bag; v677: tap the row = hold it, USE = hold + close, DROP is a separate outlined button far from USE */
       else row.innerHTML = '<i>🔫</i><div><b>GUN SLOT ' + (i + 1) + '</b><small>empty</small></div>';
       hands.appendChild(row);
     }
-    { const row = document.createElement('div'); row.className = 'iv-row' + (!R.weapon ? ' sel' : ''); row.innerHTML = '<i>✊</i><div><b>FISTS</b><small>punch / kick</small></div>'; row.addEventListener('pointerdown', (e) => { e.preventDefault(); R.equip('fist'); this.render(); }); hands.appendChild(row); }
+    { const row = document.createElement('div'); row.className = 'iv-row' + (!R.weapon ? ' sel' : ''); row.dataset.a = 'fist'; row.innerHTML = '<i>✊</i><div><b>FISTS</b><small>punch / kick</small></div>'; hands.appendChild(row); }
     let used = 0;
     for (const it of ITEMS) {
       const n = cs.count(it.k); used += n; const row = document.createElement('div'); row.className = 'iv-row item' + (n > 0 ? '' : ' empty') + (it.k === 'scope' && R.telescope ? ' sel' : '');
-      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + it.info + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? '<span class="iv-btns"><button type="button" class="iv-use">USE</button><button type="button" class="iv-drop">DROP</button></span>' : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
-      row.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.classList && e.target.classList.contains('iv-drop')) { e.stopPropagation(); cs.dropItem(it.k); return; } cs.useItem(it.k); this.render(); }); items.appendChild(row);
+      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + it.info + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? BTNS('USE') : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
+      row.dataset.a = 'item'; row.dataset.id = it.k; items.appendChild(row);
     }
     this.el.querySelector('.iv-cap').textContent = used + ' items';
   }

@@ -39,7 +39,7 @@ export class Glass {
   // every pane whole again (a new match)
   reset() {
     if (!this.panesM) return;
-    for (const p of this.panes) { p.broken = false; if (p.solid) { p.solid.y0 = p.solid.oy0; p.solid.y1 = p.solid.oy1; } _q.setFromAxisAngle(_up, p.alongX ? 0 : Math.PI / 2); _p.set(p.cx, (p.y0 + p.y1) / 2, p.cz); _s.set(p.hw * 2, p.y1 - p.y0, 1); _m.compose(_p, _q, _s); this.panesM.setMatrixAt(p.i, _m); for (let k = 0; k < TEETH; k++) this.teeth.setMatrixAt(p.i * TEETH + k, ZERO); }
+    for (const p of this.panes) { p.broken = false; if (p.solid) { p.solid.y0 = p.solid.oy0; p.solid.y1 = p.solid.oy1; if (p.solid._ws) p.solid._ws.active = true; } _q.setFromAxisAngle(_up, p.alongX ? 0 : Math.PI / 2); _p.set(p.cx, (p.y0 + p.y1) / 2, p.cz); _s.set(p.hw * 2, p.y1 - p.y0, 1); _m.compose(_p, _q, _s); this.panesM.setMatrixAt(p.i, _m); for (let k = 0; k < TEETH; k++) this.teeth.setMatrixAt(p.i * TEETH + k, ZERO); }
     for (const s of this.sh) { s.on = false; } for (let i = 0; i < this.S; i++) this.shardM.setMatrixAt(i, ZERO);
     this.panesM.instanceMatrix.needsUpdate = true; this.teeth.instanceMatrix.needsUpdate = true; this.shardM.instanceMatrix.needsUpdate = true; this.live = 0; this.nBroken = 0;
   }
@@ -68,7 +68,7 @@ export class Glass {
     return n;
   }
   shatter(p, hx, hy, hz, dirx, dirz, spd) {
-    p.broken = true; this.nBroken++; if (p.solid) { p.solid.y0 = -9999; p.solid.y1 = -9998; }   // v669: the hole is open to walk / jump through
+    p.broken = true; this.nBroken++; if (p.solid) { p.solid.y0 = -9999; p.solid.y1 = -9998; if (p.solid._ws) p.solid._ws.active = false; }   // v669: the hole is open to walk / jump through (v677: ...for the PLAYER's world copy too)
     this.panesM.setMatrixAt(p.i, ZERO); this.panesM.instanceMatrix.needsUpdate = true;
     // the jagged teeth left in the frame: along the sill (pointing up) and from the lintel (pointing down)
     const h = p.y1 - p.y0; _yq.setFromAxisAngle(_up, p.alongX ? 0 : Math.PI / 2);
