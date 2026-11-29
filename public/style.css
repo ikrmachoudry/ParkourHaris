@@ -745,6 +745,7 @@ body.touch #c-jump { display: none !important; }
 #c-inv .iv-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; } #c-inv .iv-row b { font-size: 14px; letter-spacing: .5px; } #c-inv .iv-row small { font-size: 11px; opacity: .7; }
 #c-inv .iv-row em { font-style: normal; font-weight: 800; font-size: 18px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; } #c-inv .iv-row em u { text-decoration: none; font-size: 10px; opacity: .6; margin-top: 3px; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; padding: 1px 5px; }
 #c-inv .iv-drop { border: 0; border-radius: 8px; background: #b91c1c; color: #fff; font-weight: 800; font-size: 12px; padding: 8px 10px; cursor: pointer; }
+#c-inv .iv-btns { display: flex; gap: 5px; align-items: center; } #c-inv .iv-use { border: 0; border-radius: 8px; background: #15803d; color: #fff; font-weight: 800; font-size: 12px; padding: 8px 10px; cursor: pointer; }
 #c-inv .iv-hint { margin-top: 8px; font-size: 11px; opacity: .55; text-align: center; }
 @media (max-width: 700px) { #c-inv .iv-cols { flex-direction: column; } #c-inv .iv-hint { display: none; } }
 @media (max-height: 460px) { #c-inv .iv-row { padding: 5px 8px; } #c-inv .iv-row > i { font-size: 20px; } #c-inv .iv-box { padding: 8px 10px; } #c-bag { top: 140px; width: 50px; height: 50px; font-size: 24px; } }
@@ -1903,3 +1904,5 @@ body.btn-edit.btn-edit.jang-mode:not(.jang-fight) #c-bag { display: grid !import
 
 /* v661: the JET button (touch) joins the button editor */
 body.btn-edit #c-jetbtn { display: flex !important; pointer-events: auto !important; touch-action: none !important; outline: 2px dashed #ffd23f; outline-offset: 2px; z-index: 300 !important; }
+/* v671 USE + DROP buttons: stacked and compact on phones in landscape so both always fit in the two-column item grid */
+@media (max-height: 460px) { #c-inv .iv-btns { flex-direction: column; gap: 4px; } #c-inv .iv-use, #c-inv .iv-drop { padding: 6px 9px; font-size: 11px; min-width: 58px; } #c-inv .iv-list[data-l="items"] { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; } #c-inv .iv-row { gap: 6px; } #c-inv .iv-row > i { width: 40px !important; } #c-inv .iv-row > i img { width: 40px !important; } }

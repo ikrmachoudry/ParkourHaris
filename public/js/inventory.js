@@ -1,5 +1,5 @@
 // The backpack screen of the match: the hands (1 bat + 2 guns) on the left, the backpack items on the right.
-// Tap an item to use it (heal / throw / zoom), tap a gun to hold it, DROP to leave it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
+// Tap an item (or its green USE button) to use it (heal / throw / zoom), tap a gun (or its USE button) to hold it, DROP to leave it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
 import { WEAPONS } from './economy.js';
 
 export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3 };
@@ -47,7 +47,7 @@ export class Inventory {
     const hands = this.el.querySelector('[data-l="hands"]'), items = this.el.querySelector('[data-l="items"]'); hands.innerHTML = ''; items.innerHTML = '';
     const gs = cs.guns(); for (let i = 0; i < 2; i++) {
       const w = gs[i], row = document.createElement('div'); row.className = 'iv-row' + (w ? '' : ' empty') + (w && R.weapon === w ? ' sel' : '');
-      if (w) { row.innerHTML = '<i>' + pic(cs, w, '🔫') + '</i><div><b>' + GUN_NAME[w] + '</b><small>' + (cb.mag[w] | 0) + ' / ' + (cb.ammo[w] | 0) + ' ammo</small></div><button type="button" class="iv-drop">DROP</button>'; row.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.classList.contains('iv-drop')) { cs.dropGun(w); return; } R.equip(w); this.render(); }); }
+      if (w) { row.innerHTML = '<i>' + pic(cs, w, '🔫') + '</i><div><b>' + GUN_NAME[w] + '</b><small>' + (cb.mag[w] | 0) + ' / ' + (cb.ammo[w] | 0) + ' ammo</small></div><span class="iv-btns"><button type="button" class="iv-use">' + (R.weapon === w ? 'IN HAND' : 'USE') + '</button><button type="button" class="iv-drop">DROP</button></span>'; row.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.classList.contains('iv-drop')) { cs.dropGun(w); return; } R.equip(w); if (e.target.classList.contains('iv-use')) { this.toggle(false); return; } this.render(); }); }   /* v671: USE button = take the gun in hand and close the bag */
       else row.innerHTML = '<i>🔫</i><div><b>GUN SLOT ' + (i + 1) + '</b><small>empty</small></div>';
       hands.appendChild(row);
     }
@@ -55,7 +55,7 @@ export class Inventory {
     let used = 0;
     for (const it of ITEMS) {
       const n = cs.count(it.k); used += n; const row = document.createElement('div'); row.className = 'iv-row item' + (n > 0 ? '' : ' empty') + (it.k === 'scope' && R.telescope ? ' sel' : '');
-      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + it.info + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? '<button type="button" class="iv-drop">DROP</button>' : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
+      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + it.info + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? '<span class="iv-btns"><button type="button" class="iv-use">USE</button><button type="button" class="iv-drop">DROP</button></span>' : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
       row.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.classList && e.target.classList.contains('iv-drop')) { e.stopPropagation(); cs.dropItem(it.k); return; } cs.useItem(it.k); this.render(); }); items.appendChild(row);
     }
     this.el.querySelector('.iv-cap').textContent = used + ' items';
