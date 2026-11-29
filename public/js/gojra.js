@@ -136,7 +136,7 @@ const BLK = {
   ],
   clutter: [['barrel', 222.4, -137.6], ['barrel', 222.9, -136.7], ['crate', 222.2, -122.6, 0.3], ['cbox', 222.6, -121.6, 0.5], ['crate', 222.3, -106.8, 0.1], ['barrel', 222.5, -105.8], ['barrel', 233.0, -137.6], ['crate', 233.1, -120.6, 0.5], ['gas', 233.0, -119.7], ['crate', 232.9, -105.6, 0], ['cbox', 233.2, -104.6, 1.1]],   // v644: [kind, x, z, turn] crates / barrels / gas bottles / boxes in the alleys beside the street (solid, drawn from the real models)
   barriers: [[225.2, -91.2, 'x'], [227.5, -91.2, 'x'], [229.8, -91.2, 'x'], [226.2, -124, 'x'], [229, -121.2, 'x'], [224.6, -141.5, 'z'], [230.6, -104, 'z']],   // [x, z, long side along 'x' or 'z']
-  walls: [[205, -153, 205.4, -146.5, 1.9], [205, -142, 205.4, -131.5, 1.5], [205, -113, 205.4, -102, 1.4], [251, -152, 251.4, -139, 1.8], [251, -135, 251.4, -121.5, 1.3], [251, -116, 251.4, -105, 2.0], [251, -100, 251.4, -91, 1.5]],   // broken concrete yard walls [x0, z0, x1, z1, height]; the gaps line up with the lane and the back doors
+  walls: [],   /* v668: the little broken yard walls round the PUBG houses are gone (user: they clipped at the doors); the broken stone walls are now the free-standing ruins below (GJ.ruins) */   // was: [x0, z0, x1, z1, height]   // broken concrete yard walls [x0, z0, x1, z1, height]; the gaps line up with the lane and the back doors
   sheds: [[201.7, -129.5, 4.4, 3.4, 'x', 2.5], [246.5, -88, 4.4, 3.2, 'x', 2.4]],   // corrugated sheds [x, z, w, d, -, height]
   poles: [[232.6, -153], [232.6, -131], [232.6, -109], [232.6, -93]],
   tarps: [[248.8, -131, 3.4, 3.0], [202.6, -108, 3.4, 3.0]],   // blue tarps on four posts, 2.6 m up
@@ -151,7 +151,7 @@ const CN = {
   ],
   clutter: [['barrel', 206.75, -178.5], ['barrel', 207.4, -179.2], ['crate', 222.3, -178.6, 0.4], ['cbox', 222.9, -179.4, 0.8], ['crate', 235.7, -180.5, 0.2], ['gas', 248.3, -179.2], ['barrel', 248.8, -178.4], ['crate', 262.9, -176.6, 0.6], ['crate', 205.3, -143.8, 0.3], ['barrel', 205.9, -143.0]],
   barriers: [[266.2, -162.6, 'z'], [266.2, -160, 'z'], [266.2, -157.4, 'z'], [210, -186.5, 'x']],
-  walls: [[193, -184.4, 197.5, -184, 1.8], [201.2, -184.4, 211.5, -184, 1.4], [215.5, -184.4, 226.2, -184, 1.9], [231, -184.4, 240.5, -184, 1.3], [245, -184.4, 252.4, -184, 1.7], [256.6, -184.4, 262, -184, 1.5]],
+  walls: [],   // v668: gone (see the street block)
   sheds: [[221.5, -187.2, 4.4, 3.4, 'x', 2.5]],
   poles: [[206.75, -165.5], [222.25, -165.5], [235.75, -165.5], [248.25, -165.5], [263, -165.5]],
   tarps: [],
@@ -221,7 +221,46 @@ export function makeStreet(blocked, ground) {
   return out;
 }
 
+/* v668 BROKEN STONE WALLS (user: 'make broken walls with some cracks in it'): free-standing remains of old yard walls behind / beside some of the stone houses. Pure data: every wall is a row of
+   stone chunks of different height (a jagged, broken top, one end knocked down to a stub) 0.45 m thick, plus a few fallen blocks and crack marks. combat.js calls it once all buildings and props exist,
+   gives every chunk a collision box (a chunk of 1.3 m or lower can be vaulted) and battlemap.js (pubgblock.js) draws them. makeRuins(blocked, ground): blocked(x, z, r) = a solid within r. */
+export function makeRuins(blocked, ground) {
+  const out = { chunks: [], rubble: [], cracks: [] };
+  let sd = 668013; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const flat = (x, z) => !ground || (Math.abs(ground(x + 2, z) - ground(x - 2, z)) < 0.6 && Math.abs(ground(x, z + 2) - ground(x, z - 2)) < 0.6);
+  const OPP = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] };   // the direction to the back of a building that faces N / S / E / W
+  const wall = (cx, cz, alongX, L, hmax) => {   // one wall piece centred on (cx, cz); returns false when anything is in the way
+    const n = Math.max(3, Math.round(L / 0.95)), cw = L / n, T = 0.45, x0 = alongX ? cx - L / 2 : cx - T / 2, z0 = alongX ? cz - T / 2 : cz - L / 2;
+    for (let i = 0; i <= n; i++) { const px = alongX ? x0 + cw * i : cx, pz = alongX ? cz : z0 + cw * i; if (blocked(px, pz, 1.5) || !flat(px, pz)) return false; }
+    if (rectRoadGap(alongX ? x0 : x0, z0, alongX ? x0 + L : x0 + T, alongX ? z0 + T : z0 + L, null) < 3.2) return false;
+    const stubEnd = rnd() < 0.5 ? 0 : n - 1, ridge = rnd(), pieces = [];
+    for (let i = 0; i < n; i++) {
+      const dEnd = Math.abs(i - stubEnd), k = Math.min(1, 0.28 + dEnd * 0.3), jag = 0.55 + 0.45 * rnd(), wob = 0.5 + 0.5 * Math.sin(i * 1.7 + ridge * 6), h = Math.max(0.3, hmax * Math.min(1, k) * (0.6 * jag + 0.4 * wob));
+      if (dEnd >= 2 && rnd() < 0.16) continue;   // a missing chunk: a gap you can walk through
+      const ca = (alongX ? x0 : z0) + cw * i, cb = ca + cw - 0.03, ch = Math.round(h * 20) / 20;
+      pieces.push(alongX ? [ca, z0, cb, z0 + T, ch, rnd() < 0.3 ? 'c' : 's'] : [x0, ca, x0 + T, cb, ch, rnd() < 0.3 ? 'c' : 's']);
+    }
+    if (pieces.length < 3 || !pieces.some((q) => q[4] >= 1.3)) return false;
+    out.chunks.push(...pieces);
+    const tall = pieces.filter((q) => q[4] > 0.9);
+    for (let c = 0; c < 3 && tall.length; c++) { const q = tall[Math.floor(rnd() * tall.length)], sd2 = rnd() < 0.5 ? 1 : -1; out.cracks.push([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2, alongX ? 0 : sd2, alongX ? sd2 : 0, q[4], rnd(), alongX ? T / 2 : T / 2]); }
+    for (let r = 0; r < 3; r++) { const f = rnd(), side = rnd() < 0.5 ? 1 : -1, rx = alongX ? x0 + L * f : cx + side * (T / 2 + 0.5 + rnd() * 0.5), rz = alongX ? cz + side * (T / 2 + 0.5 + rnd() * 0.5) : z0 + L * f; if (!blocked(rx, rz, 0.5)) out.rubble.push([rx, rz, 0.28 + rnd() * 0.3, rnd() * 3]); }
+    return true;
+  };
+  let made = 0;
+  for (const l of GJ_LOTS) {
+    if (made >= 44) break;
+    if (l.kind === 'shop' || l.kind === 'mall2') continue;
+    if (rnd() > 0.6) continue;
+    const bv = OPP[l.front], hmax = 2.1 + rnd() * 1.0, L = 4.5 + rnd() * 3.5, sideShift = (rnd() - 0.5) * 3;
+    const alongX = l.front === 'N' || l.front === 'S', off = (alongX ? l.d : l.w) / 2 + 2.9, tx = alongX ? 1 : 0, tz = alongX ? 0 : 1;
+    if (wall(l.x + bv[0] * off + tx * sideShift, l.z + bv[1] * off + tz * sideShift, alongX, L, hmax)) made++;
+  }
+  return out;
+}
+
 export const GJ = {
+  ruins: null,   // v668: filled by combat.js (makeRuins) once the solids exist
   street: null,   // v652: filled by combat.js (makeStreet) once the solids exist
   roads: GJ_ROADS, lots: GJ_LOTS, clinic: CLINIC, shops: SHOPS, park: PARK, police: POLICE, mosque: MOSQUE, signs: SIGNS, named: NAMED, XC, ZC,
   block: BLK, cine: CN, grass: GRASS, parkAt, grassAt, urbanAt, inPark, grounds: GROUNDS, smallPark: SMALLPARK, path: PATH, yard: YARD,

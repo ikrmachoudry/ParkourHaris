@@ -10,7 +10,7 @@ export const cmbInside = (x, z) => Math.abs(x - CMB.x) < CMB.half + 14 && Math.a
 const H = CMB.half;
 import { makeZone, zoneAt, airPoint, airLand } from './zone.js';
 import { GOJRA } from './mapid.js';
-import { GJ, makeStreet } from './gojra.js';   /* v633: the Gojra map's data (roads, park, trees, lots, signs); only used when GOJRA */
+import { GJ, makeStreet, makeRuins } from './gojra.js';   /* v633: the Gojra map's data (roads, park, trees, lots, signs); only used when GOJRA */
 
 const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -136,6 +136,9 @@ const KIND = {
   pubf: { fh: 3.1, fl: 2, win: { ww: 1.7, y0: 0.9, y1: 2.3, gap: 3.9 }, fur: 'home', roof: 'flat' },
   pubf3: { fh: 3.1, fl: 3, win: { ww: 1.6, y0: 0.9, y1: 2.3, gap: 3.8 }, fur: 'home', roof: 'flat' },
   pubh: { fh: 3.1, fl: 2, win: { ww: 1.5, y0: 0.9, y1: 2.3, gap: 3.8 }, fur: 'home', roof: 'hip' },
+  /* v668 STONE ROOMS (Gojra): the plain houses of the town are one-storey STONE rooms in the PUBG style: stoneh = clay-tile pitched roof, stonef = flat roof with props on it */
+  stoneh: { fh: 3.0, win: { ww: 1.3, y0: 1.0, y1: 2.2, gap: 4.0 }, fur: 'home', roof: 'gable' },
+  stonef: { fh: 3.0, win: { ww: 1.3, y0: 1.0, y1: 2.2, gap: 4.0 }, fur: 'home', roof: 'flat' },
 };
 const SIDES = { N: [true, -1], S: [true, 1], W: [false, -1], E: [false, 1] };
 const OPP = { N: 'S', S: 'N', W: 'E', E: 'W' };
@@ -321,7 +324,7 @@ function mk(kind, x, z, w, d, front, ov = {}) {
   o.doors = ov.doors || [{ s: front, o: big ? 0 : Math.round((rr() - 0.5) * len * 0.4 * 2) / 2, w: dwid, h: dh }];
   if (!ov.doors && !ov.noBack && len >= 8) o.doors.push({ s: OPP[front], o: big ? 0 : Math.round((rr() - 0.5) * (alongX ? w : d) * 0.4), w: big ? 3.4 : 3.4, h: 2.5 });
   if (!ov.doors && (big || kind === 'school') && (alongX ? d : w) >= 12) o.doors.push({ s: alongX ? 'W' : 'N', o: 0, w: 3.4, h: 2.5 });
-  if ((kind === 'house' || kind === 'cabin') && w >= 10 && ov.part !== null) o.part = { ax: 'z', pos: Math.round((rr() - 0.5) * w * 0.3), gap: Math.round((rr() - 0.5) * 3) };
+  if ((kind === 'house' || kind === 'cabin' || kind === 'stoneh' || kind === 'stonef') && w >= 10 && ov.part !== null) o.part = { ax: 'z', pos: Math.round((rr() - 0.5) * w * 0.3), gap: Math.round((rr() - 0.5) * 3) };
   if (kind === 'apart' || kind === 'barracks' || kind === 'school') o.part = o.part || undefined;
   if (kind === 'barracks') o.part = { ax: 'z', pos: 0, gap: 0 };
   if (ov.stair) o.stair = ov.stair;
@@ -523,14 +526,37 @@ function buildGojra() {
       if (!(ov.stairAlong && alongX) && !backBlocked) { const [A2, B2] = range(OPPS[l.front]); if (B2 - A2 >= 0) doors.push({ s: OPPS[l.front], o: Math.round((A2 + RG() * (B2 - A2)) * 2) / 2, w: 3.0, h: 2.5 }); }
       ov.doors = doors; if (bal.length) { ov.balc = bal; ov.udoors = ud; }
       ov.fh = K.fh + [0, 0.2, 0.4, -0.1][Math.floor(RG() * 4)];
-    } else if (l.kind === 'house') { ov.part = RG() < 0.6 ? undefined : null; }
+    } else if (l.kind === 'house' || l.kind === 'stoneh' || l.kind === 'stonef') { ov.part = RG() < 0.6 ? undefined : null; }
     const bb = mk(l.kind, l.x, l.z, l.w, l.d, l.front, ov); if (l.pm) { bb.pub = 1; bb.pm = l.pm; }
-    if ((l.kind === 'pubf' || l.kind === 'pubf3') && !bb.roofHole) {   /* v650: a flat roof nobody climbs to by stairs carries a water tank on a brick stand in one back corner (solid, so a jetpack landing cannot sink into it) */
+    if ((l.kind === 'pubf' || l.kind === 'pubf3' || l.kind === 'stonef') && !bb.roofHole) {   /* v650: a flat roof nobody climbs to by stairs carries a water tank on a brick stand in one back corner (solid, so a jetpack landing cannot sink into it) */
       const sx = Math.floor(l.x) % 2 ? 1 : -1, tz = OPPS[l.front] === 'N' ? -1 : OPPS[l.front] === 'S' ? 1 : (Math.floor(l.z) % 2 ? 1 : -1), tx = bb.x + sx * (bb.w / 2 - 2.4), tzz = bb.z + tz * (bb.d / 2 - 2.4), ry = bb.fy + bb.top + SL;
       bb.tankAt = { x: tx, z: tzz }; bb.solids.push({ x0: tx - 0.9, x1: tx + 0.9, z0: tzz - 0.9, z1: tzz + 0.9, y0: ry, y1: ry + 2.2, k: 'prop' }); }
     GJ_INFO.lots++;
   };
-  for (const l of GJ.lots) doLot(l);
+  /* v668 THE STONE TOWN: every plain house / duplex / flat / apartment block of the town (108 of the 120 lots) is replaced, on the same footprint, by a PUBG-style stone building with a clay or a flat roof and props on the roof; Sada Ghar (the clinic), the 20 shops, the shop / mall lots, the mosque and the police station stay as they were */
+  const STONE_C = ['#ffffff', '#fff4e0', '#f5e8d0', '#ece1cc', '#fbeacf', '#f0e3d3', '#e9e4da'], STONE_RC = ['#ffe6d6', '#f3cdb8', '#e9d2c6', '#ffe9dc', '#f0c9b0'];
+  const stoneLot = (l) => {
+    if (l.kind === 'shop' || l.kind === 'mall2') return l;
+    const h = Math.abs(Math.floor(l.x * 7.3 + l.z * 13.1)), small = l.kind === 'house';
+    const kind = small ? (h % 5 < 3 ? 'stoneh' : 'stonef') : l.kind === 'flat3' ? 'pubf3' : (h % 6 === 0 ? 'pubh' : h % 6 === 1 ? 'pub2' : 'pubf');
+    return { ...l, kind, pm: 's', c: STONE_C[h % STONE_C.length], rc: STONE_RC[(h >> 2) % STONE_RC.length] };
+  };
+  /* v668 PROPS ON THE FLAT ROOFS: two or three of air-conditioner / crates / drum / dish / aerial mast / stair hut, in spots that are not the stair opening, not the water tank and not the edge. Every one is a small solid (a jetpack landing cannot sink into it; a prop of 1.1 m or lower can be vaulted); pubgblock.js draws them from b.roofProps */
+  const roofProps = (bb, l) => {
+    const R = seeded(Math.floor(Math.abs(l.x) * 31 + Math.abs(l.z) * 17) + 668), ry = bb.fy + bb.top + SL, hx = bb.w / 2, hz = bb.d / 2, want = bb.w * bb.d > 150 ? 3 : 2, list = [], TYPES = [['ac', 1.0, 0.7, 0.95, 1], ['ac', 1.0, 0.7, 0.95, 1], ['crate', 1.0, 1.0, 0.95, 1], ['drum', 0.7, 0.7, 0.95, 1], ['dish', 0.5, 0.5, 1.6, 0], ['mast', 0.3, 0.3, 3.4, 0], ['hut', 2.2, 2.2, 2.3, 0]];
+    const H = bb.roofHole, T = bb.tankAt;
+    for (let tries = 0; tries < 40 && list.length < want; tries++) {
+      const ty = TYPES[Math.floor(R() * TYPES.length)], [k, w, d, h, vt] = ty; if (k === 'hut' && (bb.roofHole || list.some((q) => q.k === 'hut') || bb.w < 9.5 || bb.d < 8.5)) continue;
+      const lx = (R() * 2 - 1) * (hx - 1.7 - w / 2), lz = (R() * 2 - 1) * (hz - 1.7 - d / 2), x = bb.x + lx, z = bb.z + lz;
+      if (H && lx > H.x0 - 2.4 - w / 2 && lx < H.x1 + 2.4 + w / 2 && lz > H.z0 - 2.4 - d / 2 && lz < H.z1 + 2.4 + d / 2) continue;
+      if (T && Math.abs(x - T.x) < 2.3 + w / 2 && Math.abs(z - T.z) < 2.3 + d / 2) continue;
+      if (list.some((q) => Math.abs(q.x - x) < 2.3 + (q.w + w) / 4 && Math.abs(q.z - z) < 2.3 + (q.d + d) / 4)) continue;
+      const ry2 = k === 'hut' ? 0 : Math.floor(R() * 4) * Math.PI / 2 + (R() - 0.5) * 0.5; list.push({ k, x, z, w, d, h, ry: ry2 });
+      bb.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: ry, y1: ry + h, k: 'prop', vault: vt && h <= 1.1 ? 1 : 0 });
+    }
+    bb.roofProps = list;
+  };
+  for (const l of GJ.lots) { const sl = stoneLot(l); doLot(sl); if (sl !== l) { const bb = BUILDINGS[BUILDINGS.length - 1]; if (bb.roof === 'flat') roofProps(bb, l); } }
   /* v643 the PUBG-style street block: eight two-storey houses built exactly like the town's lots (gojra.js has the data) */
   for (const [x, z, w, d, front, c, pm, rc] of GJ.block.houses) doLot({ kind: 'pub2', x, z, w, d, front, c, rc, pm, i: -1 });
   /* v650 CINEMA ROAD: houses with different exteriors all along the road (gable / gable end to the road / hip roof / flat roof / three storeys), built after everything else so no earlier random number moves */
@@ -577,7 +603,7 @@ function build() {
       for (const dr of b.doors) { const al = dr.s === 'N' || dr.s === 'S', sg = dr.s === 'N' || dr.s === 'W' ? -1 : 1, ex = al ? dr.o : sg * (b.w / 2 - 1.8), ez = al ? sg * (b.d / 2 - 1.8) : dr.o; if (Math.abs(x - ex) < w / 2 + 1.9 && Math.abs(z - ez) < d / 2 + 1.9) return; }
       for (const dr of b.udoors || []) { const al = dr.s === 'N' || dr.s === 'S', sg = dr.s === 'N' || dr.s === 'W' ? -1 : 1, ex = al ? dr.o : sg * (b.w / 2 - 1.8), ez = al ? sg * (b.d / 2 - 1.8) : dr.o; if (fl > 0 && Math.abs(x - ex) < w / 2 + 1.5 && Math.abs(z - ez) < d / 2 + 1.5) return; }
       if (b.partDoor) { const p = b.partDoor; if (p.ax === 'z' ? (Math.abs(x - p.pos) < w / 2 + 1.5 && Math.abs(z - p.gap) < d / 2 + 2.2) : (Math.abs(z - p.pos) < d / 2 + 1.5 && Math.abs(x - p.gap) < w / 2 + 2.2)) return; if (p.ax === 'z' && Math.abs(x - p.pos) < w / 2 + 0.3) return; }
-      const it = { x: b.x + x, z: b.z + z, y: fy + fl * (b.fh + SL), w, d, h, c, k }; if (b.pub) { it.pub = 1; if (ry) it.ry = ry; } props.push(it); if (solid && h > 0.45) addS({ x0: it.x - w / 2, z0: it.z - d / 2, x1: it.x + w / 2, z1: it.z + d / 2, y0: it.y, y1: it.y + h, k: 'prop' });
+      const it = { x: b.x + x, z: b.z + z, y: fy + fl * (b.fh + SL), w, d, h, c, k }; if (b.pub) { if (b.pm !== 's' || Math.abs(Math.floor(b.x * 7.3 + b.z * 13.1)) % 8 === 0) it.pub = 1; /* v668: only about one stone house in eight gets the heavy real-model furniture (sofas, TVs, beds are ~6000 triangles a house); the others get plain boxes, so 108 houses do not lag the game */ if (ry) it.ry = ry; } props.push(it); if (solid && h > 0.45) addS({ x0: it.x - w / 2, z0: it.z - d / 2, x1: it.x + w / 2, z1: it.z + d / 2, y0: it.y, y1: it.y + h, k: 'prop' });
     };
     const f = b.fur;
     if (f === 'home' && b.pub) {   /* v644 PUBG-STYLE HOUSE: a living room + kitchen downstairs, two bedrooms upstairs (real CC0 models, drawn by battlemap.js; solid like the old furniture, the loot spots keep away) */
@@ -774,6 +800,9 @@ function build() {
       for (const [x0, z0, x1, z1, h] of BK.walls) S3(x0, z0, x1, z1, h, h <= 1.3);
       for (const [x, z, w, d, , h] of BK.sheds) S3(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h, 0);
       for (const [x, z] of BK.poles) S3(x - 0.14, z - 0.14, x + 0.14, z + 0.14, 11, 0); }
+    /* v668 BROKEN STONE WALLS: free-standing ruins of old yard walls behind some stone houses (gojra.js makeRuins; pubgblock.js draws them): every chunk is a collision box, one of 1.3 m or lower can be vaulted */
+    GJ.ruins = makeRuins((x, z, r) => solids.some((q) => q.x1 > x - r && q.x0 < x + r && q.z1 > z - r && q.z0 < z + r && q.y1 - q.y0 > 0.2), cmbH);
+    for (const [x0, z0, x1, z1, h] of GJ.ruins.chunks) { const gy = cmbH((x0 + x1) / 2, (z0 + z1) / 2); addS({ x0, z0, x1, z1, y0: gy - 0.5, y1: gy + h, k: 'prop', vault: h <= 1.3 ? 1 : 0 }); }
     const PK = GJ.park; for (let i = 0; i < 16; i++) { const a = i * 0.3927 + 0.2, bx = PK.x + Math.cos(a) * PK.rx * 0.72, bz = PK.z + Math.sin(a) * PK.rz * 0.72, al = Math.abs(Math.cos(a)) > 0.7, it = { x: bx, z: bz, y: cmbH(bx, bz), w: al ? 0.5 : 1.8, d: al ? 1.8 : 0.5, h: 0.9, c: '#6a4a30', k: 'bench' }; props.push(it); addS({ x0: it.x - it.w / 2, z0: it.z - it.d / 2, x1: it.x + it.w / 2, z1: it.z + it.d / 2, y0: it.y, y1: it.y + 0.9, k: 'prop' }); }
   }
   // concrete instead of boulders: jersey barriers, blocks and slabs in clusters (cover everywhere)

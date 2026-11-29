@@ -11,7 +11,7 @@ import { IGPU } from './gpuinfo.js';
 import { GOJRA } from './mapid.js';
 import { GJ } from './gojra.js';   // v633: the Gojra map's park / signs
 import { av } from './assetver.js';
-import { pubgHouse, pubgBlockProps } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
+import { pubgHouse, pubgBlockProps, stoneParapet } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
 
 const H = CMB.half, SRGB = THREE.SRGBColorSpace;
 const rngS = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -99,7 +99,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   };
   /* v643 the PUBG-style street block's real CC0 photo textures (models/pubg/*.jpg: 512 px, 256 px on Android through av()); only the Gojra map loads them. Wall colours are multiplied on top of the photo (pink / teal / ochre plaster). */
   if (GOJRA) { const pt = (n) => { const t = new THREE.TextureLoader().load(av('models/pubg/' + n + '.jpg')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = SRGB; t.anisotropy = q === 0 ? 2 : 4; return t; };
-    Object.assign(MATS, { pplaster: { m: std({ map: pt('plaster'), roughness: 0.95 }), uvs: 3.2 }, pbrick: { m: std({ map: pt('brick'), roughness: 0.9 }), uvs: 1.9 }, proof: { m: std({ map: pt('roof'), roughness: 0.78, side: THREE.DoubleSide }), uvs: 6.5 },
+    Object.assign(MATS, { pplaster: { m: std({ map: pt('plaster'), roughness: 0.95 }), uvs: 3.2 }, pbrick: { m: std({ map: pt('brick'), roughness: 0.9 }), uvs: 1.9 }, pstone: { m: std({ map: pt('stone'), roughness: 0.93 }), uvs: 2.6 }, pcrack: { m: std({ map: pt('crack'), roughness: 0.95 }), uvs: 2.8 }, proof: { m: std({ map: pt('roof'), roughness: 0.78, side: THREE.DoubleSide }), uvs: 6.5 },
       pconc: { m: std({ map: pt('conc'), roughness: 0.95 }), uvs: 3.4 }, pmetal: { m: std({ map: pt('metal'), roughness: 0.55, metalness: 0.25 }), uvs: 2.2 }, pground: { m: std({ map: pt('ground'), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), uvs: 4.2 } }); }
   const GLB_STAIRS = false;   // v608: true = draw the open wooden stairs.glb (v326) again instead of the solid steps + railings
   const B = new Batches(MATS), meshes = [];
@@ -203,7 +203,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); B.add('roof', g, col, 0.05);
   };
   for (const b of L.buildings) {
-    const wm = b.pub ? (b.pm === 'b' ? 'pbrick' : 'pplaster') : (WALLMAT[b.kind] || 'wall'), fy = b.fy, hx = b.w / 2, hz = b.d / 2, tri = b.top || 3;
+    const wm = b.pub ? (b.pm === 'b' ? 'pbrick' : b.pm === 's' ? 'pstone' : 'pplaster') : (WALLMAT[b.kind] || 'wall'), fy = b.fy, hx = b.w / 2, hz = b.d / 2, tri = b.top || 3;
     const wallC = b.c, trimC = b.kind === 'house' || b.kind === 'shop' || b.kind === 'apart' || b.kind === 'clinic' || b.kind === 'flat2' || b.kind === 'mall2' || b.kind === 'office2' || b.kind === 'duplex2' || b.kind === 'flat3' || b.kind === 'mosque' || b.pub ? '#f2efe6' : '#3a3530';
     /* v376: Z-FIGHT FIX. Wall / floor / roof boxes overlap at corners, T-joints and where a floor slab sliver sits inside a wall: two same-facing coplanar faces = flickery white patches on walls and floors. For every such pair one face is drawn 6 mm inside its box (collision is untouched): a floor slab yields to the wall, otherwise the later box yields. */
     const ZF = new Map(); { const T = b.solids.filter((q) => q.k === 'wall' || q.k === 'floor' || q.k === 'roof'), ov = (a0, a1, c0, c1) => Math.min(a1, c1) - Math.max(a0, c0);
@@ -276,7 +276,8 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     else if (b.kind !== 'clinic' && !b.noParapet) { const ph = b.roofHole ? 1.1 : 0.55, segs = [[-hx, -hz, hx, -hz + 0.3, 3, 3], [-hx, hz - 0.3, hx, hz, 3, 3], [-hx, -hz, -hx + 0.3, hz, 3, 3]];   /* v493: a roof you can reach has a 1.1 m parapet (it matches the solid) with the 4.4 m jump-down gap in the east side drawn open; other roofs keep the low decorative 0.55 m one */
       if (b.roofHole) segs.push([hx - 0.3, -hz, hx, -2.2, 3, 0], [hx - 0.3, 2.2, hx, hz, 0, 3]); else segs.push([hx - 0.3, -hz, hx, hz, 3, 3]);
       for (const [x0, z0, x1, z1, ea, eb] of segs) { const thx = (x1 - x0) < (z1 - z0); let X0 = x0 - 0.3, X1 = x1 + 0.3, Z0 = z0 - ea / 10, Z1 = z1 + eb / 10; if (thx) { if (x0 < 0) X1 = x1; else X0 = x0; } else if (z0 < 0) Z1 = z1; else Z0 = z0;   /* v496: the drawn parapet stuck 0.3 m INSIDE the solid one, so the player (who may stand against the solid) clipped into it: now the inner face is where the collision is */
-        B.box('wall', b.x + X0, fy + tri + 0.3, b.z + Z0, b.x + X1, fy + tri + 0.3 + ph, b.z + Z1, wallC, 0.03); } /* v298: the grey roof box is gone */ }   // flat roof: a parapet and a roof box
+        if (b.pm === 's') stoneParapet(B, 'pstone', b.x + X0, fy + tri + 0.3, b.z + Z0, b.x + X1, fy + tri + 0.3 + ph, b.z + Z1, wallC, !!b.roofHole, b.x * 3 + b.z);   /* v668: the stone houses have a broken, chipped parapet */
+        else B.box('wall', b.x + X0, fy + tri + 0.3, b.z + Z0, b.x + X1, fy + tri + 0.3 + ph, b.z + Z1, wallC, 0.03); } /* v298: the grey roof box is gone */ }   // flat roof: a parapet and a roof box
     if (b.pub && b.roof === 'flat') pubgHouse(b, B, q);   // v650: coping, water tank, chajja shades, plinth, floor band, barred windows on the flat-roof PUBG houses
     if (b.kind === 'clinic') {   // Dr. Ikrma's house: cream bands between the floors, a red cross on the front, a water tank on a V-shaped roof
       /* v298: the flat concrete slab in front of the villa is gone (it showed as a raised platform and clipped the player's legs) */

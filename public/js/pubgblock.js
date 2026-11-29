@@ -8,10 +8,85 @@ const rr = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 42949
 const tris = (vs) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vs.flat(), 3)); g.computeVertexNormals(); return g; };
 const quad = (a, b, c, d) => [a, b, c, a, c, d];
 
+// ---------------------------------------------------------------- v668 damage, roof props and ruins (the stone town)
+const rbox = (B, mat, cx, y0, cz, w, h, d, ry, col, jit = 0.03) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(ry); g.translate(cx, y0 + h / 2, cz); B.add(mat, g, col, jit); };
+const rcyl = (B, mat, cx, y0, cz, r, h, col, seg = 10) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.translate(cx, y0 + h / 2, cz); B.add(mat, g, col, 0.03); };
+/* props on a flat roof (y0 = the roof slab top): the data comes from combat.js (it also made the solids) */
+function roofPropsDraw(B, list, y0) {
+  for (const p of list) {
+    if (p.k === 'ac') { rbox(B, 'trim', p.x, y0 + 0.12, p.z, p.w, 0.72, p.d, p.ry, '#cfd2d4'); rbox(B, 'trim', p.x, y0, p.z, p.w * 0.8, 0.12, p.d * 0.8, p.ry, '#4a4d52', 0); { const g = new THREE.CylinderGeometry(0.27, 0.27, 0.05, 12); g.translate(p.x, y0 + 0.87, p.z); B.add('trim', g, '#2b2d31', 0); } rbox(B, 'trim', p.x + Math.cos(p.ry) * p.w * 0.51, y0 + 0.5, p.z - Math.sin(p.ry) * p.w * 0.51, 0.03, 0.4, p.d * 0.7, p.ry, '#6a6e73', 0); }
+    else if (p.k === 'crate') { rbox(B, 'wood', p.x, y0, p.z, p.w, p.h, p.d, p.ry, '#9a7448', 0.05); rbox(B, 'wood', p.x + 0.4, y0 + p.h, p.z - 0.2, 0.6, 0.25, 0.6, p.ry + 0.5, '#8b6a42', 0.05); }
+    else if (p.k === 'drum') { rcyl(B, 'metal', p.x, y0, p.z, 0.35, 0.95, '#8a3a2a'); rcyl(B, 'metal', p.x, y0 + 0.95, p.z, 0.37, 0.04, '#5b2a20'); }
+    else if (p.k === 'dish') { rbox(B, 'trim', p.x, y0, p.z, 0.4, 0.08, 0.4, 0, '#7a7d82', 0); rcyl(B, 'trim', p.x, y0 + 0.08, p.z, 0.04, 1.2, '#8b8e92', 6); { const g = new THREE.CylinderGeometry(0.5, 0.2, 0.1, 14); g.rotateX(1.15); g.rotateY(p.ry); g.translate(p.x, y0 + 1.4, p.z); B.add('trim', g, '#dcdedf', 0); } }
+    else if (p.k === 'mast') { rbox(B, 'trim', p.x, y0, p.z, 0.4, 0.15, 0.4, 0, '#7a7d82', 0); rcyl(B, 'trim', p.x, y0 + 0.15, p.z, 0.035, 3.3, '#9a9da1', 6); for (const [yy, ww] of [[2.7, 1.1], [3.1, 0.8], [3.4, 0.5]]) rbox(B, 'trim', p.x, y0 + yy, p.z, ww, 0.025, 0.025, p.ry, '#9a9da1', 0); }
+    else if (p.k === 'hut') { rbox(B, 'pconc', p.x, y0, p.z, p.w, p.h, p.d, 0, '#d9d5c9', 0.03); rbox(B, 'pconc', p.x, y0 + p.h, p.z, p.w + 0.3, 0.12, p.d + 0.3, 0, '#c9c5bb', 0.02); rbox(B, 'trim', p.x, y0, p.z + p.d / 2 - 0.02, 0.9, 1.9, 0.06, 0, '#2b2d31', 0); }
+  }
+}
+/* a crack mark: a thin dark zig-zag ribbon on a wall face (origin (ox, oz), tangent (ux, uz) along the wall, outward normal (nx, nz)); pts = [t, y] pairs */
+function crackRibbon(B, ox, oz, ux, uz, nx, nz, pts, w, col = '#2c2824') {
+  const pos = [], P = (t, y, o) => [ox + ux * t + nx * o, y, oz + uz * t + nz * o];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [t0, y0] = pts[i], [t1, y1] = pts[i + 1], dt = t1 - t0, dy = y1 - y0, L = Math.hypot(dt, dy) || 1, pt = -dy / L * w * (1 - i / (pts.length + 1) * 0.6) / 2, py = dt / L * w * (1 - i / (pts.length + 1) * 0.6) / 2;
+    const a = P(t0 - pt, y0 - py, 0.018), b = P(t0 + pt, y0 + py, 0.018), c = P(t1 + pt, y1 + py, 0.018), d = P(t1 - pt, y1 - py, 0.018);
+    // winding so the face looks along (nx, nz)
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], cx = e1[1] * e2[2] - e1[2] * e2[1], cz = e1[0] * e2[1] - e1[1] * e2[0];
+    if (cx * nx + cz * nz >= 0) pos.push(...a, ...b, ...c, ...a, ...c, ...d); else pos.push(...a, ...c, ...b, ...a, ...d, ...c);
+  }
+  if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); B.add('trim', g, col, 0); }
+}
+/* an irregular patch of broken (cracked) stone laid on a wall face, a few cm proud of it */
+function stonePatch(B, ox, oz, ux, uz, nx, nz, ct, cy, rw, rh, R) {
+  const N = 7, pos = [], P = (t, y) => [ox + ux * t + nx * 0.014, y, oz + uz * t + nz * 0.014], ring = [];
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, k = 0.62 + 0.38 * R(); ring.push([ct + Math.cos(a) * rw * k, cy + Math.sin(a) * rh * k]); }
+  for (let i = 0; i < N; i++) { const a = P(ct, cy), b = P(...ring[i]), c = P(...ring[(i + 1) % N]); const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], cx = e1[1] * e2[2] - e1[2] * e2[1], cz = e1[0] * e2[1] - e1[1] * e2[0]; if (cx * nx + cz * nz >= 0) pos.push(...a, ...b, ...c); else pos.push(...a, ...c, ...b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); B.add('pcrack', g, '#a9a08c', 0.03);
+}
+/* the stone house's damage: lighter corner stones, 3 - 5 cracks and 1 - 2 patches of broken stone, kept clear of every door / window */
+function stoneDamage(b, B, R) {
+  const hx = b.w / 2, hz = b.d / 2, fy = b.fy, top = fy + (b.top || 3.4);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ex = b.x + sx * (hx + 0.2), ez = b.z + sz * (hz + 0.2); B.box('pstone', Math.min(ex, ex + sx * -0.5) - (sx > 0 ? 0 : 0.05), fy - 0.1, Math.min(ez, ez + sz * -0.5) - (sz > 0 ? 0 : 0.05), Math.max(ex, ex + sx * -0.5) + (sx > 0 ? 0.05 : 0), top, Math.max(ez, ez + sz * -0.5) + (sz > 0 ? 0.05 : 0), '#d9d2c0', 0.02); }   // darker corner stones, 5 cm proud of the wall
+  const fx = hx + 0.2, fz = hz + 0.2, SIDES = { N: [b.x, b.z - fz, 1, 0, 0, -1, b.w], S: [b.x, b.z + fz, 1, 0, 0, 1, b.w], W: [b.x - fx, b.z, 0, 1, -1, 0, b.d], E: [b.x + fx, b.z, 0, 1, 1, 0, b.d] };   // the walls are drawn 0.2 m outside the nominal box
+  const free = (sd, t, r) => !b.openings.some((o) => o.s === sd && Math.abs(o.c - t) < o.hw + r);
+  const ids = ['N', 'S', 'W', 'E'];
+  let made = 0; const n = 5 + Math.floor(R() * 3), np = 2 + Math.floor(R() * 2);
+  for (let k = 0; k < (n + np) * 2; k++) {
+    if (made >= n + np) break;
+    const sd = ids[Math.floor(R() * 4)], [cx, cz, ux, uz, nx, nz, len] = SIDES[sd], t = (R() * 2 - 1) * (len / 2 - 1.2), patch = made >= n;
+    if (!free(sd, t, patch ? 1.2 : 0.9)) continue;
+    made++;
+    const y0 = fy + 0.7 + R() * Math.max(0.5, (top - fy) - 2.6);   // t is an offset from the wall centre
+    if (patch) { stonePatch(B, cx, cz, ux, uz, nx, nz, t, y0 + 0.6, 0.6 + R() * 0.5, 0.45 + R() * 0.35, R); continue; }
+    const pts = [[t, y0 + 1.5 + R() * 0.8]]; let tc = t, yc = pts[0][1]; const segs = 5 + Math.floor(R() * 3);
+    for (let i = 0; i < segs; i++) { tc += (R() - 0.5) * 0.45; yc -= 0.3 + R() * 0.28; pts.push([tc, yc]); }
+    crackRibbon(B, cx, cz, ux, uz, nx, nz, pts, 0.1);
+    if (R() < 0.7) { const j = 2 + Math.floor(R() * 2), br = [pts[j]]; let bt = pts[j][0], by = pts[j][1]; const dir = R() < 0.5 ? 1 : -1; for (let i = 0; i < 3; i++) { bt += dir * (0.18 + R() * 0.25); by -= 0.08 + R() * 0.2; br.push([bt, by]); } crackRibbon(B, cx, cz, ux, uz, nx, nz, br, 0.045); }
+  }
+}
+/* a chunk-by-chunk broken parapet for the stone houses (called from battlemap.js): a roof edge with missing and lowered pieces. solid = the edge is a real 1.1 m solid (a roof you can reach): then it only gets a few low spots */
+export function stoneParapet(B, mat, x0, y0, z0, x1, y1, z1, col, solid, seed) {
+  const R = rr(Math.floor(Math.abs(x0 * 13 + z0 * 7 + seed * 3) * 10) + 5), alZ = (z1 - z0) > (x1 - x0), L = alZ ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(L / 1.7)), ph = y1 - y0;
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, hh = solid ? ph * (R() < 0.18 ? 0.72 : 0.9 + R() * 0.1) : ph * (R() < 0.22 ? 0 : R() < 0.35 ? 0.3 + R() * 0.25 : 0.7 + R() * 0.3);
+    if (hh < 0.12) continue;
+    if (alZ) B.box(mat, x0, y0, z0 + L * t0, x1, y0 + hh, z0 + L * t1 - 0.02, col, 0.04); else B.box(mat, x0 + L * t0, y0, z0, x0 + L * t1 - 0.02, y0 + hh, z1, col, 0.04);
+  }
+}
+/* v668 the free-standing ruins (gojra.js makeRuins): stone chunks, fallen blocks, crack marks */
+function ruinsDraw(B, RU, cmbH) {
+  const R = rr(668668);
+  for (const [x0, z0, x1, z1, h, m] of RU.chunks) { const gy = cmbH((x0 + x1) / 2, (z0 + z1) / 2); B.box(m === 'c' ? 'pcrack' : 'pstone', x0, gy - 0.4, z0, x1, gy + h, z1, m === 'c' ? '#b3ab9a' : ['#cfc6b2', '#c2b9a5', '#d6cdb9'][Math.floor(R() * 3)], 0.06); }
+  for (const [x, z, s, ry] of RU.rubble) { const gy = cmbH(x, z); rbox(B, 'pstone', x, gy - 0.05, z, s * 1.3, s * 0.8, s, ry, '#c4bba7', 0.06); }
+  for (const [cx, cz, nx, nz, h, sd, T] of RU.cracks) {
+    const gy = cmbH(cx, cz), ux = nz !== 0 ? 1 : 0, uz = nx !== 0 ? 1 : 0, ox = cx + nx * T, oz = cz + nz * T, pts = [[(R() - 0.5) * 0.3, gy + h - 0.08]]; let tc = pts[0][0], yc = pts[0][1];
+    for (let i = 0; i < 5; i++) { tc += (R() - 0.5) * 0.4; yc -= 0.25 + R() * 0.25; if (yc < gy + 0.1) break; pts.push([tc, yc]); }
+    crackRibbon(B, ox, oz, ux, uz, nx, nz, pts, 0.1, '#1f1b17'); void sd;
+  }
+}
+
 // ---------------------------------------------------------------- one house
 export function pubgHouse(b, B, q) {
   const hx = b.w / 2, hz = b.d / 2, fy = b.fy, top = fy + (b.top || 6.4), y0 = top + 0.3, hipR = b.roof === 'hip', rh = Math.min(b.w, b.d) * (hipR ? 0.3 : 0.26), over = 0.55, hy = y0 + rh;
-  const along = b.w >= b.d, brick = b.pm === 'b', wallMat = brick ? 'pbrick' : 'pplaster', rc = b.rc || '#ffe6d6', R = rr(Math.floor(b.x * 31 + b.z * 17) >>> 0);
+  const along = b.w >= b.d, stone = b.pm === 's', brick = b.pm === 'b', wallMat = stone ? 'pstone' : brick ? 'pbrick' : 'pplaster', rc = b.rc || '#ffe6d6', R = rr(Math.floor(b.x * 31 + b.z * 17) >>> 0);
   // ---- v650 the HIP (pyramid) roof: four clay-tile planes (two trapezoids and two triangles) meeting at a short ridge, fascia all round, a chimney
   if (hipR) {
     const a = b.x - hx - over, e = b.x + hx + over, c = b.z - hz - over, d = b.z + hz + over, per = Math.min(e - a, d - c) / 2, mx = b.x, mz = b.z, rx = (e - a) / 2 - per, rz = (d - c) / 2 - per;   // the ridge runs from (mx - rx, mz - rz) to (mx + rx, mz + rz); one of rx / rz is 0
@@ -23,12 +98,13 @@ export function pubgHouse(b, B, q) {
     if (R() < 0.6) { const cx = mx + (rx > rz ? (R() - 0.5) * rx : 0), cz = mz + (rz >= rx ? (R() - 0.5) * rz : 0); B.box('pbrick', cx - 0.45, y0 + 0.2, cz - 0.45, cx + 0.45, hy + 1.2, cz + 0.45, '#ffd2b8', 0.04); B.box('pconc', cx - 0.6, hy + 1.2, cz - 0.6, cx + 0.6, hy + 1.35, cz + 0.6, '#9a978f', 0); }
   } else if (b.roof === 'flat') {   // ---- v650 the FLAT roof (the parapet itself is drawn in battlemap.js): a concrete coping on top of it, a water tank on a brick stand where the roof is closed
     const ph = b.roofHole ? 1.1 : 0.55, ry = y0 + ph, o2 = 0.36, X0 = b.x - hx - o2, X1 = b.x + hx + o2, Z0 = b.z - hz - o2, Z1 = b.z + hz + o2, cp = (x0, z0, x1, z1) => B.box('pconc', x0, ry, z0, x1, ry + 0.1, z1, '#d9d5c9', 0.02);
-    cp(X0, Z0, X1, Z0 + 0.66); cp(X0, Z1 - 0.66, X1, Z1); cp(X0, Z0, X0 + 0.66, Z1);
-    if (b.roofHole) { cp(X1 - 0.66, Z0, X1, b.z - 2.2); cp(X1 - 0.66, b.z + 2.2, X1, Z1); } else cp(X1 - 0.66, Z0, X1, Z1);
+    if (!stone) { cp(X0, Z0, X1, Z0 + 0.66); cp(X0, Z1 - 0.66, X1, Z1); cp(X0, Z0, X0 + 0.66, Z1);
+      if (b.roofHole) { cp(X1 - 0.66, Z0, X1, b.z - 2.2); cp(X1 - 0.66, b.z + 2.2, X1, Z1); } else cp(X1 - 0.66, Z0, X1, Z1); }   // v668: no coping on the stone houses
     if (b.tankAt) { const t = b.tankAt, ya = y0, g = new THREE.CylinderGeometry(0.78, 0.78, 1.25, 14); g.translate(t.x, ya + 0.9 + 0.62, t.z);
       B.box('pbrick', t.x - 0.9, ya, t.z - 0.9, t.x + 0.9, ya + 0.9, t.z + 0.9, '#d9b9a0', 0.03); B.add('trim', g, '#202327', 0);
       const lid = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 12); lid.translate(t.x, ya + 0.9 + 1.31, t.z); B.add('trim', lid, '#2e3238', 0);
       B.box('trim', t.x + 0.9, ya + 0.1, t.z - 0.03, t.x + 1.5, ya + 0.14, t.z + 0.03, '#6c7075', 0); }
+    if (b.roofProps) roofPropsDraw(B, b.roofProps, y0);   // v668: air-conditioners, crates, a drum, a dish, an aerial mast, a stair hut
   }
   // ---- the pitched roof (two clay-tile planes with an overhang) + the two gable ends in wall material
   if (!hipR && b.roof !== 'flat') { const a = b.x - hx - over, e = b.x + hx + over, c = b.z - hz - over, d = b.z + hz + over, mx = b.x, mz = b.z;
@@ -51,14 +127,16 @@ export function pubgHouse(b, B, q) {
     // a brick chimney on every other house, standing in the roof plane
     if (R() < 0.6) { const cx = along ? b.x + (R() - 0.5) * hx * 1.2 : b.x, cz = along ? b.z : b.z + (R() - 0.5) * hz * 1.2; B.box('pbrick', cx - 0.45, y0 + 0.2, cz - 0.45, cx + 0.45, hy + 1.3, cz + 0.45, '#ffd2b8', 0.04); B.box('pconc', cx - 0.6, hy + 1.3, cz - 0.6, cx + 0.6, hy + 1.45, cz + 0.6, '#9a978f', 0); }
   }
-  // ---- concrete plinth (0.55 m) and the band between the floors, drawn just outside the wall faces
-  { const o = 0.26, pl = (x0, z0, x1, z1, ya, yb, mat, col) => B.box(mat, x0, ya, z0, x1, yb, z1, col, 0.02), X0 = b.x - hx - o, X1 = b.x + hx + o, Z0 = b.z - hz - o, Z1 = b.z + hz + o;
-    for (const [ya, yb, col, ex] of [[fy - 0.4, fy + 0.55, '#a8a59c', 0.05], [fy + b.fh - 0.12, fy + b.fh + 0.42, '#f2efe6', 0.04]]) {
-      pl(X0 - ex, Z0 - ex, X1 + ex, Z0 + 0.12, ya, yb, 'pconc', col); pl(X0 - ex, Z1 - 0.12, X1 + ex, Z1 + ex, ya, yb, 'pconc', col);
-      pl(X0 - ex, Z0, X0 + 0.12, Z1, ya, yb, 'pconc', col); pl(X1 - 0.12, Z0, X1 + ex, Z1, ya, yb, 'pconc', col); }
+  // ---- v668: the 0.55 m concrete plinth that ran round every house (it showed across the doorways: 'little boundary wall ... clipping at the door') is GONE. The band between the floors is kept, but cut away wherever a door / window / balcony door crosses it, and a one-storey house has none.
+  if ((b.fl || 1) >= 2) { const o = 0.26, X0 = b.x - hx - o, X1 = b.x + hx + o, Z0 = b.z - hz - o, Z1 = b.z + hz + o, ya = fy + b.fh - 0.12, yb = fy + b.fh + 0.42, col = stone ? '#d8d2c4' : '#f2efe6';
+    for (const sd of ['N', 'S', 'W', 'E']) {
+      const alongX = sd === 'N' || sd === 'S', c0 = alongX ? X0 : Z0, c1 = alongX ? X1 : Z1, mid = alongX ? b.x : b.z, cuts = b.openings.filter((q) => q.s === sd && q.y1 + 0.2 > b.fh - 0.12 && q.y0 - 0.2 < b.fh + 0.42).map((q) => [mid + q.c - q.hw - 0.3, mid + q.c + q.hw + 0.3]).sort((u, v) => u[0] - v[0]);
+      let cur = c0; const seg = (u, v) => { if (v - u < 0.25) return; if (sd === 'N') B.box('pconc', u, ya, Z0 - 0.05, v, yb, Z0 + 0.12, col, 0.02); else if (sd === 'S') B.box('pconc', u, ya, Z1 - 0.12, v, yb, Z1 + 0.05, col, 0.02); else if (sd === 'W') B.box('pconc', X0 - 0.05, ya, u, X0 + 0.12, yb, v, col, 0.02); else B.box('pconc', X1 - 0.12, ya, u, X1 + 0.05, yb, v, col, 0.02); };
+      for (const [u, v] of cuts) { seg(cur, Math.min(u, c1)); cur = Math.max(cur, v); } seg(cur, c1); }
   }
+  if (stone) stoneDamage(b, B, R);   // v668: corner stones, cracks and patches of broken stone
   // ---- barred windows: white frame + sill, iron bars (3 on phones)
-  const iron = '#202226', nb = q === 0 ? 3 : 5;
+  const iron = '#202226', nb = q === 0 || stone ? 3 : 5;
   for (const o of b.openings) {
     if (o.k !== 'win') continue;
     const alongX = o.s === 'N' || o.s === 'S', sg = o.s === 'N' || o.s === 'W' ? -1 : 1, f = (alongX ? b.d : b.w) / 2 * sg, ex = alongX ? b.x + o.c : b.x + f, ez = alongX ? b.z + f : b.z + o.c, ya = fy + o.y0, yb = fy + o.y1, hw = o.hw, zo = sg * 0.36;
@@ -75,7 +153,7 @@ export function pubgHouse(b, B, q) {
 }
 
 // ---------------------------------------------------------------- the street's props, ground patches, wires
-export function pubgBlockProps(B, group, GJ, cmbH, cmbG, q) { propsFor(B, group, GJ.block, 6431, cmbH, cmbG, q); propsFor(B, group, GJ.cine, 7919, cmbH, cmbG, q); if (GJ.street) propsFor(B, group, GJ.street, 8231, cmbH, cmbG, q); }   // v652: + the street obstacles   // v650: the street block AND Cinema Road
+export function pubgBlockProps(B, group, GJ, cmbH, cmbG, q) { if (GJ.ruins) ruinsDraw(B, GJ.ruins, cmbH); propsFor(B, group, GJ.block, 6431, cmbH, cmbG, q); propsFor(B, group, GJ.cine, 7919, cmbH, cmbG, q); if (GJ.street) propsFor(B, group, GJ.street, 8231, cmbH, cmbG, q); }   // v652: + the street obstacles   // v650: the street block AND Cinema Road
 function propsFor(B, group, BK, seed, cmbH, cmbG, q) {
   const R = rr(seed);
   // jersey barriers (trapezoid profile, 3 m long)
