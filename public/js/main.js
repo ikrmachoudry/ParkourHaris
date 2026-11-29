@@ -2768,7 +2768,7 @@ async function ensureNet() {
   net.on('ph', (m) => { if (race && race.multi) race.onPedHit(m); });
   net.on('end', (m) => { if (race && race.multi) race.onEnd(m); });
   for (const t of ['m_lobby', 'm_go', 'm_run', 'm_st', 'm_end', 'm_idle', 'm_th', 'm_sn', 'm_zb', 'm_ev']) net.on(t, (m) => { if (race && race.multi && race.mission) race.mission.onMsg(m); });
-  net.on('left', (m) => { if (race && race.multi) race.removeRemote(m.id); });
+  net.on('left', (m) => { if (race && race.multi) race.removeRemote(m.id); else if (race && race.jangTeam && race.mission && race.mission.cs && race.mission.cs.dropMate) race.mission.cs.dropMate(m.id); });   // v667: Jang team-up: the one who left is removed from the world
   // v224: the phone screen must not switch itself off while playing (a locked iPhone freezes the page and drops the connection): Screen Wake Lock, taken again after every return to the tab
   { let wake = null; const take = async () => { try { if (navigator.wakeLock && race && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { wake = null; } };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) take(); });

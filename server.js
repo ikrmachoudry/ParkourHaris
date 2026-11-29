@@ -106,7 +106,7 @@ function buildRes(room, rd) {
   const noWin = teams.length === 1 && teams[0].out;   // v446: a lone team that was wiped out (everybody eliminated) has NOT won: it gets the DEFEAT page and song
   rows.sort((a, b) => b.k - a.k || a.d - b.d);
   bcast(room, { t: 'cres', rd, win: noWin ? -1 : teams[0].tm, rows, teams: teams.map((t) => ({ tm: t.tm, k: t.k, d: t.d, n: String(((room.teams || [])[t.tm] || {}).name || ('TEAM ' + (t.tm + 1))).slice(0, 24) })) });
-  room.phase = 'results'; dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
+  room.phase = 'results'; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
 }
 function evalWin(room, rd, timeUp) {
   if (room.cresDone === rd) return;
@@ -131,12 +131,13 @@ function genCode() {
 
 const COMBAT_TEAMS = 4, TEAM_MAX = 4, capOf = (r) => (r && r.combat ? COMBAT_TEAMS * TEAM_MAX : MAX_PLAYERS);   // v274: Jang rooms hold up to 4 teams of 2-4 (PUBG custom room; v418: was 3)
 let teamSeq = 1;
+const matchLive = (r) => !!(r && r.combat && (r.phase === 'race' || r.phase === 'countdown') && Date.now() - (r.t0 || 0) < 17 * 60 * 1000), liveMsg = 'That match has already started. Wait for it to end, then join again.';   // v667: nobody joins a Jang match that is running (a late joiner used to land in team 1 of the running match)
 const mapOf = (r) => (r && r.map === 'gojra' ? 'gojra' : 'default'), mapReq = (m) => (m && m.map === 'gojra' ? 'gojra' : 'default');   // v638: a team-up room plays ONE map: the one its creator has loaded (the client sends map: 'gojra' | 'default')
 const mapMsg = (r) => (mapOf(r) === 'gojra' ? 'That room plays the GOJRA MAP. Tap JANG, choose the GOJRA MAP, then join again.' : 'That room plays the DEFAULT MAP. Tap JANG, choose the DEFAULT MAP, then join again.');
 function teamsOf(room) { for (const t of room.teams || []) if (t.droid && t.ids.size !== 1) t.droid = false; /* v507: the INTELLIDROID belongs only to a team with exactly ONE real player */ return (room.teams || []).map((t) => ({ id: t.id, name: t.name, leader: t.leader, fill: !!t.fill, droid: !!t.droid, ids: [...t.ids] })); }
 function leaveTeam(room, p) {
   if (!room || !room.teams || p.team == null) return; const t = room.teams.find((q) => q.id === p.team); p.team = null; if (!t) return; t.ids.delete(p.id);
-  if (!t.ids.size) room.teams = room.teams.filter((q) => q !== t); else if (t.leader === p.id) t.leader = t.ids.values().next().value;
+  if (!t.ids.size) { if (!matchLive(room)) room.teams = room.teams.filter((q) => q !== t); /* v667: during a running match an emptied team keeps its place, so the team numbers (and the names on the result page) do not shift; it is cleaned when the match ends */ } else if (t.leader === p.id) t.leader = t.ids.values().next().value;
 }
 function lobbyMsg(room) {
   return {
@@ -193,7 +194,7 @@ function endRound(room, reason) {
 
 // v274: before a Jang match: players without a team are placed (FILL teams first, then a new team, then any free seat); with 2+ players every team needs 2 to 4 members
 function prepTeams(room, ws) {
-  room.teams = room.teams || []; const players = [...room.players.values()];
+  room.teams = (room.teams || []).filter((t) => t.ids.size); /* v667: empty teams left over from the last match */ const players = [...room.players.values()];
   if (players.length > 1) {
     const loose = players.filter((q) => q.team == null).sort(() => Math.random() - 0.5);
     const put = (t, q) => { t.ids.add(q.id); q.team = t.id; };
@@ -254,6 +255,7 @@ function removePlayer(p) {
   if (room.hostId === p.id) room.hostId = room.players.values().next().value.id;
   bcast(room, { t: 'left', id: p.id });
   bcast(room, lobbyMsg(room)); sendBusy(room);
+  if (room.combat && room.phase === 'race') { const q0 = [...room.players.values()].find((q) => q.cs || q.csSnap); if (q0) { try { evalWin(room, (q0.cs || q0.csSnap).rd, false); } catch (e) { console.error('evalWin', e); } } }   // v667: someone left a running Jang match: maybe the others are all finished now / one team is left
   if (room.phase === 'race' || room.phase === 'countdown') {
     const all = [...room.players.values()];
     if (all.every((q) => q.finished)) endRound(room, 'finish');
@@ -316,6 +318,7 @@ wss.on('connection', (ws, req) => {
         if (want && rooms.has(want) && !(room && room.code === want)) {   // v433: the name is taken: instead of a dead end the player simply JOINS that room (like a PUBG custom room code)
           const ex = rooms.get(want);
           if (ex.combat && m.combat && mapOf(ex) !== mapReq(m)) return send(ws, { t: 'err', msg: mapMsg(ex) });
+          if (matchLive(ex)) return send(ws, { t: 'err', msg: liveMsg });
           if (!!ex.combat !== !!m.combat || ex.players.size >= capOf(ex)) return send(ws, { t: 'err', msg: ex.players.size >= capOf(ex) ? `Room ${want} is full.` : `A room named ${want} already exists. Choose another name.` });
           if (room) removePlayer(p);
           p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; joinRoom(p, ex); break;
@@ -334,6 +337,7 @@ wss.on('connection', (ws, req) => {
           r = rooms.get(want);
           if (r && !!r.combat !== !!m.combat) return send(ws, { t: 'err', msg: r.combat ? 'That room is a COMBAT team room. Use COMBAT MISSION on the main menu to join it.' : 'That is a normal room. Use MULTIPLAYER on the main menu to join it.' });
           if (r && r.combat && m.combat && mapOf(r) !== mapReq(m)) return send(ws, { t: 'err', msg: mapMsg(r) });
+          if (matchLive(r)) return send(ws, { t: 'err', msg: liveMsg });
           if (!r) return send(ws, { t: 'err', msg: `No room named ${want} yet. Ask the host to create it first (same name), then tap JOIN ROOM.` });
         } else {
           const all = [...rooms.values()].filter((x) => !!x.combat === !!m.combat && (!m.combat || mapOf(x) === mapReq(m)));
@@ -345,6 +349,7 @@ wss.on('connection', (ws, req) => {
           }
         }
         if (r.players.size >= capOf(r)) return send(ws, { t: 'err', msg: `Room is full (${capOf(r)} players max).` });
+        if (matchLive(r)) return send(ws, { t: 'err', msg: liveMsg });
         if (room) removePlayer(p);
         p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom;
         joinRoom(p, r);
