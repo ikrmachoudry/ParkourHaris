@@ -1906,3 +1906,17 @@ body.btn-edit.btn-edit.jang-mode:not(.jang-fight) #c-bag { display: grid !import
 body.btn-edit #c-jetbtn { display: flex !important; pointer-events: auto !important; touch-action: none !important; outline: 2px dashed #ffd23f; outline-offset: 2px; z-index: 300 !important; }
 /* v671 USE + DROP buttons: stacked and compact on phones in landscape so both always fit in the two-column item grid */
 @media (max-height: 460px) { #c-inv .iv-btns { flex-direction: column; gap: 4px; } #c-inv .iv-use, #c-inv .iv-drop { padding: 6px 9px; font-size: 11px; min-width: 58px; } #c-inv .iv-list[data-l="items"] { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; } #c-inv .iv-row { gap: 6px; } #c-inv .iv-row > i { width: 40px !important; } #c-inv .iv-row > i img { width: 40px !important; } }
+
+/* v672 MAIN LOBBY chat box (right side; collapsible, so it never covers the buttons on a phone) */
+.lchat { position: fixed; right: 10px; top: 236px; width: 300px; z-index: 6; font-family: var(--ui, system-ui, sans-serif); pointer-events: auto; }
+.lchat-t { display: block; margin-left: auto; border: 1px solid rgba(255,255,255,.3); border-top: 2px solid #d93a3a; background: rgba(10,12,14,.82); color: #fff; font: 800 12px var(--ui, system-ui); letter-spacing: .15em; padding: 7px 12px; cursor: pointer; }
+.lchat-t i { font-style: normal; background: #ef4444; border-radius: 9px; padding: 1px 6px; margin-left: 6px; font-size: 11px; }
+.lchat-b { display: none; margin-top: 4px; background: rgba(10,12,14,.78); border: 1px solid rgba(255,255,255,.25); border-top: 2px solid #d93a3a; backdrop-filter: blur(5px); }
+.lchat.open .lchat-b { display: block; }
+.lchat-log { height: 220px; overflow-y: auto; padding: 6px 8px; font: 600 13px/1.35 var(--ui, system-ui); color: #e8edf2; word-break: break-word; -webkit-overflow-scrolling: touch; }
+.lchat-log div { margin-bottom: 3px; } .lchat-log b { color: #ffd54a; } .lchat-log div.me b { color: #6ee7a0; } .lchat-log small { color: #8f9aa5; font-size: 10px; margin-left: 4px; }
+.lchat-in { display: flex; gap: 4px; padding: 5px; border-top: 1px solid rgba(255,255,255,.18); }
+.lchat-in input { flex: 1; min-width: 0; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); color: #fff; padding: 7px 8px; font: 600 14px var(--ui, system-ui); outline: none; }
+.lchat-in button { border: 0; background: #f5b800; color: #111; font: 800 12px var(--ui, system-ui); padding: 0 12px; cursor: pointer; }
+@media (max-width: 700px), (max-height: 460px) { .lchat { top: 52px; width: min(280px, 58vw); } .lchat-log { height: min(150px, 34vh); } }
+@media (max-height: 800px) { .lchat-log { height: 150px; } }

@@ -320,9 +320,9 @@ class Stage {
     this.sky.position.copy(cam.position);
     this.water.material.uniforms.time.value = this.t;
     { const xon = this.mode === 'lobby' && this.lobbyDup, n = this.lobby.length || 1, per = n <= 5 ? n : Math.ceil(n / 2), sc = n <= 4 ? 1 : n <= 8 ? 0.8 : 0.68;
-      if (this.xa) for (const [, e] of this.xa) { e.c.group.visible = xon; if (!xon) continue; const row = Math.floor(e.slot / per), col = e.slot % per, cnt = Math.min(per, n - row * per);
+      if (this.xa) for (const [pid, e] of this.xa) { e.c.group.visible = xon; if (!xon) continue; const row = Math.floor(e.slot / per), col = e.slot % per, cnt = Math.min(per, n - row * per);
         e.scale = lerp(e.scale, sc, Math.min(1, dt * 8)); e.c.group.scale.setScalar(e.scale); e.c.group.position.set((col - (cnt - 1) / 2) * 2.3 * sc, 0, -row * 2.2); e.c.group.rotation.y = lerpAngle(e.c.group.rotation.y, Math.sin(this.t * 0.7 + e.slot) * 0.3, Math.min(1, dt * 4));
-        e.c.update(dt, { speed: 0, grounded: true, vy: 0, stun: 0, dive: 0, celebrate: false, gesture: GESTURES[e.slot % 4] }); if (e.tag) e.tag.scale.set(2.4, 0.6, 1); } }
+        const eg = this.emotesId && this.emotesId[pid]; e.c.update(dt, { speed: 0, grounded: true, vy: 0, stun: 0, dive: 0, celebrate: false, gesture: eg && this.t < eg.until ? eg.g : GESTURES[e.slot % 4] }); if (e.tag) e.tag.scale.set(2.4, 0.6, 1); } }
     this.chars.forEach((o, i) => {
       o.c.group.visible = o.show;
       if (!o.show) return;
@@ -2742,7 +2742,8 @@ async function ensureNet() {
   net.on('cpin', (m) => { if (race && race.jang && race.jangTeam && race.onPin) race.onPin(m); });
   net.on('jf', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onMateShot) cs.onMateShot(m); });
   net.on('jt', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onMate) cs.onMate(m); });
-  net.on('emote', (m) => { stage.emotes = stage.emotes || {}; stage.emotes[m.char | 0] = { g: m.g, until: stage.t + 4 }; });
+  net.on('emote', (m) => { stage.emotes = stage.emotes || {}; const e = { g: m.g, until: stage.t + 4 }; if (m.id === undefined) { stage.emotes[m.char | 0] = e; return; } const who = (stage.lobby || []).find((q) => q.id === m.id); if (!who) return; stage.emotes[who.char | 0] = e; stage.emotesId = stage.emotesId || {}; stage.emotesId[m.id] = e; });   /* v672: by player id too, so two players in the same soldier skin each gesture on their own */
+  net.on('lchat', (m) => lobbyChatAdd(m));
   net.on('lobby', onLobby);
   net.on('vc', (m) => { if (voice) voice.onSignal(m); });
   net.on('err', (m) => {
@@ -2843,11 +2844,30 @@ function renderTeams(m) {
   { const bd = $('b-tdroid'), mt = (m.teams || []).find((t) => t.ids.includes(me)); if (bd) { bd.style.display = m.players.length >= 2 && !(mt && mt.droid) ? 'block' : 'none'; bd.onclick = () => { A.sfx.click(); app.net.send({ t: 'tsolo' }); }; } }   // v511: one tap = my own team + my own INTELLIDROID
   $('b-tcreate').onclick = () => { A.sfx.click(); const n = $('lobby-tname').value.trim(); if (!n) { needField($('lobby-tname'), 'Enter a team name, then tap CREATE TEAM'); return; } app.net.send({ t: 'tcreate', name: n }); $('lobby-tname').value = ''; };
 }
+/* v672 MAIN LOBBY CHAT: text only, everybody in the room (any team) while the room is in the lobby; the server drops it once a match starts */
+const lchat = { n: 0, room: null, init: false };
+function lobbyChatInit() {
+  if (lchat.init) return; const t = $('lchat-t'), i = $('lchat-i'), sb = $('lchat-s'), box = $('lchat'); if (!t || !i || !sb || !box) return; lchat.init = true;
+  const open = (on) => { box.classList.toggle('open', on); if (on) { lchat.n = 0; $('lchat-n').style.display = 'none'; const l = $('lchat-log'); l.scrollTop = l.scrollHeight; } };
+  t.addEventListener('click', () => { A.initAudio(); open(!box.classList.contains('open')); });
+  const send = () => { const x = i.value.replace(/\s+/g, ' ').trim(); if (!x || !app.net || !app.net.connected) return; app.net.send({ t: 'lchat', x: x.slice(0, 120) }); i.value = ''; };
+  sb.addEventListener('click', send); i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter') { e.preventDefault(); send(); } });
+  i.addEventListener('keyup', (e) => e.stopPropagation()); if (innerWidth >= 1100 && innerHeight >= 600) box.classList.add('open');
+}
+function lobbyChatAdd(m) {
+  lobbyChatInit(); const log = $('lchat-log'); if (!log) return; const row = document.createElement('div'); if (m.id === app.myId) row.className = 'me';
+  const pl = app.room && app.room.players.find((p) => p.id === m.id), tm = app.room && (app.room.teams || []).find((q) => (q.ids || []).includes(m.id)), b = document.createElement('b'), tx = document.createElement('span');
+  b.textContent = String(m.nm || (pl && pl.name) || '?').slice(0, 14); tx.textContent = ': ' + String(m.x || '').slice(0, 120); row.appendChild(b);
+  if (tm && tm.name) { const sm = document.createElement('small'); sm.textContent = '[' + String(tm.name).slice(0, 12) + ']'; row.appendChild(sm); }
+  row.appendChild(tx); log.appendChild(row); while (log.children.length > 60) log.removeChild(log.firstChild); log.scrollTop = log.scrollHeight;
+  if (!$('lchat').classList.contains('open') && m.id !== app.myId) { lchat.n++; const nb = $('lchat-n'); nb.textContent = String(lchat.n); nb.style.display = 'inline'; }
+}
+function lobbyChatRoom(code) { lobbyChatInit(); if (lchat.room !== code) { lchat.room = code; lchat.n = 0; const l = $('lchat-log'); if (l) l.innerHTML = ''; const nb = $('lchat-n'); if (nb) nb.style.display = 'none'; } }
 function renderLobby() {
   const m = app.room; if (!m) return;
   const meP = m.players.find((p) => p.id === app.myId);
   if (meP) { app.char = meP.char; app.skin = meP.skin | 0; }
-  $('lobby-code').textContent = m.code;
+  $('lobby-code').textContent = m.code; lobbyChatRoom(m.code);
   $('lobby-count').textContent = `${m.players.length}/${m.combat ? 16 : MAX_PLAYERS}`;
   renderTeams(m);
   const slots = $('lobby-players'); slots.innerHTML = '';
@@ -3288,7 +3308,7 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   $('b-create').onclick = () => { A.sfx.click(); mpAction('create'); };
   $('b-join').onclick = () => { A.sfx.click(); mpAction('join'); };
   $('b-leave').onclick = () => { A.sfx.back(); leaveToTitle(); };
-  { const box = $('lobby-emotes'); if (box && !box.dataset.ok) { box.dataset.ok = 1; [['wave', 'WAVE'], ['hi', 'SAY HI'], ['salute', 'SALUTE'], ['cheer', 'CHEER']].forEach(([g, l]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-b'; b.textContent = l; b.onclick = () => { A.initAudio(); A.sfx.click(); stage.emotes = stage.emotes || {}; stage.emotes[app.char] = { g, until: stage.t + 4 }; if (app.net && app.net.connected) app.net.send({ t: 'emote', g }); }; box.appendChild(b); }); } }
+  { const box = $('lobby-emotes'); if (box && !box.dataset.ok) { box.dataset.ok = 1; [['wave', 'WAVE'], ['hi', 'SAY HI'], ['salute', 'SALUTE'], ['cheer', 'CHEER']].forEach(([g, l]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-b'; b.textContent = l; b.onclick = () => { A.initAudio(); A.sfx.click(); stage.emotes = stage.emotes || {}; stage.emotes[app.char] = { g, until: stage.t + 4 }; stage.emotesId = stage.emotesId || {}; stage.emotesId[app.myId] = { g, until: stage.t + 4 }; if (app.net && app.net.connected) app.net.send({ t: 'emote', g }); }; box.appendChild(b); }); } }
   $('b-shuffle').onclick = () => { if (app.room && app.room.hostId === app.myId) { A.sfx.click(); app.net.send({ t: 'tshuffle' }); } };
   $('b-start').onclick = () => { if (app.room && app.room.hostId === app.myId) { if (app.room.combat && $('lobby-tbar') && $('lobby-tbar').style.display !== 'none' && !(app.room.teams || []).some((t) => t.ids.includes(app.myId))) { A.sfx.back && A.sfx.back(); needField($('lobby-tname'), 'Create your team first: type a team name, then tap CREATE TEAM'); return; } A.sfx.click(); app.net.send({ t: 'start' }); } };
   $('b-copy').onclick = async () => {
