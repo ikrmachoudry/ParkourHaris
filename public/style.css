@@ -1682,8 +1682,8 @@ body.big-map #nade-cancel, body.m-open #nade-cancel { display: none !important; 
 #ui .cards.levels .card .stars { font-size: clamp(11px, 2vh, 15px); color: var(--pg2); }
 #ui .cards.levels .card .meta { font-size: clamp(9px, 1.6vh, 11px); } #ui .cards.levels .card .blurb { font-size: clamp(8px, 1.45vh, 10px); }
 /* lobby */
-#ui #s-lobby .lobby-block, #ui #s-lobby .code-box { border-radius: 0 !important; background: rgba(14,16,20,.82) !important; border: 1px solid rgba(255,255,255,.16) !important; border-top: 2px solid var(--pg) !important; }
-#ui #s-lobby .code-box { border-left: 1px solid rgba(255,255,255,.16) !important; border-top: 2px solid var(--pg) !important; }
+#ui #s-lobby .lobby-block, #ui #s-lobby .code-box { border-radius: 18px !important; background: rgba(14,16,20,.82) !important; border: 1.5px solid rgba(245,179,1,.6) !important; box-shadow: 0 4px 18px rgba(0,0,0,.4) !important; }   /* v685: ROUND container boundaries (was cut corners + a yellow top bar) */
+#ui #s-lobby .code-box { border-radius: 16px !important; }
 #ui .lobby-block h3 { font: 800 clamp(9px, 1.7vh, 11px) var(--ui); letter-spacing: .2em; color: var(--pg); }
 #ui .slot { border-left: 3px solid var(--pg); border-radius: 0; background: rgba(255,255,255,.07); }
 #ui .slot .you { background: var(--pg) !important; color: var(--pgink) !important; border-radius: 0; font-weight: 800; }
@@ -1962,3 +1962,7 @@ body.in-lobby #lobby-dock #vc-msg { top: calc(100% + 6px); left: auto; right: 0;
 #c-inv .iv-drop b { font-size: 13px; line-height: 1; margin: 0; }
 #c-inv .iv-row { -webkit-user-select: none; user-select: none; }
 @media (max-height: 460px) { #c-inv .iv-use { min-width: 46px; padding: 8px 7px !important; font-size: 11px !important; } #c-inv .iv-sep { margin: 3px 8px; } #c-inv .iv-drop { padding: 8px 6px !important; } #c-inv .iv-drop b { display: none; } #c-inv .iv-row { padding: 6px 7px; gap: 5px; } #c-inv .iv-row em u { display: none; } #c-inv .iv-row em { font-size: 14px !important; min-width: 24px; } #c-inv .iv-row > div { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; } #c-inv .iv-row b { font-size: 12px; letter-spacing: 0; } #c-inv .iv-hands { flex: .62 !important; } #c-inv .iv-col:not(.iv-hands) { flex: 1.7 !important; } #c-inv .iv-box { width: min(820px, 98vw); } }
+
+/* v685: the lobby's inner boxes are round too */
+#s-lobby .slot { border-radius: 9px !important; }
+#s-lobby #lobby-teams > div { border-radius: 14px !important; }
