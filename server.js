@@ -232,6 +232,7 @@ function startRound(room) {
   room.busyIds = [];
   room.seed = 1 + Math.floor(Math.random() * 1e9);
   for (const p of room.players.values()) { p.mounted = 0; p.finished = false; p.finTime = 0; p.z = 0; p.y = 0; p.x = 0; }
+  room.oilM = new Map();   /* v681: the petrol-can oil lines of this match (late joiners) */
   room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
   dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra') : new CombatHost(room.seed, bc, st, room.diff, room.botN)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
@@ -375,7 +376,7 @@ wss.on('connection', (ws, req) => {
         send(q.ws, { t: 'jr', from: p.id }); break;
       }
       case 'cdiff': { if (room && p.id === room.hostId && ['easy', 'medium', 'hard'].includes(m.d)) { { const wasD = room.diff; room.diff = m.d; if (wasD !== m.d && room.phase === 'lobby') bcast(room, lobbyMsg(room)); }   /* v656: guests see the level the host picked (the lobby message carries it; sent only when it CHANGES, so the host's repeat cdiff does not loop) */ room.botN = Number.isInteger(m.n) && m.n >= 4 && m.n <= 32 ? m.n : 0;   /* v379: the HOST's phone / laptop picks the bot count (phones get fewer) */ if (room.chost) { room.chost.sim.setDiff(m.d); if (room.botN && room.chost.sim.t < 20 && room.chost.sim.bots.filter((x) => !x.droid).length !== room.botN) { room.chost = new CombatHost(room.seed, (o) => bcast(room, o), (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }, room.diff, room.botN); addDroids(room); for (const q of room.players.values()) room.chost.init(q.id); } /* v560: the rebuilt match used to LOSE every INTELLIDROID (the new host had no droids and the count test counted them as bots) */ } } break; }   // v379: the host's cdiff arrives just after the match starts: rebuild the bots at the host's count while the match is brand new   // v331: the room host's BOT DIFFICULTY
-      case 'chello': { if (room && room.chost) room.chost.init(p.id); if (room && room.gasM) for (const o of room.gasM.values()) send(p.ws, { t: 'gas', k: 0, g: o.g, x: o.x, y: o.y, z: o.z }); break; }   // v680: + the gas cylinders already on the ground   // v245: shared match: the phone asks for the bots + loot
+      case 'chello': { if (room && room.chost) room.chost.init(p.id); if (room && room.gasM) for (const o of room.gasM.values()) send(p.ws, { t: 'gas', k: 0, g: o.g, x: o.x, y: o.y, z: o.z }); if (room && room.oilM) for (const o of room.oilM.values()) { if (o.p.length) send(p.ws, { t: 'oil', k: 0, g: o.g, p: o.p.slice(0, 12) }); if (o.p.length > 12) send(p.ws, { t: 'oil', k: 0, g: o.g, p: o.p.slice(12, 24) }); if (o.p.length > 24) send(p.ws, { t: 'oil', k: 0, g: o.g, p: o.p.slice(24, 36) }); if (o.p.length > 36) send(p.ws, { t: 'oil', k: 0, g: o.g, p: o.p.slice(36, 48) }); if (o.can) send(p.ws, { t: 'oil', k: 2, g: o.g, x: o.can.x, y: o.can.y, z: o.can.z }); } break; }   // v680: + the gas cylinders already on the ground   // v245: shared match: the phone asks for the bots + loot
       case 'cshoot': case 'cmelee': case 'cblast': case 'ctake': case 'cdrop': case 'csmoke': case 'cfire': case 'cdrev': {
         if (!room || !room.chost || room.phase !== 'race') return;
         const t = Date.now();
@@ -388,6 +389,20 @@ wss.on('connection', (ws, req) => {
         const t = Date.now(); if (!Number.isInteger(m.g) || m.g < 0 || m.g > 1e9) return;
         if (m.k === 0) { if (t - (p.lastGas || 0) < 150 || room.gasM.size >= 40 || room.gasM.has(m.g) || !num(m.x, -2000, 2000) || !num(m.y, -5, 400) || !num(m.z, -2000, 2000)) return; p.lastGas = t; const o = { g: m.g, x: m.x, y: m.y, z: m.z }; room.gasM.set(m.g, o); bcast(room, { t: 'gas', k: 0, g: o.g, x: o.x, y: o.y, z: o.z, id: p.id }, p.id); break; }
         if (m.k === 1) { if (!room.gasM.has(m.g)) return; room.gasM.delete(m.g); bcast(room, { t: 'gas', k: 1, g: m.g, id: p.id }, p.id); break; }
+        break;
+      }
+      case 'oil': {   // v681: PETROL CAN oil line (relay): k 0 = new puddles [x,y,z,...], k 2 = the can is put down at the end, k 1 = lit at point i (the player who lit it says so; every screen runs the fire and the blast)
+        if (!room || !room.combat || room.phase !== 'race' || !room.oilM) return;
+        const t = Date.now(); if (!Number.isInteger(m.g) || m.g < 0 || m.g > 1e9) return;
+        if (m.k === 0) {
+          if (!Array.isArray(m.p) || m.p.length < 3 || m.p.length > 12 || m.p.length % 3 || t - (p.lastOil || 0) < 60) return; for (const v of m.p) if (!num(v, -2000, 2000)) return;
+          let o = room.oilM.get(m.g); if (!o) { if (room.oilM.size >= 20) return; o = { g: m.g, p: [], can: null, by: p.id }; room.oilM.set(m.g, o); } if (o.by !== p.id || o.can || o.p.length >= 48) return;
+          p.lastOil = t; o.p.push(...m.p); bcast(room, { t: 'oil', k: 0, g: m.g, p: m.p, id: p.id }, p.id); break;
+        }
+        const o = room.oilM.get(m.g); if (!o) return;
+        if (m.k === 1) { if (!num(m.i, 0, 60)) return; room.oilM.delete(m.g); bcast(room, { t: 'oil', k: 1, g: m.g, i: m.i | 0, id: p.id }, p.id); break; }   // lit by ANY player (the line is gone from the late-joiner list)
+        if (o.by !== p.id) return;
+        if (m.k === 2) { if (o.can || !num(m.x, -2000, 2000) || !num(m.y, -5, 400) || !num(m.z, -2000, 2000)) return; o.can = { x: m.x, y: m.y, z: m.z }; bcast(room, { t: 'oil', k: 2, g: m.g, x: m.x, y: m.y, z: m.z, id: p.id }, p.id); break; }
         break;
       }
       case 'cstat': {   // v338: Jang: every player reports his own end-of-match stats; the server picks the winning team and sends the victory page data to everybody
