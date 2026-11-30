@@ -14,7 +14,7 @@ const ITEMS = [
   { k: 'vest', icon: '🛡', name: 'BODY ARMOR', info: 'takes 30% of every hit', key: 'V', col: '#9ad0ff' },
   { k: 'helmet', icon: '⛑', name: 'HELMET', info: 'takes 15% of every hit', key: 'H', col: '#b0b8c0' },
   { k: 'jet', icon: '🚀', name: 'JETPACK', info: 'fly roof to roof: press J / tap JET', key: 'J', col: '#ff9a2e' },
-  { k: 'jfuel', icon: '⛽', name: 'JET FUEL', info: 'tap: refill the jetpack tank', key: '', col: '#ff6a3a' },
+  { k: 'jfuel', icon: '⛽', name: 'JET FUEL', info: 'tap: refill the jetpack tank', key: '', col: '#35b6ff' },
   { k: 'gas', icon: '🧯', name: 'GAS CYLINDER', info: 'tap: place it, shoot it = BOOM', key: '', col: '#ff4d3a' },
   { k: 'oil', icon: '🛢', name: 'PETROL CAN', info: 'tap: pour a line, fire it = BOOM', key: '', col: '#f2c230' },
   { k: 'skin', icon: '🪖', name: 'MILITARY SKIN', info: 'tap to wear / take off', key: '', col: '#8fbf5a' },

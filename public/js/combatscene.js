@@ -27,6 +27,7 @@ import { buildBattleMap } from './battlemap.js';
 import { Glass } from './glass.js';
 import { GasField, GAS, gasModel } from './gascyl.js';
 import { OilField, OIL, canModel } from './oilcan.js';
+import { jetCanModel } from './jetcan.js';
 import { LOBBY } from './gta.js';
 import { showVictory, startWinSong, cancelWinSong, prepareVictory } from './victory.js';
 import { OPT } from './opts.js';
@@ -35,7 +36,7 @@ export const rvYaw = (hx, hz, rx, rz) => Math.atan2(rx - hx, rz - hz) - RV_A0;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const nhf = (mode) => ([0.64, 0.75, 0.643, 0.614, 0.545][mode | 0] || 0.64) * 0.86;   /* v615: where the cocked-back hold pose sits in the throw clip (same as NADE_REL x NADE_HOLDK in main.js) */
-const LOOT_COL = { pistol: '#7fd0ff', revolver: '#5fa8ff', smg: '#ffd23f', ak: '#ffb347', m4: '#ff8a47', ak49: '#ffd700', shotgun: '#ff6b6b', sniper: '#ff6bd6', bat: '#cfa36a', grenade: '#8dff6b', molotov: '#ff9a3c', ammo: '#ffe55c', med: '#ff5c5c', inject: '#5ec8ff', pills: '#ffa94d', smoke: '#cfd6dc', scope: '#b48cff', sscope: '#7fe0ff', vest: '#9ad0ff', helmet: '#b0b8c0', skin: '#8fbf5a', jet: '#ff9a2e', jfuel: '#ff6a3a', gas: '#ff4d3a', oil: '#f2c230' };
+const LOOT_COL = { pistol: '#7fd0ff', revolver: '#5fa8ff', smg: '#ffd23f', ak: '#ffb347', m4: '#ff8a47', ak49: '#ffd700', shotgun: '#ff6b6b', sniper: '#ff6bd6', bat: '#cfa36a', grenade: '#8dff6b', molotov: '#ff9a3c', ammo: '#ffe55c', med: '#ff5c5c', inject: '#5ec8ff', pills: '#ffa94d', smoke: '#cfd6dc', scope: '#b48cff', sscope: '#7fe0ff', vest: '#9ad0ff', helmet: '#b0b8c0', skin: '#8fbf5a', jet: '#ff9a2e', jfuel: '#35b6ff', gas: '#ff4d3a', oil: '#f2c230' };
 const fitPx = (c, t, px, maxW) => { c.font = '900 ' + px + 'px Impact, Arial Black, sans-serif'; const w = c.measureText(t).width; return Math.max(18, Math.floor(w > maxW ? px * maxW / w : px)); };   // v271: shrink a name to fit the canopy
 const LOOT_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 RIFLE', shotgun: 'SHOTGUN', ak: 'AK-47', ak49: 'AK-49', sniper: 'SNIPER RIFLE', bat: 'BASEBALL BAT', grenade: 'GRENADE', ammo: 'AMMO', med: 'FIRST AID', inject: 'ADRENALINE', pills: 'PAIN PILLS', smoke: 'SMOKE BOMB', molotov: 'MOLOTOV', scope: 'BINOCULARS', sscope: 'TELESCOPE (Kar98)', vest: 'BODY ARMOR', helmet: 'HELMET', skin: 'MILITARY SKIN', jet: 'JETPACK', jfuel: 'JET FUEL', gas: 'GAS CYLINDER', oil: 'PETROL CAN' };
 const newCb = () => ({ owned: {}, mag: {}, ammo: {}, nades: 0, inv: { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0, vest: 0, helmet: 0, skin: 0, jet: 0, jfuel: 0, gas: 0, oil: 0 }, vestHp: 0, helmHp: 0 });
@@ -67,7 +68,7 @@ const TRAIN_INFO = {   // v442: training yard text: [title, what it is / how to 
   jet: ['JETPACK', 'Found on the ROOFS. On the ground or on a roof press J (phone: tap JET): it lifts you about 12 m and flies you forward (about 5 seconds of flight; climbing burns the fuel faster than flying or hovering). The tank refills in 25 s, only while you stand on the ground. When the fuel ends a soft cushion keeps you from getting hurt. Everybody near sees your pack and the blue flame. Find JET FUEL cans to refill the tank.'],
   oil: ['PETROL CAN', 'A yellow petrol can. Open the BACKPACK and tap it: you pour a line of petrol on the ground behind you while you walk (about 4 s, up to 14 m) and the empty can is left at the end. Shoot the line (or throw a molotov / grenade next to it): the FIRE RUNS ALONG THE LINE and when it reaches the can, the CAN EXPLODES. Shoot the can itself and it blows up at once. You can carry 3. Keep away from the fire!'],
   gas: ['GAS CYLINDER', 'A red gas bottle. Open the BACKPACK and tap it: it is put on the ground 2-3 m in front of you. ANY bullet that hits it (yours, a bot\'s, a teammate\'s) makes it EXPLODE with a big blast and fire, even from far away; a grenade or a fire next to it sets it off too, and cylinders next to each other blow up in a chain. Keep 10 m away! You can carry 3.'],
-  jfuel: ['JET FUEL', 'A red fuel can. Open the BACKPACK and tap it (or just press J when the tank is empty) to refill the JETPACK tank to full, even in the air. You can carry 3.'],
+  jfuel: ['JET FUEL', 'A BLUE jet-fuel drum. Open the BACKPACK and tap it (or just press J when the tank is empty) to refill the JETPACK tank to full, even in the air. You can carry 3.'],
   helmet: ['HELMET', 'PUBG Level 2 helmet: takes 40% of every headshot until its 150 points run out. Worn automatically.'],
 };
 const MY_DMG = 100;
@@ -414,7 +415,7 @@ export class CombatScene {
     if (isGunK(k) || k === 'grenade' || k === 'bat') { const mdl = makeWeaponModel(k); mdl.scale.setScalar(k === 'grenade' ? 2.2 : k === 'bat' ? 1.5 : k === 'pistol' || k === 'revolver' ? 2.4 : 1.5); if (k === 'bat') mdl.rotation.z = Math.PI / 2; else mdl.rotation.y = Math.PI / 2; return mdl; }
     if (k === 'oil') { const m = canModel(); m.scale.setScalar(icon ? 1.5 : 1.0); wrap.add(m); return wrap; }
     if (k === 'gas') { const m = gasModel(); m.scale.setScalar(icon ? 1.0 : 0.62); wrap.add(m); return wrap; }
-    if (k === 'jfuel') { const c = new THREE.Group(), body = new THREE.Mesh(GEO('Box', 0.3, 0.38, 0.14), SM('#d8402a', 0.55)); body.position.y = 0.19; c.add(body); const top = new THREE.Mesh(GEO('Box', 0.3, 0.05, 0.14), SM('#9b2a1a', 0.6)); top.position.y = 0.395; c.add(top); const sp = new THREE.Mesh(GEO('Cylinder', 0.035, 0.04, 0.09, 8), SM('#ffd23a', 0.5)); sp.position.set(0.09, 0.46, 0); c.add(sp); const hd = new THREE.Mesh(GEO('Box', 0.1, 0.06, 0.05), SM('#7b2216', 0.6)); hd.position.set(-0.07, 0.43, 0); c.add(hd); const st = new THREE.Mesh(GEO('Box', 0.31, 0.07, 0.145), SM('#ffd23a', 0.5)); st.position.y = 0.2; c.add(st); c.scale.setScalar(icon ? 1.3 : 1); wrap.add(c); return wrap; }
+    if (k === 'jfuel') { const m = jetCanModel(); m.scale.setScalar(icon ? 1.25 : 1.0); wrap.add(m); return wrap; }   /* v682: the blue jet-fuel drum (was a red box that looked like the other cans) */
     if (k === 'jet') { const m = jetModel(false); m.scale.setScalar(icon ? 1.1 : 0.9); if (!icon) { m.rotation.x = -Math.PI / 2; m.position.y = 0.14; } else m.rotation.y = 0.6; wrap.add(m); return wrap; }
     wrap.add(new THREE.Mesh(GEO('Box', 0.3, 0.2, 0.3), SM('#8a8f96', 0.7))); return wrap;
   }

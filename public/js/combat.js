@@ -176,13 +176,15 @@ function buildSolids(o) {
     }
     cols.sort((a, b) => a.c - b.c);
     const seg = (p, q, y0, y1) => { if (q - p < 0.04 || y1 - y0 < 0.04) return; if (alongX) wall(p, fixed - TH / 2, q, fixed + TH / 2, y0, y1); else wall(fixed - TH / 2, p, fixed + TH / 2, q, y0, y1); };
-    let a = -len / 2 - (alongX ? TH / 2 : 0);
-    for (const c of cols) {
-      seg(a, c.c - c.hw, BASE, top); let y = BASE;
-      for (const [h0, h1] of c.holes.sort((p, q) => p[0] - q[0])) { seg(c.c - c.hw, c.c + c.hw, y, h0); y = h1; }
-      seg(c.c - c.hw, c.c + c.hw, y, top); a = c.c + c.hw;
+    /* v682: cut the wall at EVERY opening edge and, between two edges, leave out the holes of all openings that cover it, so a ground door and an upstairs door may sit above each other (the garage door's lintel wall used to close the new balcony door) */
+    const lo = -len / 2 - (alongX ? TH / 2 : 0), hi = len / 2 + (alongX ? TH / 2 : 0), pts = [lo, hi];
+    for (const c of cols) for (const e of [c.c - c.hw, c.c + c.hw]) if (e > lo && e < hi) pts.push(e);
+    pts.sort((p, q) => p - q);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const p = pts[i], q = pts[i + 1], mid = (p + q) / 2, hs = []; for (const c of cols) if (mid > c.c - c.hw && mid < c.c + c.hw) hs.push(...c.holes);
+      hs.sort((m, n) => m[0] - n[0]); let y = BASE; for (const [h0, h1] of hs) { seg(p, q, y, h0); y = Math.max(y, h1); }
+      seg(p, q, y, top);
     }
-    seg(a, len / 2 + (alongX ? TH / 2 : 0), BASE, top);
   }
   for (const bc of (o.balc || [])) {   /* v633 BALCONIES / GALLERIES: a concrete slab sticking out of the wall at floor f with a 1.1 m guard rail on its three outer sides (jump over it to drop to the street, shoot down on the road from behind it) and, for a gallery, posts down to the ground. The door onto it is o.udoors. */
     const [aX, sg] = SIDES[bc.s], dp = bc.dp || 1.6, fl = bc.f || 1, y1 = fl * (fh + SL), y0 = y1 - SL, h2 = bc.w / 2, fx = sg * (aX ? hz : hx), face = sg > 0 ? fx + TH / 2 : fx - TH / 2;
@@ -446,7 +448,8 @@ const WTPOS = [];
       { f: 1, ax: 'z', pos: -6, a: -7.5, b: 9.8, gaps: [[-2, 2.4], [6.6, 3.0]] }, { f: 1, ax: 'x', pos: 3.4, a: -6, b: 13.8, gaps: [[0, 2.4], [9, 2.4]] },
       { f: 1, ax: 'z', pos: 6.8, a: -9.8, b: 3.4, gaps: [[-6.4, 1.8]] }, { f: 1, ax: 'x', pos: -3.2, a: 6.8, b: 13.8 }] });
   /* v268: Haris's brother's home built on to the east side of the villa: an open GARAGE below (empty, the Mehran comes later), rooms above; and the CIVIC DA GARAGE moves on to the right of it */
-  { const fy0 = Math.round(rawH(pick[0], pick[1]) * 10) / 10; padRect(pick[0] - 24, pick[1] + 6, pick[0] + 43, pick[1] + 32, fy0); /* v270: a flat, plain yard in front of the villa and the two new houses (no ditches, no bumps) */ const hx2 = pick[0] + 14 + 4.5, h0 = mk('apart', hx2, pick[1], 9, 20, 'S', { fy: fy0, fh: 3.4, c: '#b5683a', doors: [{ s: 'S', o: 1.4, w: 4.0, h: 2.8 }, { s: 'N', o: 0, w: 2.0, h: 2.5 }], stair: { x0: -3.6, z0: -20 / 2 + TH / 2 + 0.45, dir: 1 } }); const bb = BUILDINGS[BUILDINGS.length - 1]; bb.home = true; bb.noLoot = true; bb.fur = null;
+  { const fy0 = Math.round(rawH(pick[0], pick[1]) * 10) / 10; padRect(pick[0] - 24, pick[1] + 6, pick[0] + 43, pick[1] + 32, fy0); /* v270: a flat, plain yard in front of the villa and the two new houses (no ditches, no bumps) */ const hx2 = pick[0] + 14 + 4.5, h0 = mk('apart', hx2, pick[1], 9, 20, 'S', { fy: fy0, fh: 3.4, c: '#b5683a', doors: [{ s: 'S', o: 1.4, w: 4.0, h: 2.8 }, { s: 'N', o: 0, w: 2.0, h: 2.5 }], stair: { x0: -3.6, z0: -20 / 2 + TH / 2 + 0.45, dir: 1 },
+    udoors: [{ s: 'S', o: 0, w: 2.4, h: 2.5, f: 1 }], balc: [{ s: 'S', c: 0, w: 7.8, dp: 1.3, f: 1 }] /* v682: a door from the big upstairs hall onto the balcony, and the balcony is REAL now (a walkable slab with a 1.1 m rail round its three outer sides) */ }); const bb = BUILDINGS[BUILDINGS.length - 1]; bb.home = true; bb.noLoot = true; bb.fur = 'hall'; bb.hallFur = true;
     mk('shop', pick[0] + 14 + 9 + 3.2, pick[1] + 5, 6, 10, 'S', { fy: fy0, fh: 3.4, c: '#d9c9a3', doors: [{ s: 'S', o: 0, w: 3.3, h: 3.1 }] }); /* v310: the garage's back door is walled up (front shutter only) */ const cb = BUILDINGS[BUILDINGS.length - 1]; cb.civic = true; cb.noLoot = true; cb.fur = null;
     cb.shutter = { x0: cb.x - 1.65, x1: cb.x + 1.65, z0: cb.z + cb.d / 2 - TH, z1: cb.z + cb.d / 2, y0: cb.fy, y1: cb.fy + 3.1, k: 'shutter', open: false }; cb.solids.push(cb.shutter); }
 }
@@ -612,10 +615,10 @@ function build() {
         const xa = fl > 0 ? (sg > 0 ? a1 - 0.5 : a0 - 2.6) : (sg > 0 ? st.x0 - 2.0 : st.x0), xb = fl > 0 ? (sg > 0 ? a1 + 2.6 : a0 + 0.5) : (sg > 0 ? st.x0 : st.x0 + 2.0);
         if (x + w / 2 > xa && x - w / 2 < xb && z + d / 2 > zA && z - d / 2 < zB) return;
       }
-      for (const dr of b.doors) { const al = dr.s === 'N' || dr.s === 'S', sg = dr.s === 'N' || dr.s === 'W' ? -1 : 1, ex = al ? dr.o : sg * (b.w / 2 - 1.8), ez = al ? sg * (b.d / 2 - 1.8) : dr.o; if (Math.abs(x - ex) < w / 2 + 1.9 && Math.abs(z - ez) < d / 2 + 1.9) return; }
+      if (!(b.hallFur && fl > 0)) for (const dr of b.doors) { const al = dr.s === 'N' || dr.s === 'S', sg = dr.s === 'N' || dr.s === 'W' ? -1 : 1, ex = al ? dr.o : sg * (b.w / 2 - 1.8), ez = al ? sg * (b.d / 2 - 1.8) : dr.o; if (Math.abs(x - ex) < w / 2 + 1.9 && Math.abs(z - ez) < d / 2 + 1.9) return; }
       for (const dr of b.udoors || []) { const al = dr.s === 'N' || dr.s === 'S', sg = dr.s === 'N' || dr.s === 'W' ? -1 : 1, ex = al ? dr.o : sg * (b.w / 2 - 1.8), ez = al ? sg * (b.d / 2 - 1.8) : dr.o; if (fl > 0 && Math.abs(x - ex) < w / 2 + 1.5 && Math.abs(z - ez) < d / 2 + 1.5) return; }
       if (b.partDoor) { const p = b.partDoor; if (p.ax === 'z' ? (Math.abs(x - p.pos) < w / 2 + 1.5 && Math.abs(z - p.gap) < d / 2 + 2.2) : (Math.abs(z - p.pos) < d / 2 + 1.5 && Math.abs(x - p.gap) < w / 2 + 2.2)) return; if (p.ax === 'z' && Math.abs(x - p.pos) < w / 2 + 0.3) return; }
-      const it = { x: b.x + x, z: b.z + z, y: fy + fl * (b.fh + SL), w, d, h, c, k }; if (b.pub) { if (b.pm !== 's' || Math.abs(Math.floor(b.x * 7.3 + b.z * 13.1)) % 8 === 0) it.pub = 1; /* v668: only about one stone house in eight gets the heavy real-model furniture (sofas, TVs, beds are ~6000 triangles a house); the others get plain boxes, so 108 houses do not lag the game */ if (ry) it.ry = ry; } props.push(it); if (solid && h > 0.45) addS({ x0: it.x - w / 2, z0: it.z - d / 2, x1: it.x + w / 2, z1: it.z + d / 2, y0: it.y, y1: it.y + h, k: 'prop' });
+      const it = { x: b.x + x, z: b.z + z, y: fy + fl * (b.fh + SL), w, d, h, c, k }; if (b.pub || b.hallFur) { if (b.hallFur || b.pm !== 's' || Math.abs(Math.floor(b.x * 7.3 + b.z * 13.1)) % 8 === 0) it.pub = 1; /* v668: only about one stone house in eight gets the heavy real-model furniture (sofas, TVs, beds are ~6000 triangles a house); the others get plain boxes, so 108 houses do not lag the game */ if (ry) it.ry = ry; } props.push(it); if (solid && h > 0.45) addS({ x0: it.x - w / 2, z0: it.z - d / 2, x1: it.x + w / 2, z1: it.z + d / 2, y0: it.y, y1: it.y + h, k: 'prop' });
     };
     const f = b.fur;
     if (f === 'home' && b.pub) {   /* v644 PUBG-STYLE HOUSE: a living room + kitchen downstairs, two bedrooms upstairs (real CC0 models, drawn by battlemap.js; solid like the old furniture, the loot spots keep away) */
@@ -626,6 +629,15 @@ function build() {
       put(-hx + 0.4, 0.4, 0.5, 1.5, 1.5, '#7a5638', 'shelf');
       put(-hx + 1.2, S2 - 0.2, 2.1, 1.1, 0.6, '#8a6a4a', 'bed', true, 0, 1); put(-hx + 2.75, S2 + 0.15, 0.5, 0.5, 0.62, '#8a6a4a', 'nstand', true, 0, 1); put(hx - 0.7, S2, 1.2, 0.6, 1.15, '#8a7a66', 'cabinet', true, Math.PI, 1);
       put(hx - 1.2, N2 + 0.1, 2.1, 1.1, 0.6, '#8a6a4a', 'bed', true, 0, 1); put(hx - 2.75, N2 + 0.15, 0.5, 0.5, 0.62, '#8a6a4a', 'nstand', true, 0, 1); put(0, N2 + 0.05, 1.2, 0.6, 1.15, '#8a7a66', 'cabinet', true, 0, 1); put(0.8, 0.4, 1.6, 0.9, 0.76, '#a37a4c', 'table', true, 0, 1); put(0.8, 1.4, 0.45, 0.45, 0.45, '#7a5a3a', 'chair', false, Math.PI, 1);
+    }
+    else if (f === 'hall') {   /* v682: the brother's home upstairs = one BIG HALL the size of the building: a lounge in the north half (TV, two sofas, coffee table), a dining table with chairs at the south end, display cabinets either side of the balcony door (real kit.glb models; the way from the balcony door to the stairs stays free) */
+      const S2 = hz - 0.45, N2 = -hz + 0.45;
+      put(1.6, N2 + 0.05, 1.3, 0.55, 0.95, '#8a6a4a', 'tvcab', true, 0, 1); put(3.25, N2 + 0.05, 1.2, 0.6, 1.15, '#8a7a66', 'cabinet', true, 0, 1);
+      put(0.9, -3.0, 1.9, 0.9, 0.85, '#a9a08e', 'sofa', true, Math.PI, 1); put(2.95, -3.0, 1.9, 0.9, 0.85, '#a9a08e', 'sofa', true, Math.PI, 1); put(1.95, -5.2, 1.3, 0.7, 0.5, '#a37a4c', 'table', true, 0, 1);
+      put(-2.1, 4.6, 2.2, 1.0, 0.76, '#8a5a38', 'table', true, 0, 1);
+      for (const cx of [-2.8, -2.1, -1.4]) { put(cx, 3.65, 0.45, 0.45, 0.45, '#7a5a3a', 'chair', false, 0, 1); put(cx, 5.55, 0.45, 0.45, 0.45, '#7a5a3a', 'chair', false, Math.PI, 1); }
+      put(-3.5, 4.6, 0.45, 0.45, 0.45, '#7a5a3a', 'chair', false, Math.PI / 2, 1); put(-0.7, 4.6, 0.45, 0.45, 0.45, '#7a5a3a', 'chair', false, -Math.PI / 2, 1);
+      put(-3.05, S2, 1.2, 0.6, 1.15, '#8a7a66', 'cabinet', true, Math.PI, 1); put(3.05, S2, 1.2, 0.6, 1.15, '#8a7a66', 'cabinet', true, Math.PI, 1);
     }
     else if (f === 'home') { put(-hx + 1.2, -hz + 1.2, 2.1, 1.1, 0.6, '#8a6a4a', 'bed'); put(hx - 1.2, hz - 1.0, 1.4, 0.7, 2.0, '#6a4a30', 'wardrobe'); put(0.5, 0.5, 1.6, 0.9, 0.75, '#a07848', 'table'); put(hx - 0.7, -hz + 1.4, 0.45, 0.45, 0.45, '#7a5a3a', 'chair', false); put(-1.2, hz - 0.7, 1.8, 0.5, 1.6, '#7a5638', 'shelf'); }
     else if (f === 'shop') { put(0, -hz + 2.6, Math.min(6, b.w - 4), 0.8, 1.05, '#8a6a4a', 'counter'); put(-hx + 0.6, 0, 0.5, Math.min(6, b.d - 3), 1.8, '#9a9a9a', 'shelf'); put(hx - 0.6, 1, 0.5, Math.min(5, b.d - 3), 1.8, '#9a9a9a', 'shelf'); put(0, hz - 1.6, 1.2, 1.2, 0.9, '#c9a165', 'crate'); }

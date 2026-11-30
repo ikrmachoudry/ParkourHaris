@@ -376,7 +376,11 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       for (const sx of [-1, 1]) B.box('trim', bx2 + 1.4 + sx * 2.15 - 0.1, fy, zf2 - 0.02, bx2 + 1.4 + sx * 2.15 + 0.1, fy + 2.9, zf2 + 0.1, cream2, 0);
       B.box('trim', bx2 - 0.6, fy + 2.8, zf2 - 0.02, bx2 + 3.4, fy + 3.0, zf2 + 0.14, cream2, 0);   // lintel over the garage opening
       // the balcony: slab, a long white lattice railing round three sides
-      const by = fy + b.fh + 0.1, bd = 1.3, bwid = w2 - 0.6; B.box('trim', bx2 - bwid, by, zf2, bx2 + bwid, by + 0.12, zf2 + bd, '#b9916a', 0);
+      const by = fy + b.fh + 0.18, bd = 1.3, bwid = w2 - 0.6; B.box('trim', bx2 - bwid, fy + b.fh, zf2, bx2 + bwid, by + 0.12, zf2 + bd, '#b9916a', 0);   /* v682: the slab is the solid one (0.3 m thick, top at the upstairs floor level) */
+      { const dw = 1.2, dy = fy + b.fh + 0.3, dh = 2.5;   /* the door from the hall onto the balcony: a cream frame + lintel + a tan cornice, the doorway itself is open */
+        for (const sx of [-1, 1]) B.box('trim', bx2 + sx * dw - (sx > 0 ? 0 : 0.2), dy, zf2 - 0.02, bx2 + sx * dw + (sx > 0 ? 0.2 : 0), dy + dh + 0.15, zf2 + 0.16, cream2, 0);
+        B.box('trim', bx2 - dw - 0.24, dy + dh, zf2 - 0.02, bx2 + dw + 0.24, dy + dh + 0.18, zf2 + 0.18, cream2, 0); B.box('trim', bx2 - dw - 0.3, dy + dh + 0.18, zf2 - 0.02, bx2 + dw + 0.3, dy + dh + 0.3, zf2 + 0.24, tan2, 0);
+        B.box('trim', bx2 - dw, dy - 0.01, zf2 - 0.02, bx2 + dw, dy + 0.02, zf2 + 0.2, '#8f6b47', 0); }
       latPlane(bwid * 2, 1.0, bx2, by + 0.62, zf2 + bd, 0); for (const sx of [-1, 1]) latPlane(bd, 1.0, bx2 + sx * bwid, by + 0.62, zf2 + bd / 2, Math.PI / 2);
       B.box('trim', bx2 - bwid - 0.05, by + 1.1, zf2 + bd - 0.05, bx2 + bwid + 0.05, by + 1.17, zf2 + bd + 0.05, rail, 0);
       // the corrugated awning over the middle of the balcony, sloping down and out, held by two brackets
@@ -390,6 +394,9 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       // an AC unit on the left of the upper wall, wires
       B.box('metal', bx2 - w2 + 0.45, fy + b.fh + 1.55, zf2, bx2 - w2 + 1.5, fy + b.fh + 2.05, zf2 + 0.45, '#e9ecef', 0); B.box('trim', bx2 - w2 + 0.55, fy + b.fh + 1.65, zf2 + 0.45, bx2 - w2 + 1.4, fy + b.fh + 1.72, zf2 + 0.47, '#9aa0a6', 0);
       B.box('trim', bx2 - w2 - 4, fy + b.fh + 2.6, zf2 + 0.02, bx2 + w2, fy + b.fh + 2.63, zf2 + 0.05, dk, 0); B.box('trim', bx2 - w2 - 4, fy + b.fh + 2.3, zf2 + 0.02, bx2 + w2, fy + b.fh + 2.33, zf2 + 0.05, dk, 0);
+      // v682: the big upstairs hall: two rugs (the lounge and the dining end), a darker skirting along the walls
+      { const fT = fy + b.fh + 0.3, rug = (x0, z0, x1, z1, c1, c2) => { B.box('trim', bx2 + x0 - 0.12, fT, b.z + z0 - 0.12, bx2 + x1 + 0.12, fT + 0.012, b.z + z1 + 0.12, c2, 0); B.box('trim', bx2 + x0, fT, b.z + z0, bx2 + x1, fT + 0.02, b.z + z1, c1, 0); };
+        rug(-0.1, -7.0, 3.9, -2.2, '#7b1e2b', '#d9b36a'); rug(-3.8, 2.9, -0.35, 6.3, '#1f4e79', '#c9a24a'); }
       // the roof: a cream coping, brown raised end blocks and the white lattice parapet between them, round three sides
       { const X0 = bx2 - w2 - 0.12, X1 = bx2 + w2 + 0.12, Z0 = b.z - b.d / 2 - 0.12, Z1 = zf2 + 0.12, cw = 0.5;   /* v341: the coping is a RING round the edge: it was ONE slab over the whole roof and covered the stair opening (a white lid over the stairs) */
         B.box('trim', X0, top - 0.2, Z0, X1, top, Z0 + cw, cream2, 0); B.box('trim', X0, top - 0.2, Z1 - cw, X1, top, Z1, cream2, 0); B.box('trim', X0, top - 0.2, Z0 + cw, X0 + cw, top, Z1 - cw, cream2, 0); B.box('trim', X1 - cw, top - 0.2, Z0 + cw, X1, top, Z1 - cw, cream2, 0); }

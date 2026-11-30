@@ -2,13 +2,20 @@
 // Team up: the cylinder is shared with the room by the 'gas' message (k 0 = placed, k 1 = exploded); the player whose bullet hit it announces the blast, EVERY screen plays it and judges its own player; only the one who caused it hurts the (server) bots, so nobody takes double damage.
 import * as THREE from 'three';
 import { CMB, cmbH } from './combat.js';
+import { kitGeo } from './props.js';
 
 const _C = {};
 const G = (id, f) => _C[id] || (_C[id] = f());
 export const GAS = { MAX_OWN: 4, MAX_ALL: 14, CHAIN_R: 6.5 };
 
 /* the bottle: red body with a cream label band, dome top, collar, valve and a foot ring; about 0.95 m high at scale 1 */
+/* v682: the bottle is the REAL propane tank of the kitchens (kit.glb 'propane_tank': dented steel, carry ring, foot ring, valve), scaled up to a 1 m LPG cylinder; the procedural bottle below is only the fallback while the kit is not loaded */
 export function gasModel() {
+  if (!_C.tg && kitGeo) { const g0 = kitGeo('propane_tank'); if (g0) _C.tg = g0; }
+  if (_C.tg) { const m = new THREE.Mesh(_C.tg, G('tm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }))); m.scale.setScalar(1.8); const w = new THREE.Group(); w.add(m); return w; }
+  return gasModelFallback();
+}
+function gasModelFallback() {
   const g = new THREE.Group(), red = G('mr', () => new THREE.MeshStandardMaterial({ color: '#c8321f', roughness: 0.5, metalness: 0.15 })), cream = G('mc', () => new THREE.MeshStandardMaterial({ color: '#efe6cc', roughness: 0.6 })),
     dark = G('md', () => new THREE.MeshStandardMaterial({ color: '#2b2f33', roughness: 0.7 })), brass = G('mb', () => new THREE.MeshStandardMaterial({ color: '#d9a93a', roughness: 0.4, metalness: 0.5 }));
   const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; g.add(m); return m; };
@@ -28,7 +35,7 @@ export class GasField {
   ownCount() { let n = 0; for (const t of this.m.values()) if (t.own && t.alive) n++; return n; }
   add(id, wx, y, wz, own) {
     if (this.m.has(id) || !Number.isFinite(wx) || !Number.isFinite(wz) || !Number.isFinite(y)) return null;
-    const g = gasModel(); g.position.set(wx, y, wz); g.rotation.y = (id * 2.399) % 6.28; g.scale.setScalar(1.15); g.traverse((o) => { if (o.isMesh) o.castShadow = false; }); this.cs.group.add(g);
+    const g = gasModel(); g.position.set(wx, y, wz); g.rotation.y = (id * 2.399) % 6.28; g.scale.setScalar(1.0); g.traverse((o) => { if (o.isMesh) o.castShadow = false; }); this.cs.group.add(g);
     const t = { id, x: wx, z: wz, y, g, own: !!own, alive: true }; this.m.set(id, t); return t;
   }
   /* a straight segment (a bullet) from (ox,oz) along the unit vector (dx,dz): the nearest cylinder it passes through; yAt(a) = the bullet's height after a metres */
