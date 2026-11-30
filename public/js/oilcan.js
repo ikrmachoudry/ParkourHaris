@@ -1,10 +1,10 @@
-// v681: PETROL CAN. A loot item (yellow jerry can). USE in the backpack: you pour an OIL LINE behind you while you walk (about 4.5 s, up to 14 m; the can is held at your hip, tilted, with a stream of oil drops), then the empty can is left standing at the end of the line.
+// v681: PETROL CAN. A loot item (yellow jerry can). USE in the backpack: you pour an OIL LINE behind you while you walk (about 9 s, up to 29 m; v683: twice as long as before, as a line of small brown drops; the can is held at your hip, tilted, with a stream of oil drops), then the empty can is left standing at the end of the line.
 // Any bullet that crosses the line / a molotov / a grenade / a fire next to it lights it; the fire then RUNS ALONG THE LINE (7 m/s) and when it reaches the can the CAN EXPLODES (the grenade blast + 8 s of flames). A bullet into the can itself blows it up at once. A burning line also sets off oil lines and gas cylinders next to it.
 // Team up: the line is streamed to the room by the 'oil' message (k 0 = new points, k 2 = the can is put down, k 1 = lit at point i). Every screen runs the fire and the blast itself; only the player who lit it hurts the (server) bots, like the gas cylinder.
 import * as THREE from 'three';
 import { CMB, cmbH, cmbG } from './combat.js';
 
-export const OIL = { MAX_OWN: 3, MAX_ALL: 9, STEP: 0.9, MAXPTS: 16, POUR_T: 4.5, SPEED: 7, FUSE: 0.35, FIRE_R: 1.5, FIRE_T: 6 };
+export const OIL = { MAX_OWN: 3, MAX_ALL: 9, STEP: 0.9, MAXPTS: 32, POUR_T: 9, SPEED: 7, FUSE: 0.35, FIRE_R: 1.5, FIRE_T: 6 };
 const _C = {}; const G = (id, f) => _C[id] || (_C[id] = f());
 
 /* the can: a yellow jerry can (slab body with the stamped X, a dark cap and a handle on top, spout on the +x top corner); about 0.5 m high */
@@ -24,10 +24,16 @@ export function canModel() {
   add(G('cp', () => new THREE.CylinderGeometry(0.05, 0.05, 0.035, 10)), red, 0.15, 0.6, 0);
   return g;
 }
-const puddleTex = () => G('pt', () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(38,26,10,0.92)'); gr.addColorStop(0.65, 'rgba(46,32,12,0.82)'); gr.addColorStop(1, 'rgba(50,36,14,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+const puddleTex = () => G('pt', () => {   /* v683: one strip of SMALL brown oil drops (a dotted line), not a big blob: 5 drops of different sizes along the strip + a few specks; strip = 0.95 x 0.4 m */
+  const c = document.createElement('canvas'); c.width = 128; c.height = 54; const x = c.getContext('2d');
+  const drop = (cx, cy, rx, ry, rot) => { x.save(); x.translate(cx, cy); x.rotate(rot); const g = x.createRadialGradient(-rx * 0.25, -ry * 0.3, 0.5, 0, 0, Math.max(rx, ry)); g.addColorStop(0, '#9a6a2c'); g.addColorStop(0.35, '#6e4516'); g.addColorStop(1, '#3d2408'); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, 6.2832); x.fill(); x.lineWidth = 1.2; x.strokeStyle = 'rgba(30,16,4,0.85)'; x.stroke(); x.fillStyle = 'rgba(255,224,160,0.55)'; x.beginPath(); x.ellipse(-rx * 0.3, -ry * 0.35, rx * 0.22, ry * 0.18, 0, 0, 6.2832); x.fill(); x.restore(); };
+  drop(14, 27, 9, 7, 0.1); drop(40, 24, 7, 6, -0.2); drop(64, 29, 11, 8, 0.15); drop(92, 25, 7, 5.5, 0.3); drop(115, 28, 8, 6.5, -0.1);
+  drop(27, 33, 3, 2.5, 0); drop(52, 19, 2.6, 2.2, 0); drop(78, 21, 3, 2.4, 0); drop(104, 32, 2.8, 2.4, 0); drop(125, 22, 2.2, 2, 0);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 2; return t;
+});
 const puddleMat = () => G('pm', () => new THREE.MeshBasicMaterial({ map: puddleTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: true }));
 const UPZ = new THREE.Vector3(0, 0, 1), NV = new THREE.Vector3();
-const puddleGeo = () => G('pg', () => new THREE.PlaneGeometry(1.5, 1.5));
+const puddleGeo = () => G('pg', () => new THREE.PlaneGeometry(0.95, 0.4));
 
 export class OilField {
   constructor(cs) { this.cs = cs; this.m = new Map(); this.n = 0; this.pr = null; this._in = false; this.held = null; this.t = 0; }
@@ -39,7 +45,7 @@ export class OilField {
   addPt(t, x, y, z) {
     if (t.pts.length >= OIL.MAXPTS + 2 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
     const m = new THREE.Mesh(puddleGeo(), puddleMat()), hi = y > cmbH(x - CMB.x, z - CMB.z) + 0.35, f = hi ? [0, 0] : this._flat(x, z);
-    m.position.set(x, y + 0.04, z); m.quaternion.setFromUnitVectors(UPZ, NV.set(f[0], 1, f[1]).normalize()); m.rotateZ((t.pts.length * 1.7) % 6.28); m.scale.setScalar(0.8 + ((t.pts.length * 37) % 10) / 40); m.renderOrder = 2; this.cs.group.add(m);
+    m.position.set(x, y + 0.04, z); m.quaternion.setFromUnitVectors(UPZ, NV.set(f[0], 1, f[1]).normalize()); { const q = t.pts[t.pts.length - 1]; m.rotateZ(q ? Math.atan2(-(z - q.z), x - q.x) : (t.id * 1.7) % 6.28); } m.scale.setScalar(0.9 + ((t.pts.length * 37) % 10) / 50);   /* v683: the strip lies ALONG the line (towards the point before it) */ m.renderOrder = 2; this.cs.group.add(m);
     const p = { x, y, z, mesh: m, lit: false }; t.pts.push(p); return p;
   }
   newTrail(id, own) { if (this.m.has(id)) return null; const t = { id, own: !!own, pts: [], can: null, burn: null, done: false }; this.m.set(id, t); return t; }
@@ -92,7 +98,7 @@ export class OilField {
     if (h && this.pr) {   // the can at my right hip, tipped forward (a little more every moment), with a thin stream of oil drops falling from its spout
       const y = b.yaw, st = R.prone ? 0.35 : R.crouch ? 0.65 : 0.95, tilt = Math.min(1, this.pr.el / 0.5) * (1.45 + 0.08 * Math.sin(this.t * 7));
       h.o.position.set(b.x + Math.sin(y) * 0.5 - Math.cos(y) * 0.3, b.y + st, b.z + Math.cos(y) * 0.5 + Math.sin(y) * 0.3); h.o.rotation.y = y - Math.PI / 2; h.c.rotation.z = -tilt;
-      if (tilt > 0.6 && R.particles) { h.o.updateMatrixWorld(true); const v = new THREE.Vector3(0.15, 0.6, 0); h.c.localToWorld(v); R.particles.emit(v.x, v.y, v.z, 2, { color: '#5a3d12', speed: 0.5, up: -0.4, life: 0.45, size: 0.09, gravity: 8, spread: 0.06 }); }
+      if (tilt > 0.6 && R.particles) { h.o.updateMatrixWorld(true); const v = new THREE.Vector3(0.15, 0.6, 0); h.c.localToWorld(v); R.particles.emit(v.x, v.y, v.z, 2, { color: '#7a4f18', speed: 0.5, up: -0.4, life: 0.5, size: 0.07, gravity: 8, spread: 0.06 }); }
     }
     for (const t of this.m.values()) if (t.burn) this.burnTick(t);
   }

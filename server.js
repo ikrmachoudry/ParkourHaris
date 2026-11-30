@@ -396,7 +396,7 @@ wss.on('connection', (ws, req) => {
         const t = Date.now(); if (!Number.isInteger(m.g) || m.g < 0 || m.g > 1e9) return;
         if (m.k === 0) {
           if (!Array.isArray(m.p) || m.p.length < 3 || m.p.length > 12 || m.p.length % 3 || t - (p.lastOil || 0) < 60) return; for (const v of m.p) if (!num(v, -2000, 2000)) return;
-          let o = room.oilM.get(m.g); if (!o) { if (room.oilM.size >= 20) return; o = { g: m.g, p: [], can: null, by: p.id }; room.oilM.set(m.g, o); } if (o.by !== p.id || o.can || o.p.length >= 48) return;
+          let o = room.oilM.get(m.g); if (!o) { if (room.oilM.size >= 20) return; o = { g: m.g, p: [], can: null, by: p.id }; room.oilM.set(m.g, o); } if (o.by !== p.id || o.can || o.p.length >= 100) return;
           p.lastOil = t; o.p.push(...m.p); bcast(room, { t: 'oil', k: 0, g: m.g, p: m.p, id: p.id }, p.id); break;
         }
         const o = room.oilM.get(m.g); if (!o) return;

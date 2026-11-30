@@ -2887,7 +2887,7 @@ function renderLobby() {
   const meP = m.players.find((p) => p.id === app.myId);
   if (meP) { app.char = meP.char; app.skin = meP.skin | 0; }
   $('lobby-code').textContent = m.code; lobbyChatRoom(m.code);
-  $('lobby-count').textContent = `${m.players.length}/${m.combat ? 16 : MAX_PLAYERS}`;
+  $('lobby-count').textContent = `${m.players.length}/${m.combat ? Math.min(16, Math.max(1, (m.teams || []).length, Math.ceil(m.players.length / 4)) * 4) : MAX_PLAYERS}`;   /* v683: Jang = 4 players per team, so ONE team shows 1/4, two teams 1/8 ... (the room still takes up to 4 teams = 16) */
   renderTeams(m);
   const slots = $('lobby-players'); slots.innerHTML = '';
   slots.classList.toggle('cmb', !!m.combat);
