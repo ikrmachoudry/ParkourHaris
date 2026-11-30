@@ -451,18 +451,18 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   }
   /* v672: the selfie photo was removed on Haris's request; only the rock photo stays (east + west). v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
   if (GOJRA && typeof document !== 'undefined') {
-    const PICS = [['models/props/edge-rock2.webp', 1000 / 854, [[1, 0], [-1, 0]]]];   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
+    const PICS = [['models/props/edge-rock3.webp', 1000 / 734, [[1, 0], [-1, 0]]]];   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
     for (const [file, asp, sides] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 56, WID = LEN * asp;
+      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 38, WID = LEN * asp;
       for (const [ox, oz] of sides) {
-        const tx0 = -oz, tz0 = ox, R0 = 266, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
+        const tx0 = -oz, tz0 = ox, R0 = 263, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
         let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
         const arcAt = [0]; while (arc < LEN && r < 297.5) { const r2 = r + 0.5; arc += Math.hypot(0.5, hAt(r2, 0) - hAt(r, 0)); r = r2; arcAt.push(arc); }
         const nr = arcAt.length - 1, base = pos.length / 3;
         for (let j = 0; j <= NV; j++) { const want = arcAt[nr] * j / NV; let k = 0; while (k < nr - 1 && arcAt[k + 1] < want) k++; const fr = Math.min(nr, k + (arcAt[k + 1] === arcAt[k] ? 0 : (want - arcAt[k]) / (arcAt[k + 1] - arcAt[k]))), rr = R0 + fr * 0.5;   /* v674: k stops at nr-1 (a rounding error at the top row read arcAt[nr+1] = undefined: NaN vertices) */
-          for (let i = 0; i <= NU; i++) { const t = (i / NU - 0.5) * WID; pos.push(ox * rr + tx0 * t, hAt(rr, t) + 2.4, oz * rr + tz0 * t); uv.push(i / NU, j / NV); } }
+          for (let i = 0; i <= NU; i++) { const t = (i / NU - 0.5) * WID; pos.push(ox * rr + tx0 * t, hAt(rr, t) + 0.9 + 1.5 * Math.min(1, j / 4), oz * rr + tz0 * t); uv.push(i / NU, j / NV); } }
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a0 = base + j * (NU + 1) + i, b0 = a0 + 1, c0 = a0 + NU + 1, d0 = c0 + 1; idx.push(a0, b0, d0, a0, d0, c0); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
