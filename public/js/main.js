@@ -1767,6 +1767,7 @@ class Race {
   /* v313 MOLOTOV: the bottle breaks, the ground burns in a 3.4 m circle for 8 s: flames + smoke, bots in it lose health (the server does it in a shared match), and so do YOU (and teammates) while standing in it */
   fireBoom(x, y, z, mine = true, bot = false, from) {
     const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.sim && !bot && (mine || !cs.shared)) cs.sim.addFire(x - CMB.x, z - CMB.z, 3.4, 8, mine ? (cs.shared && this.jangTeam ? this.jangTeam.myId : undefined) : undefined);
+    if (cs && cs.on && cs.gas) cs.gas.near(x, z, 4.2, bot ? undefined : (mine ? undefined : from), mine);   /* v680: a molotov's flames set a gas cylinder off */
     (this.fireFx || (this.fireFx = [])).push({ x, y, z, t: 8, tk: 0.5, from: bot ? -1 : from }); { const fx = this.fxs(); fx.clip = cs && cs.on && cs.wallClip ? (px, pz, dx, dz, l) => cs.wallClip(px, pz, dx, dz, l) : null; fx.blast(x, y, z, 3.4, true); fx.fire(x, y, z, 8); } A.sfx.click && A.sfx.click(); this.particles.emit(x, y + 0.3, z, 14, { color: '#ffb347', speed: 3.2, up: 2.4, life: 0.5, size: 0.4, gravity: 2 });
   }
   fireTick(dt) {
@@ -1797,6 +1798,7 @@ class Race {
     this.boomFlash(dd);
     A.sfx.boom(0.75 * Math.max(0.2, 1 - dd / 90)); if (dd < 45) this.shake = Math.max(this.shake || 0, 0.55 * (1 - dd / 45));
     { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.glassBlast) cs.glassBlast(x, y, z, R); }   /* v351: JANG: the blast shatters nearby windows */
+    { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.gas) cs.gas.near(x, z, 5.5, mine ? undefined : from, mine); }   /* v680: a gas cylinder close to ANY blast goes off too (every screen sees the same blast, so every screen does it itself) */
     if (mine) this.nadeDamage(x, z, R, W);
     if (!bot) { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.blastMe) cs.blastMe(x, y, z, mine ? undefined : from); }   /* v604 PUBG: the blast hurts me whoever threw it: the other team, my teammates and my own grenade (a bot's grenade comes as an 'nbang' event) */
     if (mine && this.copGhosts && this.multi) for (const h of this.copGhosts.near(x, z, R)) this.hitGhostCop(h, h.k === 'c' ? 8 * (1 - h.d / (R + 2)) : W.dmg * (1 - 0.55 * h.d / R), false, true);
@@ -2740,6 +2742,7 @@ async function ensureNet() {
   net.on('cinit', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onInit) cs.sim.onInit(m); });
   net.on('cb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.applyBots) { cs.sim.applyBots(m.b); if (m.st !== undefined) { cs.sim.srvT = m.st; cs.sim.srvAt = performance.now(); } } });
   net.on('ce', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onEvents) cs.sim.onEvents(m.e); });
+  net.on('gas', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.gas && cs.shared) cs.gas.onNet(m); });   /* v680: a teammate / an enemy put down or blew up a gas cylinder */
   net.on('cpv', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.hurtPv) cs.hurtPv(m); });
   net.on('cres', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onRes) cs.onRes(m); });
   net.on('cwin', () => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onWin) cs.onWin(); });

@@ -25,6 +25,7 @@ import { zoneFx, zoneNear } from './zonefx.js';
 import { NetSim } from './netsim.js';
 import { buildBattleMap } from './battlemap.js';
 import { Glass } from './glass.js';
+import { GasField, GAS, gasModel } from './gascyl.js';
 import { LOBBY } from './gta.js';
 import { showVictory, startWinSong, cancelWinSong, prepareVictory } from './victory.js';
 import { OPT } from './opts.js';
@@ -33,11 +34,11 @@ export const rvYaw = (hx, hz, rx, rz) => Math.atan2(rx - hx, rz - hz) - RV_A0;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const nhf = (mode) => ([0.64, 0.75, 0.643, 0.614, 0.545][mode | 0] || 0.64) * 0.86;   /* v615: where the cocked-back hold pose sits in the throw clip (same as NADE_REL x NADE_HOLDK in main.js) */
-const LOOT_COL = { pistol: '#7fd0ff', revolver: '#5fa8ff', smg: '#ffd23f', ak: '#ffb347', m4: '#ff8a47', ak49: '#ffd700', shotgun: '#ff6b6b', sniper: '#ff6bd6', bat: '#cfa36a', grenade: '#8dff6b', molotov: '#ff9a3c', ammo: '#ffe55c', med: '#ff5c5c', inject: '#5ec8ff', pills: '#ffa94d', smoke: '#cfd6dc', scope: '#b48cff', sscope: '#7fe0ff', vest: '#9ad0ff', helmet: '#b0b8c0', skin: '#8fbf5a', jet: '#ff9a2e', jfuel: '#ff6a3a' };
+const LOOT_COL = { pistol: '#7fd0ff', revolver: '#5fa8ff', smg: '#ffd23f', ak: '#ffb347', m4: '#ff8a47', ak49: '#ffd700', shotgun: '#ff6b6b', sniper: '#ff6bd6', bat: '#cfa36a', grenade: '#8dff6b', molotov: '#ff9a3c', ammo: '#ffe55c', med: '#ff5c5c', inject: '#5ec8ff', pills: '#ffa94d', smoke: '#cfd6dc', scope: '#b48cff', sscope: '#7fe0ff', vest: '#9ad0ff', helmet: '#b0b8c0', skin: '#8fbf5a', jet: '#ff9a2e', jfuel: '#ff6a3a', gas: '#ff4d3a' };
 const fitPx = (c, t, px, maxW) => { c.font = '900 ' + px + 'px Impact, Arial Black, sans-serif'; const w = c.measureText(t).width; return Math.max(18, Math.floor(w > maxW ? px * maxW / w : px)); };   // v271: shrink a name to fit the canopy
-const LOOT_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 RIFLE', shotgun: 'SHOTGUN', ak: 'AK-47', ak49: 'AK-49', sniper: 'SNIPER RIFLE', bat: 'BASEBALL BAT', grenade: 'GRENADE', ammo: 'AMMO', med: 'FIRST AID', inject: 'ADRENALINE', pills: 'PAIN PILLS', smoke: 'SMOKE BOMB', molotov: 'MOLOTOV', scope: 'BINOCULARS', sscope: 'TELESCOPE (Kar98)', vest: 'BODY ARMOR', helmet: 'HELMET', skin: 'MILITARY SKIN', jet: 'JETPACK', jfuel: 'JET FUEL' };
-const newCb = () => ({ owned: {}, mag: {}, ammo: {}, nades: 0, inv: { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0, vest: 0, helmet: 0, skin: 0, jet: 0, jfuel: 0 }, vestHp: 0, helmHp: 0 });
-const ITEM_K = ['med', 'inject', 'pills', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet', 'skin', 'jet', 'jfuel'];
+const LOOT_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 RIFLE', shotgun: 'SHOTGUN', ak: 'AK-47', ak49: 'AK-49', sniper: 'SNIPER RIFLE', bat: 'BASEBALL BAT', grenade: 'GRENADE', ammo: 'AMMO', med: 'FIRST AID', inject: 'ADRENALINE', pills: 'PAIN PILLS', smoke: 'SMOKE BOMB', molotov: 'MOLOTOV', scope: 'BINOCULARS', sscope: 'TELESCOPE (Kar98)', vest: 'BODY ARMOR', helmet: 'HELMET', skin: 'MILITARY SKIN', jet: 'JETPACK', jfuel: 'JET FUEL', gas: 'GAS CYLINDER' };
+const newCb = () => ({ owned: {}, mag: {}, ammo: {}, nades: 0, inv: { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0, vest: 0, helmet: 0, skin: 0, jet: 0, jfuel: 0, gas: 0 }, vestHp: 0, helmHp: 0 });
+const ITEM_K = ['med', 'inject', 'pills', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas'];
 // v523: a small corner chip (red-zone warning: shows for about a second and fades out; same on laptop and phone)
 function cornerChip(id, text, ms) { try { let e = document.getElementById(id); if (!e) { e = document.createElement('div'); e.id = id; e.style.cssText = 'position:fixed;left:max(150px,calc(2vw + 140px));top:max(10px,2vh);z-index:9;padding:5px 10px;border-radius:8px;background:rgba(190,20,10,.88);color:#fff;font:800 12px system-ui,sans-serif;letter-spacing:.4px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(e); } e.textContent = text; e.style.opacity = '1'; clearTimeout(e._t); e._t = setTimeout(() => { e.style.opacity = '0'; }, ms || 1000); } catch (er) { /* noop */ } }
 const isGunK = (w) => !!(WEAPONS[w] && !WEAPONS[w].melee && !WEAPONS[w].grenade);
@@ -63,6 +64,7 @@ const TRAIN_INFO = {   // v442: training yard text: [title, what it is / how to 
   vest: ['BODY ARMOR', 'PUBG Level 2 vest: takes 40% of every body shot until its 220 points run out. Worn automatically.'],
   skin: ['MILITARY SKIN', 'A dead soldier can carry one. Open the BACKPACK and tap it to put the olive military uniform on (tap again to take it off). It is only yours for this match: you must find another one next match.'],
   jet: ['JETPACK', 'Found on the ROOFS. On the ground or on a roof press J (phone: tap JET): it lifts you about 12 m and flies you forward (about 5 seconds of flight; climbing burns the fuel faster than flying or hovering). The tank refills in 25 s, only while you stand on the ground. When the fuel ends a soft cushion keeps you from getting hurt. Everybody near sees your pack and the blue flame. Find JET FUEL cans to refill the tank.'],
+  gas: ['GAS CYLINDER', 'A red gas bottle. Open the BACKPACK and tap it: it is put on the ground 2-3 m in front of you. ANY bullet that hits it (yours, a bot\'s, a teammate\'s) makes it EXPLODE with a big blast and fire, even from far away; a grenade or a fire next to it sets it off too, and cylinders next to each other blow up in a chain. Keep 10 m away! You can carry 3.'],
   jfuel: ['JET FUEL', 'A red fuel can. Open the BACKPACK and tap it (or just press J when the tank is empty) to refill the JETPACK tank to full, even in the air. You can carry 3.'],
   helmet: ['HELMET', 'PUBG Level 2 helmet: takes 40% of every headshot until its 150 points run out. Worn automatically.'],
 };
@@ -84,7 +86,7 @@ const SM = (c, r) => { const id = 'S' + c + (r || ''); let m = _SH.get(id); if (
 const RM = (c, o) => { const id = 'R' + c + o; let m = _SH.get(id); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }); _SH.set(id, m); } return m; };
 export class CombatScene {
   constructor(race) {
-    this.R = race; this.on = false; this.sim = null; this.bots = new Map(); this.mates = new Map(); this.loot = new Map(); this.dsm = new Map(); this.group = new THREE.Group(); this.group.visible = false; race.scene.add(this.group);
+    this.R = race; this.on = false; this.sim = null; this.bots = new Map(); this.mates = new Map(); this.loot = new Map(); this.gas = new GasField(this); this.dsm = new Map(); this.group = new THREE.Group(); this.group.visible = false; race.scene.add(this.group);
     this.hp = MY_DMG; this.time = COMBAT_MS / 1000; this.st = { bots: {}, ply: {}, dby: {} }; this.over = false; this.t = 0; this.hud = null; this.deadT = 0; this.kills = 0; this.deaths = 0; this.tr = [];
     this.tmpV = new THREE.Vector3(); this.using = null; this.boost = 0; this.promptIt = null; this.inv = new Inventory(this); this.jet = new Jet(this);
   }
@@ -172,7 +174,7 @@ export class CombatScene {
     for (const [, a] of this.bots) { this.group.remove(a.g); a.m.dispose && a.m.dispose(); } this.bots.clear();
     if (this._winT || this._winAt) { clearTimeout(this._winFade); if (this._fadeEl) { this._fadeEl.remove(); this._fadeEl = null; } clearTimeout(this._winT); this._winT = 0; this._winAt = 0; cancelWinSong(); }
     if (this._jtTimer) { clearInterval(this._jtTimer); this._jtTimer = 0; } for (const [, g] of this.mates) { if (g.tg) this.group.remove(g.tg); if (g.bd) this.group.remove(g.bd); this.group.remove(g.m.group); this.group.remove(g.ch); g.m.dispose && g.m.dispose(); } this.mates.clear(); A.remoteEngineStop && A.remoteEngineStop(); A.remoteHorn && A.remoteHorn(false); if (this.R.mateCars) this.R.mateCars.clear();
-    for (const [, l] of this.loot) this.group.remove(l.g); this.loot.clear(); for (const [, sm] of this.dsm) this.group.remove(sm.g); this.dsm.clear(); for (const q of this.tr) this.group.remove(q); this.tr.length = 0;
+    for (const [, l] of this.loot) this.group.remove(l.g); this.loot.clear(); if (this.gas) this.gas.clear(); for (const [, sm] of this.dsm) this.group.remove(sm.g); this.dsm.clear(); for (const q of this.tr) this.group.remove(q); this.tr.length = 0;
     this.down = false; this.reviving = null; if (this.reviveBtn) this.reviveBtn.style.display = 'none'; this.spec = null; this.specHide();
     if (this.bw) { this.group.remove(this.bw); for (const q of this.bombs) this.group.remove(q.m); this.bw = null; this.bombs = null; } if (this.airs) { for (const a of this.airs) { this.group.remove(a.plane); this.group.remove(a.crate); } A.planeSound(null); this.airs = null; } this._bk = -1; this._bmsg = 0;
     zoneFx(false); zoneNear(0, 0, false); if (this.zw) { this.group.remove(this.zw); this.zw = null; } if (this.zl) { this.group.remove(this.zl); this.zl = null; } this.Z = null; this.z = null; if (this.R.minimap) { this.R.minimap.zone = null; this.R.minimap.droidPin = null; this.R.minimap.bomb = null; this.R.minimap.air = null; }
@@ -397,7 +399,7 @@ export class CombatScene {
   endDrop(landed) { if (landed && this.practice && !this._pracPlaced && this.sim && !this.shared) this.placePracticeBots(); if (landed && window.phGuide && !this.train && this.practice) window.phGuide.maybeStart(this);   /* v443: the animated guide only from the HOW TO PLAY button, never in a normal solo / team match */ this.diveHint = false; if (window.phVoiceUI) window.phVoiceUI(); if (this.glideEl) this.glideEl.style.display = 'none'; if (this.diveBtn) { this.diveBtn.style.display = this.upBtn.style.display = 'none'; this.diveHold.dive = this.diveHold.up = false; } if (this.doorEl) this.doorEl.style.display = 'none'; { const jb = document.getElementById('a-jump'); if (jb) jb.classList.remove('ready'); } if (this.jumpBtn) this.jumpBtn.style.display = "none"; this.hasChute = !!this.ownChute; if (this.glider) this.glider.visible = false; if (this.plane && !landed) this.plane.visible = false; { const d0 = this.drop; if (landed && d0 && d0.v > 0 && this.plane && this.plane.visible) this._pf = { hd: d0.hd, v: d0.v, t: d0.t }; } this.dropping = false; this.dropPose = 0; const g = this.R.me && this.R.me.model && this.R.me.model.group; if (g) g.visible = true; this.drop = null; if (landed) { this.R.camInit = false; } }
   // ---------------------------------------------------------------- the world (bots, loot)
   icon(k) {   // v258: a picture of the real model (cached)
-    if (!this._icons) { if (!hasProp('syringe') || !hasProp('medkit')) return ''; this._icons = {}; try { const m = {}; for (const q of ['pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper', 'grenade', 'med', 'pills', 'inject', 'smoke', 'molotov', 'sscope', 'scope', 'ammo', 'vest', 'helmet', 'jet', 'jfuel']) m[q] = this.lootModel(q, true); this._icons = renderIcons(m); } catch (e) { this._icons = {}; } }
+    if (!this._icons) { if (!hasProp('syringe') || !hasProp('medkit')) return ''; this._icons = {}; try { const m = {}; for (const q of ['pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper', 'grenade', 'med', 'pills', 'inject', 'smoke', 'molotov', 'sscope', 'scope', 'ammo', 'vest', 'helmet', 'jet', 'jfuel', 'gas']) m[q] = this.lootModel(q, true); this._icons = renderIcons(m); } catch (e) { this._icons = {}; } }
     return this._icons[k] || '';
   }
   lootModel(k, icon) {   // v263: ONE place builds every item's 3D model from the real GLB files (ground loot and the icons use the same thing)
@@ -408,6 +410,7 @@ export class CombatScene {
       return wrap;
     }
     if (isGunK(k) || k === 'grenade' || k === 'bat') { const mdl = makeWeaponModel(k); mdl.scale.setScalar(k === 'grenade' ? 2.2 : k === 'bat' ? 1.5 : k === 'pistol' || k === 'revolver' ? 2.4 : 1.5); if (k === 'bat') mdl.rotation.z = Math.PI / 2; else mdl.rotation.y = Math.PI / 2; return mdl; }
+    if (k === 'gas') { const m = gasModel(); m.scale.setScalar(icon ? 1.0 : 0.62); wrap.add(m); return wrap; }
     if (k === 'jfuel') { const c = new THREE.Group(), body = new THREE.Mesh(GEO('Box', 0.3, 0.38, 0.14), SM('#d8402a', 0.55)); body.position.y = 0.19; c.add(body); const top = new THREE.Mesh(GEO('Box', 0.3, 0.05, 0.14), SM('#9b2a1a', 0.6)); top.position.y = 0.395; c.add(top); const sp = new THREE.Mesh(GEO('Cylinder', 0.035, 0.04, 0.09, 8), SM('#ffd23a', 0.5)); sp.position.set(0.09, 0.46, 0); c.add(sp); const hd = new THREE.Mesh(GEO('Box', 0.1, 0.06, 0.05), SM('#7b2216', 0.6)); hd.position.set(-0.07, 0.43, 0); c.add(hd); const st = new THREE.Mesh(GEO('Box', 0.31, 0.07, 0.145), SM('#ffd23a', 0.5)); st.position.y = 0.2; c.add(st); c.scale.setScalar(icon ? 1.3 : 1); wrap.add(c); return wrap; }
     if (k === 'jet') { const m = jetModel(false); m.scale.setScalar(icon ? 1.1 : 0.9); if (!icon) { m.rotation.x = -Math.PI / 2; m.position.y = 0.14; } else m.rotation.y = 0.6; wrap.add(m); return wrap; }
     wrap.add(new THREE.Mesh(GEO('Box', 0.3, 0.2, 0.3), SM('#8a8f96', 0.7))); return wrap;
@@ -416,7 +419,7 @@ export class CombatScene {
     const sim = this.sim; if (!sim) return;
     for (const it of sim.loot) { if (!it.alive || this.loot.has(it.id)) continue; const g = new THREE.Group(), col = it.gold ? '#ffd23f' : LOOT_COL[it.k];
       const mdl = this.lootModel(it.k);
-      const glbK = ['ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'molotov', 'sscope', 'scope', 'vest', 'helmet', 'skin', 'jet', 'jfuel'].includes(it.k), gunish = !glbK, lay = new THREE.Group(); lay.add(mdl); if (gunish) lay.rotation.x = Math.PI / 2; const pivot = new THREE.Group(); pivot.add(lay); pivot.rotation.y = (it.id * 2.399) % 6.28; pivot.position.y = gunish ? 0.11 : (it.k === 'med' || it.k === 'vest' || it.k === 'inject' || it.k === 'skin') ? 0.09 : 0.03; g.add(pivot); g.userData.pivot = pivot;
+      const glbK = ['ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'molotov', 'sscope', 'scope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas'].includes(it.k), gunish = !glbK, lay = new THREE.Group(); lay.add(mdl); if (gunish) lay.rotation.x = Math.PI / 2; const pivot = new THREE.Group(); pivot.add(lay); pivot.rotation.y = (it.id * 2.399) % 6.28; pivot.position.y = gunish ? 0.11 : (it.k === 'med' || it.k === 'vest' || it.k === 'inject' || it.k === 'skin') ? 0.09 : 0.03; g.add(pivot); g.userData.pivot = pivot;
       if (it.gold === 1) { const gb = propModel('goldbox'), hh = (propDim('goldbox') || { y: 0.3 }).y; if (gb) g.add(gb); pivot.position.y += hh + 0.02; }   // v251/v263: a dead enemy's GOLD box (the real loot box model): everything he carried lies on it
       const ring = new THREE.Mesh(GEO('Ring',0.46, 0.52, 40), RM(col, 0.75)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.025; { const disc = new THREE.Mesh(GEO('Circle',0.46, 32), RM(col, 0.12)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; g.add(disc); } g.add(ring);
       if (it.gold === 1) {   // v264: a dead bot / player: a thin GREEN smoke column over his loot box (one column per box, however many items lie on it)
@@ -878,6 +881,7 @@ export class CombatScene {
       { const ab = this.bots.get(e.id); if (ab) ab.shotAt = performance.now(); }   /* v625 FIX: this looked the shooter up with b.id, but b is the PLAYER's body (no id), so shotAt was never set and every 'a bot that shoots at you is always drawn' rule (far, behind you, in grass, behind a wall) never applied: his bullets were drawn but the bot was not. The shooter is e.id. */
       const wx = CMB.x + e.x, wz = CMB.z + e.z, tx = e.hit ? b.x : b.x + (Math.random() - 0.5) * 3, tz = e.hit ? b.z : b.z + (Math.random() - 0.5) * 3, cd = Math.hypot(wx - R.camera.position.x, wz - R.camera.position.z), mine = !this.shared || e.tp === (R.jangTeam && R.jangTeam.myId);   // v245: a bot shooting at ANOTHER player: the tracer goes to him, I do not get hurt
       const gy = cmbH(e.x, e.z), shN = performance.now(), shOk = cd < 45 || shN - (this._shT || 0) > 45; if (shOk) { this._shT = shN; this.tracer(wx, gy + 1.4, wz, mine ? tx : CMB.x + e.tx, mine ? b.y + 1.3 : gy + 1.3, mine ? tz : CMB.z + e.tz); { const mx = (mine ? tx : CMB.x + e.tx) - wx, mz = (mine ? tz : CMB.z + e.tz) - wz, ml = Math.hypot(mx, mz) || 1; this.muzzleFlash(wx + mx / ml * 0.6, gy + 1.3, wz + mz / ml * 0.6); } R.particles && cd < 45 && R.particles.emit(wx, gy + 1.4, wz, 3, { color: '#ffd978', speed: 1.5, up: 0.5, life: 0.12, size: 0.14 }); if (mine && !e.hit && cd < 90) this.impactFx(tx, cmbH(tx - CMB.x, tz - CMB.z) + 0.05, tz, 0); }   /* v486: in a firefight of many bots only the near shots draw every tracer / spark - far ones at most ~22 / s (the laptop stuck while 10+ bots fired) */
+      if (mine && this.gas && this.gas.m.size) { try { const ty0 = gy + 1.4, ty1 = e.hit ? b.y + 1.3 : b.y + 1.0, ux = tx - wx, uz = tz - wz, ul = Math.hypot(ux, uz) || 1, wc = this.wallClip(wx, wz, ux / ul, uz / ul, ul * 1.25, ty0, ty1); this.gas.botShot(wx, ty0, wz, tx, ty1, tz, Number.isFinite(wc) ? wc : undefined); } catch (er) { /* noop */ } }   /* v680: a bot's bullet that passes through a gas cylinder on its way to me blows it up */
       const sNow = performance.now(), sOk = !IS_PHONE || sNow - (this._shS || 0) > (cd > 80 ? 220 : 70);   // v480: Android: a firefight of many bots made dozens of sounds per second; near shots at most ~14 / s, far ones ~4 / s
       if (cd < 160 && sOk) { this._shS = sNow; const v = Math.max(0.22, 1 - cd / 160), pn = this.panOf(wx, wz); e.w === 'ak' ? A.sfx.akShot && A.sfx.akShot(pn, v) : e.w === 'sniper' && A.sfx.sniperShot ? A.sfx.sniperShot(pn, v) : A.sfx.shot(pn, v); }   // v239: pan + a longer hearing range
       if (cd > 55 && cd < 170 && A.echoShot && sNow - (this._shE || 0) > (IS_PHONE ? 450 : 160)) { this._shE = sNow; A.echoShot(e.w, Math.max(0.2, 1 - cd / 170), this.panOf(wx, wz), 0.18 + cd / 900); }   /* v626: a shot from far away comes back as a soft, dull echo a moment later (1 voice, at most ~6 a second, ~2 on phones) */
@@ -1044,7 +1048,7 @@ export class CombatScene {
   count(k) { const cb = this.R.wallet && this.R.wallet.cb; if (!cb) return 0; return k === 'grenade' ? cb.nades | 0 : (cb.inv && cb.inv[k]) | 0; }
   autoOk(it) {   // v360 SETTINGS > PICK UP: a category switched OFF is not picked up by walking over it (take it from the BACKPACK button)
     const pk = (OPT && OPT.pk) || null; if (!pk) return true; const k = it.k;
-    const g = isGunK(k) ? 'gun' : k === 'ammo' ? 'ammo' : (k === 'med' || k === 'inject' || k === 'pills') ? 'med' : (k === 'vest' || k === 'helmet') ? 'armor' : (k === 'grenade' || k === 'smoke' || k === 'molotov') ? 'throw' : (k === 'scope' || k === 'sscope' || k === 'skin' || k === 'jet' || k === 'jfuel') ? 'gear' : '';
+    const g = isGunK(k) ? 'gun' : k === 'ammo' ? 'ammo' : (k === 'med' || k === 'inject' || k === 'pills') ? 'med' : (k === 'vest' || k === 'helmet') ? 'armor' : (k === 'grenade' || k === 'smoke' || k === 'molotov') ? 'throw' : (k === 'scope' || k === 'sscope' || k === 'skin' || k === 'jet' || k === 'jfuel' || k === 'gas') ? 'gear' : '';
     if (g === 'gun' && pk['w_' + k] !== undefined && !pk['w_' + k]) return false;   // v522: each weapon has its own auto-pick-up switch (Settings > Pick Up)
     return !g || pk[g] === undefined || !!pk[g];
   }
@@ -1140,6 +1144,20 @@ export class CombatScene {
     else if (ITEM_K.includes(k)) { cb.inv[k] = (cb.inv[k] | 0) + 1; if (k === 'vest') cb.vestHp = 220; if (k === 'helmet') cb.helmHp = 150; A_('PICKED UP ' + LOOT_NAME[k] + '  x' + cb.inv[k] + '  (BACKPACK)'); }
     R.updateAmmoHud && R.updateAmmoHud(); R.syncAct && R.syncAct(); this.updateHud(); if (this.inv) this.inv.render();
   }
+  /* v680: put a GAS CYLINDER from the backpack on the ground 2-3 m in front of me (a free spot with floor under it, the same one a dropped item gets) */
+  placeGas() {
+    const R = this.R, cb = R.wallet && R.wallet.cb, b = R.me.body, T = R.jangTeam; if (!cb || !this.gas || this.down || this.dropping) return false;
+    if (this.gas.ownCount() >= GAS.MAX_OWN) { R.toast && R.toast('You already placed ' + GAS.MAX_OWN + ' gas cylinders - shoot one first', 3); return false; }
+    if (this.gas.m.size >= GAS.MAX_ALL) { R.toast && R.toast('Too many gas cylinders are lying around here already', 2.5); return false; }
+    if (!b.grounded || R.drive) { R.toast && R.toast('Stand on the ground to put the cylinder down', 2.2); return false; }
+    const dp = this.dropSpot(b); if (hitsSolid(layout(), dp.x, dp.z, 0.25, b.y)) { R.toast && R.toast('No room here - step into the open to put the cylinder down', 2.5); return false; }
+    const ground = Math.max(cmbH(dp.x, dp.z), cmbG(dp.x, dp.z)), y = b.y > cmbH(dp.x, dp.z) + 0.35 ? b.y : ground, wx = CMB.x + dp.x, wz = CMB.z + dp.z, id = ((T && T.myId) | 0) * 1000 + (++this.gas.n);
+    if (!this.gas.add(id, wx, y, wz, true)) return false;
+    cb.inv.gas = Math.max(0, (cb.inv.gas | 0) - 1);
+    if (this.shared && T && T.net) { try { T.net.send({ t: 'gas', k: 0, g: id, x: +wx.toFixed(2), y: +y.toFixed(2), z: +wz.toFixed(2) }); } catch (e) { /* noop */ } }
+    R.toast && R.toast('GAS CYLINDER PLACED  -  shoot it to blow it up (stay 10 m away!)', 3.2); A.sfx.click && A.sfx.click(); R.syncAct && R.syncAct(); this.updateHud && this.updateHud(); if (this.inv) { this.inv.render(); this.inv.toggle(false); }
+    return true;
+  }
   // use something from the backpack: heals take a few seconds (you walk slower and the hand goes to the face), a smoke bomb is thrown, the telescope zooms
   useItem(k) {
     const R = this.R, cb = R.wallet && R.wallet.cb; if (!cb || !this.active || this.dropping || R.drive || this.over) return false; const have = this.count(k);
@@ -1151,6 +1169,7 @@ export class CombatScene {
     if (k === 'jet') { R.toast && R.toast(have > 0 ? (R.isTouch ? 'JETPACK on your back: tap JET on the ground / a roof' : 'JETPACK on your back: press J on the ground / a roof') : 'NO JETPACK  -  find one on a ROOF', 3); if (have > 0 && this.inv) this.inv.toggle(false); return false; }
     if (k === 'skin') { if (have <= 0) { R.toast && R.toast('NO MILITARY SKIN'); return false; } this.skinOn = !this.skinOn; this.applySkin(); R.toast && R.toast(this.skinOn ? 'MILITARY SKIN ON' : 'MILITARY SKIN OFF  (it stays in your backpack)', 2.4); if (this.inv) this.inv.render(); return true; }
     if (have <= 0) { R.toast && R.toast('NONE LEFT'); return false; }
+    if (k === 'gas') return this.placeGas();
     if (k === 'smoke' || k === 'molotov') { R.nadeKind = k; const ok = R.throwNade(); if (!ok) R.nadeKind = null; else if (this.inv) this.inv.toggle(false); return ok; }
     const U = USE[k]; if (!U) return false; if (this.using) { this.using = null; R.toast && R.toast('CANCELLED'); return false; }
     if (this.hp >= MY_DMG) { R.toast && R.toast('HEALTH IS FULL'); return false; }
@@ -1221,7 +1240,7 @@ export class CombatScene {
   showWin(m) { this.winScene(m, 0); }
   // ---------------------------------------------------------------- the player's attacks (called by main.js; coordinates are world coordinates)
   shoot(ox, oz, fx, fz, range, dmg, w, y, bal) {
-    if (!this.active) return -1; this.myW = w; this.shotAt = performance.now(); { const fl = Math.hypot(fx, fz) || 1; for (const sb of this.sim.bots) { if (!sb.alive) continue; const bx = sb.x + CMB.x - ox, bz = sb.z + CMB.z - oz, al = (bx * fx + bz * fz) / fl; if (al < 1 || al > 180 || Math.abs((-bx * fz + bz * fx) / fl) > 1.6) continue; const ab = this.bots.get(sb.id); if (ab) ab.hitAt = this.shotAt; } }   /* v670: a bot on my line of fire is animated every frame for 2.5 s (see the animation LOD) */ const ev0 = this.sim.events ? this.sim.events.length : 0; let d = this.sim.shoot(ox - CMB.x, oz - CMB.z, fx, fz, range, dmg, y, undefined, undefined, bal, w); const T = this.R.jangTeam; this._hitB = false; if (this.sim.events) for (let i = ev0; i < this.sim.events.length; i++) { const q = this.sim.events[i]; if (q.k === 'kill' || q.k === 'bothit') { this._hitB = true; break; } }   /* v624: did this bullet hit a bot (no dust on a body) */
+    if (!this.active) return -1; this.myW = w; this.shotAt = performance.now(); { const fl = Math.hypot(fx, fz) || 1; for (const sb of this.sim.bots) { if (!sb.alive) continue; const bx = sb.x + CMB.x - ox, bz = sb.z + CMB.z - oz, al = (bx * fx + bz * fz) / fl; if (al < 1 || al > 180 || Math.abs((-bx * fz + bz * fx) / fl) > 1.6) continue; const ab = this.bots.get(sb.id); if (ab) ab.hitAt = this.shotAt; } }   /* v670: a bot on my line of fire is animated every frame for 2.5 s (see the animation LOD) */ const ev0 = this.sim.events ? this.sim.events.length : 0; const gh = this.gas && this.gas.m.size ? this.gas.peek(ox, oz, fx, fz, range, y, bal) : null; let d = this.sim.shoot(ox - CMB.x, oz - CMB.z, fx, fz, gh ? gh.a : range, dmg, y, undefined, undefined, bal, w); if (gh && d < 0) d = gh.a; else if (gh) gh.t = null;   /* v680: a gas cylinder on the line of fire: the bullet is only flown as far as the cylinder, so a bot behind it is not hit; if a wall or a bot comes first (d >= 0) the cylinder is not reached */ const T = this.R.jangTeam; this._hitB = false; if (this.sim.events) for (let i = ev0; i < this.sim.events.length; i++) { const q = this.sim.events[i]; if (q.k === 'kill' || q.k === 'bothit') { this._hitB = true; break; } }   /* v624: did this bullet hit a bot (no dust on a body) */
     if (!this.shared && this.sim.events) { for (let i = ev0; i < this.sim.events.length; i++) { const q = this.sim.events[i]; if (q.k === 'kill' || q.k === 'bothit') { this.hitX(q.k === 'kill' || !!q.h); if (q.h) this.R.toast && this.R.toast('HEADSHOT', 0.8); break; } } }   // solo: the hit is known at once
     if (this.shared && T && T.net) {   // v246 PvP: a player of the OTHER team on the line of fire (before any wall / bot): the server takes his health. Teammates are never hurt.
       const lim = d > 0 ? d : range, now = performance.now(); let hit = null, hd = lim;
@@ -1229,6 +1248,7 @@ export class CombatScene {
       for (const [, g] of this.mates) { if (g.tm === T.tm || !g.has || g.ph < 4 || g.ph > 7 || now - g.at > 1500 || !g.m.group.visible) continue; const dx = g.x - ox, dz = g.z - oz, a = dx * fx + dz * fz; if (a < 0.2 || a > hd) continue; if (Math.abs(-dx * fz + dz * fx) > 0.55 + Math.min(0.2, a * 0.002)) continue; const gs = g.ph === 4 ? g.st | 0 : 0, Hg = gs & 2 ? STH_PV[2] : gs & 1 ? STH_PV[1] : STH_PV[0]; if (bal) { const yb = bal.y + bal.sl * a - bal.k * a * a; if (!(yb > g.y - 0.15 && yb < g.y + Hg + 0.12)) continue; } hit = g; hd = a; hit.Hg = Hg; }
       if (hit) { const Hh = hit.Hg || 1.8, rel = bal ? bal.y + bal.sl * hd - bal.k * hd * hd - hit.y : undefined, zn = zoneOf(rel, Hh, Hh < 0.7 ? 0.22 : Hh < 1.5 ? 0.28 : 0.35), dm = GUNS[w] ? gunDamage(w, hd, zn, rel, Hh) * PVP_SCALE : dmg * 12; T.net.send({ t: 'cpv', to: hit.id, d: +Math.min(250, dm).toFixed(1), z: zn, w: String(w || '').slice(0, 11) }); return hd; }
     }
+    if (gh && gh.t) this.gas.trigger(gh.t);   /* v680: the bullet reached the cylinder (no wall, bot or enemy player before it): BOOM */
     return d;
   }
   hurtPv(m) { if (!this.on || this.hp <= 0 || this.deadT > 0 || this.dropping) return; this.lastBy = m.from; this.lastByW = m.w || ''; this.lastByAt = performance.now(); { const g = this.mates.get(m.from); this.hurt(Math.max(0, Math.min(250, +m.d || 0)), g && g.has ? g.x : undefined, g && g.has ? g.z : undefined, (m.z | 0) & 3); } }   // v246: shot by a player of the other team

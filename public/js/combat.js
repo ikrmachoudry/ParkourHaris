@@ -1118,6 +1118,7 @@ export class CombatSim {
     const jetOk = s.roof || hh(0x7f4a7c15) % 100 < (GOJRA ? 12 : 6);   /* v646: Gojra has 25% fewer buildings (fewer roofs): 12 in 100 ground spots hold a jetpack there, about 9% more jetpacks than before the thinning (6.4 -> 7.0 per match); the default map keeps 6 */
     if (jetOk) { let n = 0, close = false; for (const o of near) if (o.alive && o.k === 'jet') { n++; if (Math.hypot(o.x - s.x, o.z - s.z) < 40) close = true; } if (!close && n < 14) return 'jet'; }
     if (hh(0x51ed270b) % 100 < 9) { let close = false; for (const o of near) if (o.alive && o.k === 'jfuel' && Math.hypot(o.x - s.x, o.z - s.z) < 35) { close = true; break; } if (!close) return 'jfuel'; }
+    if (hh(0x3b9d4c61) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'gas' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'gas'; }   /* v680: GAS CYLINDER (about 7 in 100 ordinary spots, never closer than 40 m to another one; picked from the spot's own position, no random number is drawn) */
     return k;
   }
   lootKind0(s, near) {

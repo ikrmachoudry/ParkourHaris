@@ -232,6 +232,7 @@ function startRound(room) {
   room.busyIds = [];
   room.seed = 1 + Math.floor(Math.random() * 1e9);
   for (const p of room.players.values()) { p.mounted = 0; p.finished = false; p.finTime = 0; p.z = 0; p.y = 0; p.x = 0; }
+  room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
   dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra') : new CombatHost(room.seed, bc, st, room.diff, room.botN)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
   addDroids(room);
@@ -374,13 +375,20 @@ wss.on('connection', (ws, req) => {
         send(q.ws, { t: 'jr', from: p.id }); break;
       }
       case 'cdiff': { if (room && p.id === room.hostId && ['easy', 'medium', 'hard'].includes(m.d)) { { const wasD = room.diff; room.diff = m.d; if (wasD !== m.d && room.phase === 'lobby') bcast(room, lobbyMsg(room)); }   /* v656: guests see the level the host picked (the lobby message carries it; sent only when it CHANGES, so the host's repeat cdiff does not loop) */ room.botN = Number.isInteger(m.n) && m.n >= 4 && m.n <= 32 ? m.n : 0;   /* v379: the HOST's phone / laptop picks the bot count (phones get fewer) */ if (room.chost) { room.chost.sim.setDiff(m.d); if (room.botN && room.chost.sim.t < 20 && room.chost.sim.bots.filter((x) => !x.droid).length !== room.botN) { room.chost = new CombatHost(room.seed, (o) => bcast(room, o), (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }, room.diff, room.botN); addDroids(room); for (const q of room.players.values()) room.chost.init(q.id); } /* v560: the rebuilt match used to LOSE every INTELLIDROID (the new host had no droids and the count test counted them as bots) */ } } break; }   // v379: the host's cdiff arrives just after the match starts: rebuild the bots at the host's count while the match is brand new   // v331: the room host's BOT DIFFICULTY
-      case 'chello': { if (room && room.chost) room.chost.init(p.id); break; }   // v245: shared match: the phone asks for the bots + loot
+      case 'chello': { if (room && room.chost) room.chost.init(p.id); if (room && room.gasM) for (const o of room.gasM.values()) send(p.ws, { t: 'gas', k: 0, g: o.g, x: o.x, y: o.y, z: o.z }); break; }   // v680: + the gas cylinders already on the ground   // v245: shared match: the phone asks for the bots + loot
       case 'cshoot': case 'cmelee': case 'cblast': case 'ctake': case 'cdrop': case 'csmoke': case 'cfire': case 'cdrev': {
         if (!room || !room.chost || room.phase !== 'race') return;
         const t = Date.now();
         if (m.t === 'cdrop') { if (t - (p.dropW || 0) > 1000) { p.dropW = t; p.dropN = 0; } if (++p.dropN > 40) return; }   // v301: a dead player's whole kit is 8-20 drops in ONE tick: the 25 ms gap below threw all but the first away, so other players never saw the gold box's items
         else { if (t - (p.lastC || 0) < 25) return; p.lastC = t; }
         const h = room.chost; ({ cshoot: () => h.shoot(p, m), cmelee: () => h.melee(p, m), cblast: () => h.blast(p, m), ctake: () => h.take(p, m), cdrop: () => h.drop(p, m), csmoke: () => h.smoke(p, m), cfire: () => h.fire(p, m), cdrev: () => h.drev(p, m) })[m.t](); break;
+      }
+      case 'gas': {   // v680: GAS CYLINDER (relay): k 0 = a player put one on the ground, k 1 = it blew up (the player whose bullet / blast set it off says so; every screen plays the blast)
+        if (!room || !room.combat || room.phase !== 'race' || !room.gasM) return;
+        const t = Date.now(); if (!Number.isInteger(m.g) || m.g < 0 || m.g > 1e9) return;
+        if (m.k === 0) { if (t - (p.lastGas || 0) < 150 || room.gasM.size >= 40 || room.gasM.has(m.g) || !num(m.x, -2000, 2000) || !num(m.y, -5, 400) || !num(m.z, -2000, 2000)) return; p.lastGas = t; const o = { g: m.g, x: m.x, y: m.y, z: m.z }; room.gasM.set(m.g, o); bcast(room, { t: 'gas', k: 0, g: o.g, x: o.x, y: o.y, z: o.z, id: p.id }, p.id); break; }
+        if (m.k === 1) { if (!room.gasM.has(m.g)) return; room.gasM.delete(m.g); bcast(room, { t: 'gas', k: 1, g: m.g, id: p.id }, p.id); break; }
+        break;
       }
       case 'cstat': {   // v338: Jang: every player reports his own end-of-match stats; the server picks the winning team and sends the victory page data to everybody
         if (!room || !room.combat || room.phase !== 'race') return;
