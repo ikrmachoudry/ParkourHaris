@@ -11,6 +11,7 @@ import { IGPU } from './gpuinfo.js';
 import { GOJRA } from './mapid.js';
 import { GJ } from './gojra.js';   // v633: the Gojra map's park / signs
 import { av } from './assetver.js';
+import { buildWallPics } from './wallpics.js';   // v686: the gold calligraphy pictures on big walls (both Jang maps)
 import { pubgHouse, pubgBlockProps, stoneParapet } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
 
 const H = CMB.half, SRGB = THREE.SRGBColorSpace;
@@ -777,6 +778,7 @@ const farPine = (() => { const gs = [colorize(new THREE.CylinderGeometry(0.2, 0.
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(idx);
     const wm = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: 0.25, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); wm.name = 'wall-text'; wm.frustumCulled = false; wm.renderOrder = 2; wm.material.side = THREE.DoubleSide; group.add(wm);
   } catch (e) { /* the wall writing is decoration only */ }
+  try { const wp = buildWallPics(L, 14); group.add(wp); window.__wallPics = wp.userData.placed; } catch (e) { /* the pictures are only decoration */ }
   return { group, update, warm, quality: q, propsOk: !!propDim('ladder'), setRange: (k) => { RK = Math.max(0.5, Math.min(1, k)); }, setFog: (d) => { FOGR = d; } };
 }
 // how concrete the ground is at (x, z): 1 round the buildings and in big paved patches, 0 on open meadow
