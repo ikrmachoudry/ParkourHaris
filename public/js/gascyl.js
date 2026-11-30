@@ -12,8 +12,18 @@ export const GAS = { MAX_OWN: 4, MAX_ALL: 14, CHAIN_R: 6.5 };
 /* v682: the bottle is the REAL propane tank of the kitchens (kit.glb 'propane_tank': dented steel, carry ring, foot ring, valve), scaled up to a 1 m LPG cylinder; the procedural bottle below is only the fallback while the kit is not loaded */
 export function gasModel() {
   if (!_C.tg && kitGeo) { const g0 = kitGeo('propane_tank'); if (g0) _C.tg = g0; }
-  if (_C.tg) { const m = new THREE.Mesh(_C.tg, G('tm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }))); m.scale.setScalar(1.8); const w = new THREE.Group(); w.add(m); return w; }
+  if (_C.tg) { const m = new THREE.Mesh(_C.tg, G('tm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }))); m.scale.setScalar(1.8); const w = new THREE.Group(); w.add(m); gasBand(w); return w; }
   return gasModelFallback();
+}
+/* v684: the usable cylinder wears a yellow-and-black EXPLOSIVE band and a yellow safety collar on top, so it is never mistaken for the plain propane tank that stands in the kitchens as decoration */
+function gasBand(w) {
+  const bb = _C.tg.boundingBox || (_C.tg.computeBoundingBox(), _C.tg.boundingBox), S = 1.8, cx = (bb.min.x + bb.max.x) / 2 * S, cz = (bb.min.z + bb.max.z) / 2 * S, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2 * S, h = (bb.max.y - bb.min.y) * S, y0 = bb.min.y * S;
+  const tex = G('bt', () => { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#f4c20d'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#16181a'; for (let i = -2; i < 40; i++) { x.beginPath(); x.moveTo(i * 28, 0); x.lineTo(i * 28 + 14, 0); x.lineTo(i * 28 - 2, 14); x.lineTo(i * 28 - 16, 14); x.fill(); x.beginPath(); x.moveTo(i * 28, 96); x.lineTo(i * 28 + 14, 96); x.lineTo(i * 28 - 2, 82); x.lineTo(i * 28 - 16, 82); x.fill(); }
+    x.fillStyle = '#16181a'; x.font = 'bold 44px Arial Black, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXPLOSIVE', 128, 50); x.fillText('EXPLOSIVE', 384, 50); const t = new THREE.CanvasTexture(c); t.anisotropy = 2; return t; });
+  const band = new THREE.Mesh(G('bg', () => new THREE.CylinderGeometry(1, 1, 1, 28, 1, true)), G('bm', () => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide })));
+  band.scale.set(r * 1.045, h * 0.2, r * 1.045); band.position.set(cx, y0 + h * 0.46, cz); w.add(band);
+  const col = new THREE.Mesh(G('cg', () => new THREE.TorusGeometry(1, 0.1, 6, 20)), G('cm', () => new THREE.MeshStandardMaterial({ color: '#f4c20d', roughness: 0.5 })));
+  col.rotation.x = Math.PI / 2; col.scale.set(r * 0.62, r * 0.62, r * 0.62); col.position.set(cx, y0 + h * 0.9, cz); w.add(col);
 }
 function gasModelFallback() {
   const g = new THREE.Group(), red = G('mr', () => new THREE.MeshStandardMaterial({ color: '#c8321f', roughness: 0.5, metalness: 0.15 })), cream = G('mc', () => new THREE.MeshStandardMaterial({ color: '#efe6cc', roughness: 0.6 })),

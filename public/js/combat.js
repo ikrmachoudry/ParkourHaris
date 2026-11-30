@@ -545,7 +545,7 @@ function buildGojra() {
     GJ_INFO.lots++;
   };
   /* v668 THE STONE TOWN: every plain house / duplex / flat / apartment block of the town (108 of the 120 lots) is replaced, on the same footprint, by a PUBG-style stone building with a clay or a flat roof and props on the roof; Sada Ghar (the clinic), the 20 shops, the shop / mall lots, the mosque and the police station stay as they were */
-  const GRP_C = ['#ffffff', '#f3d0a8', '#d6e2c6', '#ecc2b2', '#cbd8e6', '#f0dc92'], STONE_C = ['#ffffff', '#fff4e0', '#f5e8d0', '#ece1cc', '#fbeacf', '#f0e3d3', '#e9e4da'], STONE_RC = ['#ffe6d6', '#f3cdb8', '#e9d2c6', '#ffe9dc', '#f0c9b0'];
+  const GRP_C = ['#f6d3a6', '#efae86', '#c8dca4', '#eaa896', '#aecde6', '#f2d466']   /* v684: richer tints (sandstone, terracotta, sage, rose, sky, ochre) - the stone photo is grey, so the old near-white tints all read as cement */, STONE_C = ['#ffffff', '#fff4e0', '#f5e8d0', '#ece1cc', '#fbeacf', '#f0e3d3', '#e9e4da'], STONE_RC = ['#ffe6d6', '#f3cdb8', '#e9d2c6', '#ffe9dc', '#f0c9b0'];
   const stoneLot = (l) => {
     if (l.kind === 'shop' || l.kind === 'mall2') return l;
     const h = Math.abs(Math.floor(l.x * 7.3 + l.z * 13.1)), small = l.kind === 'house';
@@ -1262,7 +1262,7 @@ export class CombatSim {
     if (!b.alive) return; b.hp -= d; b.flash = 0.15; b.alert = 8; if (b.droid && d > 0.5) b.retT = 8; if (d > 0.5) { b.hurtT = 2.5; if (fromX !== 0 || fromZ !== 0) b.lk = { x: fromX, z: fromZ, t: this.t }; } const hd = b.lastHead ? 1 : 0; b.lastHead = false; if (b.hp <= 0) { b.alive = false; b.respawn = 7; b.dieT = 0; this.kills++; this.events.push({ k: 'kill', id: b.id, x: b.x, z: b.z, w: b.weapon, by, h: hd });
       const gk = [b.weapon, 'ammo', this.pick(['ammo', 'med', 'inject', 'pills', 'grenade', 'smoke'])]; if (b.gr > 0) gk.push('grenade'); if (b.mo > 0) gk.push('molotov'); if (b.skin) { gk.push('skin'); b.skin = false; } if (this.diff === 'medium' || this.diff === 'hard') { gk.push('helmet'); gk.push('vest'); }   /* v586 PUBG: a bot that wore armour (medium = level 1, hard = level 2) drops its helmet + vest in the gold box; easy bots have none */ gk.forEach((k, i) => { const a = i * 2.1 + 0.5, ox = Math.cos(a) * 0.7, oz = Math.sin(a) * 0.7, ok = !hitsSolid(this.L, b.x + ox, b.z + oz, 0.2); this.addLootAt(k, b.x + (ok ? ox : 0), b.z + (ok ? oz : 0), { gold: 1, life: 150, am: k === 'ak' ? { mag: 30, res: 60 } : k === 'pistol' ? { mag: 12, res: 24 } : 0 }); }); }   // v251: a dead bot leaves a GOLD box with its gun + ammo (+ one more thing) for whoever shot it
    
-    else this.events.push({ k: 'bothit', id: b.id, x: b.x, z: b.z, h: hd });
+    else this.events.push({ k: 'bothit', id: b.id, x: b.x, z: b.z, h: hd, by });   /* v684: who hit it (so the white hit X shows only for MY bullets) */
   }
   // move a circle through the walls (slides along them)
   step(o, dx, dz, r = 0.45) {

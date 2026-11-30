@@ -681,6 +681,14 @@ const farPine = (() => { const gs = [colorize(new THREE.CylinderGeometry(0.2, 0.
     pickT(rg, tIt, nT, 9000); pickR(rg, rIt, nR, 6000); SK(tIt, 0.5); SK(rIt, 0.5);
     mkGrass(tuft, tIt, q === 0 ? 70 : 110); mkGrass(reed, rIt, q === 0 ? 110 : 160);
     { const rx = rngS(570), tX = [], rX = []; pickT(rx, tX, Math.round(nT * (MO - 1)), 45000); pickR(rx, rX, Math.round(nR * (MO - 1)), 20000); SK(tX, 0.5); SK(rX, 0.5); mkGrass(tuft, tX, (q === 0 ? 70 : 110) * 0.7); mkGrass(reed, rX, (q === 0 ? 110 : 160) * 0.7); }
+    /* v684 ROADSIDE GRASS (Gojra): small dry tufts along both road edges, a few creeping onto the asphalt. ONE chunked, distance-culled instance set with the same tuft model as the meadows (nothing new to load); a weak laptop gets about half as many and a shorter draw distance, the SMOOTH tier none at all. Own random numbers: nothing else moves. */
+    if (GOJRA && tuft && q !== 0) { const rr = rngS(684), rd = [], step = weak ? 9 : 5.5, bl = L.buildings || [];
+      const inB = (x, z) => { for (let i = 0; i < bl.length; i++) { const B = bl[i]; if (B.w && Math.abs(x - B.x) < B.w / 2 + 1 && Math.abs(z - B.z) < B.d / 2 + 1) return true; } return false; };
+      for (const r of ROADS) { const pts = r.pts || []; const hw = (r.w || 6) / 2; for (let i = 0; i + 1 < pts.length; i++) { const ax = pts[i][0], az = pts[i][1], len = Math.hypot(pts[i + 1][0] - ax, pts[i + 1][1] - az); if (len < 1) continue; const ux = (pts[i + 1][0] - ax) / len, uz = (pts[i + 1][1] - az) / len;
+        for (let s = rr() * step; s < len; s += step * (0.6 + rr() * 0.8)) for (const sd of [-1, 1]) { if (rr() < 0.4) continue; const off = hw + (rr() * 1.7 - 0.5), x = ax + ux * s - uz * off * sd, z = az + uz * s + ux * off * sd; if (Math.abs(x) > H - 30 || Math.abs(z) > H - 30 || distRoad(x, z) < -0.35 || inB(x, z)) continue;
+          const y = cmbH(x, z); rd.push({ x, y: y - 0.03, z, s: 0.2 + rr() * 0.2, sy: 0.7 + rr() * 0.6, r: rr() * 6.28 }); } } }
+      try { window.__rgN = rd.length; } catch (e) { /* noop */ }
+      mkGrass(tuft, rd, weak ? 55 : 85, undefined, undefined, (c, it) => { const k = ((it.x * 5.3 + it.z * 2.9) % 1 + 1) % 1; c.setRGB(0.78 + k * 0.3, 0.84 + (1 - k) * 0.14, 0.5 + k * 0.2); }); }
     /* v565 TALL-GRASS PATCHES (L.grass, made in combat.js): dense waist-high clumps of the same grass model, ~1 m tall so a prone or crouching player disappears in it */
     { const rp = rngS(565), pIt = [], per = q === 0 ? 125 : 215;   /* v627: +25 % tufts in the hiding patches (was 100 / 175) so a prone soldier has no gaps to be seen through */
       /* v579: the patches are 6x (dry river bed: 7x) bigger in area, so they get 3.2x (4.2x) the tufts - a little less dense than before, to keep the frame rate - and every tuft is 12 % bigger */

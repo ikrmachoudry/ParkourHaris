@@ -141,7 +141,7 @@ function adaptQuality(dt) { // keeps it lag-free on weak laptops: lowers resolut
   Q.t += dt; Q.frames++;
   if (Q.t < 1.2) return;
   const fps = Q.frames / Q.t; Q.t = 0; Q.frames = 0;
-  if (!IS_TOUCH && !Q.weak && !Q.pretty) { if (fps < 30) Q.bad = (Q.bad || 0) + 1; else if (fps >= 40) Q.bad = 0; if (Q.bad >= 4) { Q.bad = 0; goWeak(); } }   /* v658: a weak PC whose graphics chip the browser does not name (so it was not recognised as Intel UHD) is switched to the low-end PC mode after about 5 s under 30 fps; a fast PC never gets there */
+  if (!IS_TOUCH && !Q.weak && !Q.pretty) { if (fps < 36) Q.bad = (Q.bad || 0) + 1; else if (fps >= 42) Q.bad = 0; if (Q.bad >= 4) { Q.bad = 0; goWeak(); } }   /* v658: a weak PC whose graphics chip the browser does not name (so it was not recognised as Intel UHD) is switched to the low-end PC mode after about 5 s under 30 fps; a fast PC never gets there */
   if (fps < 40 && !IS_TOUCH) {   // v447 LAPTOP SMOOTH: only a laptop that really stays under 40 fps ever gets here (a fast machine never does). A match frame in town is ~600 draw calls / ~1 million triangles, so the first thing to cut is how FAR the map is drawn (that is what an integrated GPU chokes on), then the sun shadows, only then the resolution (the picture stays sharp as long as possible)
     Q.good = 0; let did = '';
     if (Q.far > 480) { Q.far = Math.max(480, Q.far - (race && race.jang ? 220 : 110)); if (race) race.setFar(); did = 'far'; }
