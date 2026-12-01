@@ -57,13 +57,15 @@ export function buildHall(cx, cz, gy, CMBx, CMBz) {
   box(x0 - T, z1, x1 + T, z1 + T, Y0, Y1, wm, 'wall');   // north (the target wall)
   box(x0 - T, z0, x0, z1, Y0, Y1, wm, 'wall');           // west
   box(x1, z0, x1 + T, z1, Y0, Y1, wm, 'wall');           // east
+  // the same four walls again as INVISIBLE 4 m thick collision blocks (and a thick roof): a slow frame (a laptop at 10 fps) moves the player 0.7 m, more than the 0.4 m visible wall, so a thin wall could be stepped through
+  { const E = 4; for (const [a, b, c, d] of [[x0 - E, z0 - E, x1 + E, z0], [x0 - E, z1, x1 + E, z1 + E], [x0 - E, z0, x0, z1], [x1, z0, x1 + E, z1]]) solids.push({ x0: a, z0: b, x1: c, z1: d, y0: Y0, y1: Y1, k: 'wall' }); solids.push({ x0: x0 - E, z0: z0 - E, x1: x1 + E, z1: z1 + E, y0: gy + h, y1: gy + h + 3, k: 'roof' }); }
   box(x0, z0 + 0.0, x1, z0 + 0.04, gy, gy + 1.1, dm); box(x0, z1 - 0.04, x1, z1, gy, gy + 1.1, dm); box(x0, z0, x0 + 0.04, z1, gy, gy + 1.1, dm); box(x1 - 0.04, z0, x1, z1, gy, gy + 1.1, dm);
   // ceiling: a roof solid (nothing can be shot / thrown through it) with long light panels
   box(x0 - T, z0 - T, x1 + T, z1 + T, gy + h, gy + h + 0.3, M('#f1efe8'), 'roof');
   { const lm = new THREE.MeshBasicMaterial({ color: '#fffbe8' }); keep.push(lm); for (const px of [x0 + 5, cx, x1 - 5]) for (const pz of [z0 + 4.5, z0 + 13, z0 + 21.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.7), lm); p.position.set(px, gy + h - 0.04, pz); g.add(p); keep.push(p.geometry); } }
   // the two tables (solid, 0.95 m): guns on the west one, every other item on the east one
   const tm = M('#7a5638'), lg = M('#3b3f46'), tz0 = z0 + 1.6, tz1 = z1 - 2.4, tgx = x0 + 2.4, tix = x1 - 2.4;
-  const table = (X, kind) => { const a = X - tw / 2, b = X + tw / 2; box(a, tz0, b, tz1, gy + top - 0.07, gy + top, tm, 'wall', true); box(a + 0.12, tz0 + 0.12, b - 0.12, tz1 - 0.12, gy, gy + top - 0.07, lg);
+  const table = (X, kind) => { const a = X - tw / 2, b = X + tw / 2; box(a, tz0, b, tz1, gy + top - 0.07, gy + top, tm, null, true); box(a + 0.12, tz0 + 0.12, b - 0.12, tz1 - 0.12, gy, gy + top - 0.07, lg); solids.push({ x0: a, z0: tz0, x1: b, z1: tz1, y0: gy, y1: gy + top, k: 'prop' });   // a low 'prop' solid (< 1.2 m): it blocks walking, but the 3rd-person camera ignores it (a 'wall' solid pulled the camera onto the player's head beside the table)
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), new THREE.MeshBasicMaterial({ map: signTex(kind === 'gun' ? 'WEAPONS' : 'ITEMS', kind === 'gun' ? '#8f1d1d' : '#1d4f8f', '#ffffff') })); keep.push(sg.geometry, sg.material);
     sg.position.set(kind === 'gun' ? x0 + 0.05 : x1 - 0.05, gy + 3.1, (tz0 + tz1) / 2); sg.rotation.y = kind === 'gun' ? Math.PI / 2 : -Math.PI / 2; g.add(sg); };
   table(tgx, 'gun'); table(tix, 'item');
@@ -93,6 +95,8 @@ export function buildHall(cx, cz, gy, CMBx, CMBz) {
       for (const b of boards) { const dd = Math.hypot(x - b.x, y - b.y); if (dd <= b.r) { const f = dd / b.r, pts = f <= 0.2 ? 10 : f <= 0.36 ? 8 : f <= 0.52 ? 6 : f <= 0.68 ? 4 : f <= 0.84 ? 3 : 2; b.t = 0.35; return { pts, ring: pts === 10 ? 5 : 0, board: b }; } }
       return { pts: 0, ring: -1 };
     },
+    // keeps a point (world x, z or y) inside the hall: used for the player's body and the camera (a hard guarantee on top of the collision blocks)
+    clampXZ(wx, wz, m) { return [Math.min(x1 + CMBx - m, Math.max(x0 + CMBx + m, wx)), Math.min(z1 + CMBz - m, Math.max(z0 + CMBz + m, wz))]; },
     clearHoles() { for (const m of holes) m.visible = false; hi = 0; },
     dispose() { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const m of keep) if (m.dispose) m.dispose(); },
   };

@@ -177,7 +177,8 @@ export class CombatScene {
     this.trainScore();
   }
   trainTick() {
-    if (!this.tbar) return; const b = this.R.me.body, px = b.x - CMB.x, pz = b.z - CMB.z; let st = null, bd = 3.6 * 3.6; for (const s of this.stations || []) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < bd) { bd = d; st = s; } }
+    if (!this.tbar) return; const b = this.R.me.body; if (this.hall) { const c = this.hall.clampXZ(b.x, b.z, 0.42); if (c[0] !== b.x || c[1] !== b.z) { b.x = c[0]; b.z = c[1]; } if (b.y > this.hall.gy + 4.2) { b.y = this.hall.gy + 4.2; if (b.vy > 0) b.vy = 0; } }   // v689: never outside the walls
+    const px = b.x - CMB.x, pz = b.z - CMB.z; let st = null, bd = 3.6 * 3.6; for (const s of this.stations || []) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < bd) { bd = d; st = s; } }
     if (this.hall) { const now = performance.now(), dt = Math.min(0.1, (now - (this._tbT || now)) / 1000); this._tbT = now; for (const q of this.hall.boards) if (q.t > 0) { q.t = Math.max(0, q.t - dt); q.m.scale.setScalar(1 + Math.sin(q.t / 0.35 * Math.PI) * 0.18); } }   // a sign that is hit pops for a moment
     const tc = !!this.R.isTouch, H = st ? TRAIN_INFO[st.k] : null; if (this.tbar.dataset.k !== (st ? st.k : '')) { this.tbar.dataset.k = st ? st.k : ''; const bs = this.tbar.querySelector('b'), sp = this.tbar.querySelector('span'); bs.textContent = H ? H[0] : 'TRAINING ROOM - LEVEL 1'; sp.textContent = H ? H[1] : (tc ? 'Left table: the guns. Right table: ammo, healing, grenades, scopes, armor and the silencer. Walk into an item to pick it up - it comes back after a moment. Pick a gun, open the BACKPACK, then FIRE at the targets on the far wall.' : 'Left table: the 8 guns. Right table: ammo, healing, grenades, scopes, armor and the silencer. Walk into an item to pick it up - it comes back after a moment. Press I for the backpack. Pick a gun and shoot the TARGET WALL at the far end.'); }
   }

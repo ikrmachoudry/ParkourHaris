@@ -2398,6 +2398,7 @@ class Race {
                 if (hit && t0 < tm) tm = t0; } } }
           if (tm < 1) { const kk = Math.max(0.02, tm); cam.set(hx + dx2 * kk, hy + dy2 * kk, hz + dz2 * kk); this.camK = Math.min(this.camK === undefined ? 1 : this.camK, kk); this._wallNet = (this._wallNet || 0) + 1; } } } }
       if (cam.y < T(cam.x, cam.z) + 0.35) cam.y = T(cam.x, cam.z) + 0.35;
+      { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.hall) { const c = cs.hall.clampXZ(cam.x, cam.z, 0.2); cam.x = c[0]; cam.z = c[1]; if (cam.y > cs.hall.gy + 5.7) cam.y = cs.hall.gy + 5.7; } }   /* v689: the camera of the training hall never leaves it (no seeing through the walls / roof) */
       { const cs = this.mission && this.mission.cs, g = this.me && this.me.model && this.me.model.group;   // v214 (PUBG): squeezed against a wall / in a stair shaft the camera ends up almost inside the head: hide the body then (first-person view) instead of staring into it
         if (g && cs && cs.on && !cs.dropping && !this.drive && !this.over) { const dd = cam.distanceTo(this.camTarget); const hT = this.twK > 0.3 ? 0.5 : 0.7, sT = this.twK > 0.3 ? 1.0 : 0.95; if (g.visible && dd < hT) { g.visible = false; this._bodyHid = true; } else if (!g.visible && this._bodyHid && dd > sT) { g.visible = true; this._bodyHid = false; } }
         else if (g && this._bodyHid) { g.visible = true; this._bodyHid = false; } }
