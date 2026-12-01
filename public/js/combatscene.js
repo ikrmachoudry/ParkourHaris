@@ -16,7 +16,8 @@ import { silencerModel, setGunSil } from './silencer.js';   // v687
 import * as A from './audio.js';
 import { WEAPONS } from './economy.js';
 const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
-import { CombatSim, CMB, COMBAT_MS, TW, botCount, layout, surfaceAt, inBld, cmbH, cmbG, supportY, hitsSolid, rayWalls, shotClear, groundBlocks, ballOK, underRoof, gunDamage, zoneOf, GUNS, los, FRAG_REACH, fragDmg } from './combat.js';
+import { CombatSim, CMB, COMBAT_MS, TW, botCount, layout, surfaceAt, inBld, cmbH, cmbG, supportY, hitsSolid, setFlat, addSolids, removeSolids, distRoad, rayWalls, shotClear, groundBlocks, ballOK, underRoof, gunDamage, zoneOf, GUNS, los, FRAG_REACH, fragDmg } from './combat.js';
+import { buildHall } from './trainhall.js';
 import { Inventory, CAP } from './inventory.js';
 import { Jet, jetModel, JET, RemoteJet } from './jetpack.js';
 import { renderIcons } from './icons.js';
@@ -62,6 +63,7 @@ const TRAIN_INFO = {   // v442: training yard text: [title, what it is / how to 
   grenade: ['GRENADE', 'Press 3, 4 or G to take it in your hand. TAP FIRE to throw at once, or HOLD FIRE to pull the pin: your hand stays cocked, the fuse counts down on the orange number and a thin red line shows where it lands. Let go to throw (CANCEL keeps it). Held past 0 it blows up in your hand. Fuse 2.6 s, blast: lethal within 3.5 m, weaker out to 10 m (it hurts teammates and you too).'],
   smoke: ['SMOKE BOMB', 'Throw it to hide yourself or a teammate while healing or crossing open ground. Press 9 (or 3 / G to cycle) to take it in hand, then FIRE.'],
   molotov: ['MOLOTOV', 'Throw it to start a fire on the ground that burns anyone standing in it. Great for pushing people out of a room. Press 4 or N (or G to cycle) to take it in hand, then FIRE.'],
+  sil: ['SILENCER', 'One silencer fits every gun (it is built a different shape for each). Open the BACKPACK and tap it: it screws onto the gun in your hand. Shots are quiet and flash-free, heard only about 45 m away. Tap again to take it off.'],
   scope: ['BINOCULARS', 'Press 0 to look far away with zoom (mouse wheel zooms). A separate item: it cannot be used on the sniper rifle.'],
   sscope: ['TELESCOPE (Kar98)', 'Clips onto the sniper rifle. Hold AIM to look through it; the mouse wheel zooms. Needs the sniper rifle first.'],
   vest: ['BODY ARMOR', 'PUBG Level 2 vest: takes 40% of every body shot until its 220 points run out. Worn automatically.'],
@@ -141,20 +143,23 @@ export class CombatScene {
     this.respawn(seat | 0); this.map.warm(R.me.body); this.showHud(true); this.updateHud(); this.syncLoot();
     if (this.train) this.startTrain(); else this.startDrop();
   }
-  // ---------------------------------------------------------------- v442 TRAINING YARD (level 1): a flat, empty spot on the island with two long tables: every gun on one, every other item on the other. A text bar at the bottom says what the item near you is and how to use it.
+  // ---------------------------------------------------------------- v442 TRAINING ROOM (level 1). v688: it is a small closed HALL now (trainhall.js), not a spot on the island: the island is hidden. A table of guns along one wall, a table of every other item along the other, and round target signs on the far wall. A text bar at the bottom says what the item near you is and how to use it.
   startTrain() {
     const R = this.R, b = R.me.body, L = layout(), sim = this.sim; this.time = 1e7; this.lives = 99; sim.noRespawn = true;
-    const SEA = -1.2, gridOk = (cx, cz) => { let lo = 1e9, hi = -1e9; for (let dx = -22; dx <= 22; dx += 4) for (let dz = -8; dz <= 22; dz += 4) { const x = cx + dx, z = cz + dz; if (Math.abs(x) > CMB.half - 12 || Math.abs(z) > CMB.half - 12) return null; const h = cmbH(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (h < SEA + 2.2 || hitsSolid(L, x, z, 2.5, h)) return null; for (const t of L.trees || []) if (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5) return null; for (const t of L.rocks || []) if (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5) return null; } return hi - lo; };
-    let best = null, bv = 1e9; for (let i = 0; i < 700 && bv > 0.35; i++) { const cx = (Math.random() * 2 - 1) * (CMB.half - 40), cz = (Math.random() * 2 - 1) * (CMB.half - 40), v = gridOk(cx, cz); if (v !== null && v < bv) { bv = v; best = { x: cx, z: cz }; } }
+    const SEA = -1.2, gridOk = (cx, cz) => { let lo = 1e9, hi = -1e9; for (let dx = -16; dx <= 16; dx += 4) for (let dz = -10; dz <= 22; dz += 4) { const x = cx + dx, z = cz + dz; if (Math.abs(x) > CMB.half - 12 || Math.abs(z) > CMB.half - 12) return null; const h = cmbH(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (h < SEA + 2.2 || hitsSolid(L, x, z, 2.5, h) || distRoad(x, z) < 8) return null; for (const t of L.trees || []) if (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5) return null; for (const t of L.rocks || []) if (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5) return null; } return hi - lo; };
+    let best = null, bv = 1e9; for (let i = 0; i < 700 && bv > 0.5; i++) { const cx = (Math.random() * 2 - 1) * (CMB.half - 40), cz = (Math.random() * 2 - 1) * (CMB.half - 40), v = gridOk(cx, cz); if (v !== null && v < bv) { bv = v; best = { x: cx, z: cz }; } }
     if (!best) best = { x: L.spawns[0].x, z: L.spawns[0].z }; this.yard = best;
-    const gy = cmbH(best.x, best.z), TOP = 0.95, GUNS = ['pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper'], ITEMS = ['ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet'];
-    const tm = new THREE.MeshLambertMaterial({ color: 0x6a4a30 }), g = new THREE.Group(); this.trainG = g; this.stations = [];
-    const row = (kinds, z0) => { const sp = 3, n = kinds.length, w = n * sp, box = new THREE.Mesh(new THREE.BoxGeometry(w, TOP, 1.4), tm); box.position.set(CMB.x + best.x, gy + TOP / 2, CMB.z + best.z + z0); g.add(box);
-      kinds.forEach((k, i) => { const x = best.x + (i - (n - 1) / 2) * sp, it = sim.addLootAt(k, x, best.z + z0, {}); it.y = gy + TOP + 0.05; it.tk = 1; this.stations.push({ k, x, z: best.z + z0 }); }); };
-    row(GUNS, 18); row(ITEMS, 8);
-    this.group.add(g); b.x = CMB.x + best.x; b.z = CMB.z + best.z - 6; b.y = cmbH(best.x, best.z - 6) + 0.05; b.vx = b.vz = b.vy = 0; R.camInit = false; R.camYaw = 0;
-    this.dropping = false; this.endDrop(true); this.trainBar();
-    R.toast && R.toast('TRAINING YARD  -  level 1: walk up to each item and read the text at the bottom', 5);
+    const gy = cmbH(best.x, best.z) + 0.02; setFlat(gy);   // the whole map is flat while the hall stands (cmbH): the floor, the player, the loot and the bullets all agree on one height
+    for (const it of sim.loot) it.alive = false;   // no loot of the island lies in (or is carried into) the hall
+    const GUNS = ['pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper'], ITEMS = ['ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet', 'sil'];
+    const H = buildHall(best.x, best.z, gy, CMB.x, CMB.z); this.hall = H; this.trainG = H.group; addSolids(H.solids); this.stations = [];
+    if (this.map) this.map.group.visible = false; if (this.zipG) this.zipG.visible = false; try { const mm = document.getElementById('minimap'); if (mm) { this._mmD = mm.style.display; mm.style.display = 'none'; } } catch (e) { /* ok */ }
+    const row = (kinds, X) => { const n = kinds.length, a = H.tables.z0 + 1.1, c = H.tables.z1 - 1.1, sp = (c - a) / Math.max(1, n - 1);
+      kinds.forEach((k, i) => { const z = a + i * sp, it = sim.addLootAt(k, X, z, {}); it.y = gy + H.top + 0.05; it.tk = 1; this.stations.push({ k, x: X, z }); }); };
+    row(GUNS, H.tables.gun); row(ITEMS, H.tables.item);
+    this.group.add(H.group); b.x = CMB.x + H.cx; b.z = CMB.z + H.z0 + 2.2; b.y = gy + 0.05; b.vx = b.vz = b.vy = 0; R.camInit = false; R.camYaw = Math.PI; b.yaw = 0;
+    this.dropping = false; this.endDrop(true); this.trainBar(); this.trainSc = { hits: 0, shots: 0, pts: 0, last: '' }; this.trainScore();
+    R.toast && R.toast('TRAINING ROOM  -  level 1: walk up to each item and read the text at the bottom, then shoot the targets on the far wall', 6);
   }
   trainBar() {
     if (this.tbar) return; const e = document.createElement('div'); e.id = 'c-train';
@@ -162,10 +167,19 @@ export class CombatScene {
     e.innerHTML = '<b style="display:block;color:#ffd23f;letter-spacing:1px;font-size:14px"></b><span></span>'; document.body.appendChild(e); this.tbar = e;
     const x = document.createElement('button'); x.id = 'c-train-x'; x.type = 'button'; x.textContent = 'EXIT TRAINING'; x.style.cssText = 'position:fixed;right:max(10px,env(safe-area-inset-right));top:max(60px,8vh);z-index:31;font:800 11px system-ui,sans-serif;letter-spacing:1px;padding:7px 12px;border:1px solid #ffffff55;border-left:4px solid #d93a3a;background:rgba(8,10,14,.85);color:#fff;border-radius:6px;cursor:pointer';
     const ex = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (this.R.onCombatDone) this.R.onCombatDone(); }; x.addEventListener('pointerdown', ex); document.body.appendChild(x); this.tx = x;
+    const sc = document.createElement('div'); sc.id = 'c-train-sc'; sc.style.cssText = 'position:fixed;left:50%;top:max(46px,7vh);transform:translateX(-50%);z-index:29;pointer-events:none;padding:5px 14px;border-radius:10px;background:rgba(10,14,22,.82);border:2px solid #ffd23f;color:#fff;font:800 13px system-ui,sans-serif;letter-spacing:.6px;text-shadow:0 1px 2px #000;text-align:center;white-space:nowrap'; document.body.appendChild(sc); this.tsc = sc;
+  }
+  trainScore() { if (!this.tsc || !this.trainSc) return; const S = this.trainSc; this.tsc.innerHTML = 'TARGET WALL &nbsp;•&nbsp; SCORE <b style="color:#ffd23f">' + S.pts + '</b> &nbsp;•&nbsp; HITS <b style="color:#7dff9a">' + S.hits + '</b> / ' + S.shots + (S.last ? ' &nbsp;•&nbsp; <b style="color:' + (S.lastC || '#fff') + '">' + S.last + '</b>' : ''); }
+  // my bullet landed at world (ex, ey, ez): a hole in the wall, and points when it is on a target sign (called from main.js fire())
+  trainShot(ex, ey, ez) {
+    const H = this.hall, S = this.trainSc; if (!H || !S) return; const r = H.shot(ex - CMB.x, ey, ez - CMB.z); if (!r) return; S.shots++;
+    if (r.pts > 0) { S.hits++; S.pts += r.pts; S.last = r.pts === 10 ? 'BULLSEYE +10' : '+' + r.pts; S.lastC = r.pts === 10 ? '#ff5a4a' : r.pts >= 6 ? '#ffd23f' : '#fff'; try { A.sfx.metal(r.pts === 10 ? 1.4 : 0.9); } catch (e) { /* ok */ } } else { S.last = 'MISS'; S.lastC = '#aab'; }
+    this.trainScore();
   }
   trainTick() {
     if (!this.tbar) return; const b = this.R.me.body, px = b.x - CMB.x, pz = b.z - CMB.z; let st = null, bd = 3.6 * 3.6; for (const s of this.stations || []) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < bd) { bd = d; st = s; } }
-    const tc = !!this.R.isTouch, H = st ? TRAIN_INFO[st.k] : null; if (this.tbar.dataset.k !== (st ? st.k : '')) { this.tbar.dataset.k = st ? st.k : ''; const bs = this.tbar.querySelector('b'), sp = this.tbar.querySelector('span'); bs.textContent = H ? H[0] : 'TRAINING YARD - LEVEL 1'; sp.textContent = H ? H[1] : (tc ? 'Walk to the tables. Left: the 8 guns. Right: ammo, healing, grenades, scopes and armor. Walk into an item to pick it up - it comes back after a moment. Open the BACKPACK button to use things.' : 'Walk (W A S D) to the tables. Far table: the 8 guns. Near table: ammo, healing, grenades, scopes and armor. Walk into an item to pick it up - it comes back after a moment. Press I for the backpack.'); }
+    if (this.hall) { const now = performance.now(), dt = Math.min(0.1, (now - (this._tbT || now)) / 1000); this._tbT = now; for (const q of this.hall.boards) if (q.t > 0) { q.t = Math.max(0, q.t - dt); q.m.scale.setScalar(1 + Math.sin(q.t / 0.35 * Math.PI) * 0.18); } }   // a sign that is hit pops for a moment
+    const tc = !!this.R.isTouch, H = st ? TRAIN_INFO[st.k] : null; if (this.tbar.dataset.k !== (st ? st.k : '')) { this.tbar.dataset.k = st ? st.k : ''; const bs = this.tbar.querySelector('b'), sp = this.tbar.querySelector('span'); bs.textContent = H ? H[0] : 'TRAINING ROOM - LEVEL 1'; sp.textContent = H ? H[1] : (tc ? 'Left table: the guns. Right table: ammo, healing, grenades, scopes, armor and the silencer. Walk into an item to pick it up - it comes back after a moment. Pick a gun, open the BACKPACK, then FIRE at the targets on the far wall.' : 'Left table: the 8 guns. Right table: ammo, healing, grenades, scopes, armor and the silencer. Walk into an item to pick it up - it comes back after a moment. Press I for the backpack. Pick a gun and shoot the TARGET WALL at the far end.'); }
   }
   respawn(seat) {
     const R = this.R, b = R.me.body, L = layout(); let p = L.spawns[((seat === undefined ? Math.floor(Math.random() * L.spawns.length) : seat * 5 + 1) % L.spawns.length + L.spawns.length) % L.spawns.length];
@@ -175,7 +189,7 @@ export class CombatScene {
   clear() {
     try { if (this.jet) this.jet.reset(); } catch (e) { /* ok */ } try { if (this.jet && this.jet.hud) this.jet.hud.style.display = 'none'; if (this.jet && this.jet.btn) this.jet.btn.style.display = 'none'; } catch (e) { /* ok */ }   /* v654: the JET fuel bar / button stayed on the main menu after a match (they are only hidden by the per-frame tick, which stops when the match ends) */
     try { A.ambSet(0, false); } catch (e) { /* ok */ }   // v626: wind off when the match ends
-    if (this.trainG) { this.group.remove(this.trainG); this.trainG = null; } if (this.tbar) { this.tbar.remove(); this.tbar = null; } if (this.tx) { this.tx.remove(); this.tx = null; } this.stations = null;   // v442
+    if (this.hall) { removeSolids(this.hall.solids); this.hall.dispose(); this.hall = null; } setFlat(null); if (this.trainG) { this.group.remove(this.trainG); this.trainG = null; } if (this.tbar) { this.tbar.remove(); this.tbar = null; } if (this.tx) { this.tx.remove(); this.tx = null; } if (this.tsc) { this.tsc.remove(); this.tsc = null; } this.trainSc = null; this.stations = null; if (this.map) this.map.group.visible = true; if (this.zipG) this.zipG.visible = true; try { const mm = document.getElementById('minimap'); if (mm && this._mmD !== undefined) { mm.style.display = this._mmD; this._mmD = undefined; } } catch (e) { /* ok */ }   // v442 / v688: the hall goes, the island comes back
     for (const [, a] of this.bots) { this.group.remove(a.g); a.m.dispose && a.m.dispose(); } this.bots.clear();
     if (this._winT || this._winAt) { clearTimeout(this._winFade); if (this._fadeEl) { this._fadeEl.remove(); this._fadeEl = null; } clearTimeout(this._winT); this._winT = 0; this._winAt = 0; cancelWinSong(); }
     if (this._jtTimer) { clearInterval(this._jtTimer); this._jtTimer = 0; } for (const [, g] of this.mates) { if (g.tg) this.group.remove(g.tg); if (g.bd) this.group.remove(g.bd); this.group.remove(g.m.group); this.group.remove(g.ch); g.m.dispose && g.m.dispose(); } this.mates.clear(); A.remoteEngineStop && A.remoteEngineStop(); A.remoteHorn && A.remoteHorn(false); if (this.R.mateCars) this.R.mateCars.clear();
@@ -236,7 +250,7 @@ export class CombatScene {
   }
   ensureMap() {   // v452: the landscape is built once; on Android it is built behind the loading screen (not at the first frame of the match, which froze weak phones at 94%)
     const R = this.R; if (this.map) return;
-    const t0 = performance.now(); this.map = buildBattleMap(R.isTouch ? 0 : 2); this.buildMs = Math.round(performance.now() - t0); this.group.add(this.map.group); try { R.setFar && R.setFar(); } catch { /* noop */ }
+    const t0 = performance.now(); this.map = buildBattleMap(R.isTouch ? 0 : 2); this.buildMs = Math.round(performance.now() - t0); this.group.add(this.map.group); if (this.hall) this.map.group.visible = false; try { R.setFar && R.setFar(); } catch { /* noop */ }
     try { this.glass = new Glass(this.map.group, layout().buildings, R.isTouch ? 0 : 2, R.camera, R.particles); } catch (e) { this.glass = null; }
   }
   /* v501 LATE-LIFE KIT (solo): a life that starts when the match is already old no longer comes back empty-handed into 10+ bots. More than 10 min left: nothing (loot as usual). 5-10 min left: a pistol + 2 bandages. 5 min or less: an M4 + a pistol, ammo, 3 bandages, vest, helmet, 2 grenades. */
@@ -516,7 +530,7 @@ export class CombatScene {
   }
   // ---------------------------------------------------------------- v243 safe zone (PUBG): the circle shrinks, outside it you take damage
   stepZone(dt) {
-    if (this.train) { if (this.zw) this.zw.visible = false; this.outZone = false; zoneFx(false); zoneNear(0, 0, false); this.zoneTxt = 'TRAINING YARD'; this.z = { x: 0, z: 0, r: 9999, nx: 0, nz: 0, nr: 9999, i: 0, shrinking: false, last: false, left: 999, dps: 0 }; return; }   // v442: no blue zone in the training yard
+    if (this.train) { if (this.zw) this.zw.visible = false; this.outZone = false; zoneFx(false); zoneNear(0, 0, false); this.zoneTxt = 'TRAINING ROOM'; this.z = { x: 0, z: 0, r: 9999, nx: 0, nz: 0, nr: 9999, i: 0, shrinking: false, last: false, left: 999, dps: 0 }; return; }   // v442: no blue zone in the training yard
     const R = this.R, T = R.jangTeam; if (!this.Z) this.Z = this.shared && T ? makeZone(T.seed) : this.sim.Z;   // v251: the same circles the bots (and the server) use
     const z = zoneAt(this.Z, this.t), wasShr = this.z ? this.z.shrinking : false, wasI = this.z ? this.z.i : 0; this.z = z;
     if (!this.zw) {   // v440: the wall is a glowing LASER curtain (bright at the ground, vertical beams, light bands rising) so it can be seen from far away

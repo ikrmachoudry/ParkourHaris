@@ -45,7 +45,9 @@ function embank(x, z, h) {
   const ramp = B.y - 0.12 * s; if (ramp <= h) return h;
   for (const q of PADS) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) return h;   // v368: a flat building site is never raised by the bridge embankment (the shop beside the bridge had the ground 0.75 m up inside its walls)
   return h + (ramp - h) * (1 - smooth(6, 14, dz)); }
-export function cmbH(x, z) { return embank(x, z, cmbH0(x, z)); }
+let FLATH = null;   // v688: the TRAINING HALL stands on a perfectly flat floor: while it is set, the whole map is flat at this height
+export const setFlat = (h) => { FLATH = h; };
+export function cmbH(x, z) { return FLATH !== null ? FLATH : embank(x, z, cmbH0(x, z)); }
 // v355 ROAD BED: a road is cut / filled so that its cross-section is LEVEL (the hillside used to slope across it: one edge sank into the ground and the other floated) and its grade follows the smoothed hill along the centre line; it blends into the hillside over 6 m
 let BEDS = null, BGRID = null; const BGC = 16, NOBED = [];
 function bedSegs() {
@@ -913,6 +915,9 @@ function build() {
 }
 let _L = null;
 export const layout = () => _L || (_L = build());
+// v688: the training hall adds its own walls / roof / tables to the collision grid, and takes them out again when the training ends
+export function addSolids(list) { const L = layout(), B = L.B; for (const s of list) { L.solids.push(s); for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j; let a = L.bucket.get(k); if (!a) L.bucket.set(k, a = []); a.push(s); } } }
+export function removeSolids(list) { const L = layout(), B = L.B, set = new Set(list); L.solids = L.solids.filter((s) => !set.has(s)); for (const s of list) for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j, a = L.bucket.get(k); if (a) { const n = a.filter((q) => q !== s); if (n.length) L.bucket.set(k, n); else L.bucket.delete(k); } } }
 
 // ---- geometry helpers (map-local coordinates, y is absolute height)
 export function hitsSolid(L, x, z, r, gy) {
