@@ -628,7 +628,8 @@ class Race {
     if (this._slide && !this.drive) { this.stepDist = 0; this._slT = (this._slT || 0) - dt; if (this._slT <= 0 && Math.hypot(b.vx, b.vz) > 3) { this._slT = 0.42; try { A.sfx.swing(false); } catch (e) { /* noop */ } } }   /* v596: no footsteps on the way down, a rope-slide whoosh */
     else if (b.grounded && !b.stun && !this.drive && !(b.swim > 0.3)) {
       this.stepDist += Math.hypot(b.vx, b.vz) * dt;
-      if (this.stepDist > 2.4) { this.stepDist = 0; if (Math.hypot(b.vx, b.vz) > 3) { if (this.jang) A.stepAt(cmbSurface(b.x - CMB.x, b.z - CMB.z), 0.35 + Math.random() * 0.15); else A.sfx.step(b.x > -232 && b.x < -98 && b.z > 489 && b.z < 552 ? 'w' : b.y > 0.45 ? 'g' : 'c'); this.particles.emit(b.x, b.y + 0.05, b.z, 2, { color: '#ffffff', speed: 0.8, up: 0.8, life: 0.35, size: 0.22, gravity: 1 }); } }
+      const sp0 = Math.hypot(b.vx, b.vz), jw = this.jang && sp0 > 0.8 && sp0 <= 3;   /* v687 (Jang): my own WALKING steps are heard too (quieter than running, quieter still crouched / lying), like everybody else's */
+      if (this.stepDist > (jw ? 1.15 : 2.4)) { this.stepDist = 0; if (jw) { A.stepAt(cmbSurface(b.x - CMB.x, b.z - CMB.z), (0.22 + Math.random() * 0.08) * (this.prone ? 0.35 : this.crouch ? 0.6 : 1)); } else if (sp0 > 3) { if (this.jang) A.stepAt(cmbSurface(b.x - CMB.x, b.z - CMB.z), (0.35 + Math.random() * 0.15) * (this.prone ? 0.35 : this.crouch ? 0.6 : 1)); else A.sfx.step(b.x > -232 && b.x < -98 && b.z > 489 && b.z < 552 ? 'w' : b.y > 0.45 ? 'g' : 'c'); this.particles.emit(b.x, b.y + 0.05, b.z, 2, { color: '#ffffff', speed: 0.8, up: 0.8, life: 0.35, size: 0.22, gravity: 1 }); } }
     }
 
     // ---- local model
@@ -1906,7 +1907,7 @@ class Race {
   toggleFireMode() { const w = this.weapon, W = w && WEAPONS[w]; if (!W || !W.auto) { this.toast('Single shot only on this weapon'); return; } this.single = !this.single; this.toast(this.single ? 'FIRE MODE: SINGLE' : 'FIRE MODE: AUTO'); const b = $('a-fmode'); if (b) b.classList.toggle('on', !!this.single); }
   // the point the crosshair (screen centre) looks at: along the camera ray, down to the ground when it points down, 40+ m ahead otherwise
   attRecoil(w, W) {   // v538: what the attached parts do to the recoil (1 = nothing attached). this.att = { grip, muzzle, stock } is filled by the attachment system; the numbers follow PUBG
-    const a = this.att || null; let v = 1, h = 1; if (!a) return { v, h };
+    const cs0 = this.mission && this.mission.cs, a = this.att || (cs0 && cs0.silMine ? { muzzle: 'sup' } : null); let v = 1, h = 1; if (!a) return { v, h };   /* v687: a fitted suppressor takes the PUBG 'sup' recoil factor */
     const G = { vertical: [0.85, 1.0], angled: [1.0, 0.82], half: [0.9, 0.9], thumb: [0.93, 0.95] }[a.grip], M = { comp: [0.85, 0.85], flash: [0.93, 0.93], sup: [0.96, 0.96], brake: [0.88, 0.9] }[a.muzzle], S = { tactical: [0.92, 0.92], cheek: [0.9, 0.9] }[a.stock];
     for (const q of [G, M, S]) if (q) { v *= q[0]; h *= q[1]; } return { v, h };
   }
@@ -2007,10 +2008,11 @@ class Race {
         const gE = cmbHt(ex - CMB.x, ez - CMB.z), rawEy = aimP ? sy + (aimP.y - sy) / Math.max(1, Math.hypot(aimP.x - sx, aimP.z - sz)) * hd : sy;
         if (rawEy < gE - 0.05 && sy > gE) { const t = Math.max(0.02, Math.min(1, (sy - gE) / (sy - rawEy))); cs.impactFx(sx + (ex - sx) * t, cmbHt(sx + (ex - sx) * t - CMB.x, sz + (ez - sz) * t - CMB.z) + 0.05, sz + (ez - sz) * t, 0); }
         else if (len < W.range - 0.6 && !cs._hitB) cs.impactFx(ex, ey, ez, 1); } }
+    const SUPP = !!(this.mission && this.mission.cs && this.mission.cs.silMine);   /* v687: a suppressor is fitted on my gun */
     const scF = !!(this.scoped && !this.drive);   /* v502: looking THROUGH a scope the camera is at the gun, so the flash / sparks filled the view: they are tiny there */
-    this.particles.emit(sx, sy, sz, scF ? 1 : 4, { color: '#ffd23f', speed: 3, up: 0.5, life: 0.12, size: scF ? 0.06 : 0.3 }); if (this.mflash && mz) { const f = this.mflash; f.sp.position.set(sx, sy, sz); const k = (w === 'sniper' ? 0.7 : w === 'pistol' ? 0.38 : 0.55) * (scF ? 0.08 : 1); f.sp.scale.setScalar(k * (0.8 + Math.random() * 0.4)); f.sp.material.rotation = Math.random() * 6; f.sp.visible = true; f.t = 0.06; } { const wk = wcls(w); this.shake = Math.max(this.shake || 0, w === 'shotgun' ? 0.2 : wk === 'sniper' ? 0.16 : wk === 'ak' ? 0.07 : 0.05);
-    wk === 'sniper' ? A.sfx.sniperShot() : wk === 'ak' ? A.sfx.akShot() : A.sfx.shot(); }
-    if (this.jangTeam && this.jangTeam.net) this.jangTeam.net.send({ t: 'jf', x: +ox.toFixed(1), z: +oz.toFixed(1), w: wcls(w) === 'ak' ? 1 : wcls(w) === 'sniper' ? 2 : 0, r: +this.me.body.yaw.toFixed(3) });   // v241: the others hear my shot
+    if (!SUPP) this.particles.emit(sx, sy, sz, scF ? 1 : 4, { color: '#ffd23f', speed: 3, up: 0.5, life: 0.12, size: scF ? 0.06 : 0.3 }); if (this.mflash && mz && !SUPP) { const f = this.mflash; f.sp.position.set(sx, sy, sz); const k = (w === 'sniper' ? 0.7 : w === 'pistol' ? 0.38 : 0.55) * (scF ? 0.08 : 1); f.sp.scale.setScalar(k * (0.8 + Math.random() * 0.4)); f.sp.material.rotation = Math.random() * 6; f.sp.visible = true; f.t = 0.06; } { const wk = wcls(w); this.shake = Math.max(this.shake || 0, w === 'shotgun' ? 0.2 : wk === 'sniper' ? 0.16 : wk === 'ak' ? 0.07 : 0.05);
+    SUPP && A.sfx.supShot ? A.sfx.supShot(0, 1.4, wk === 'sniper' ? 2 : wk === 'ak' ? 1 : 0) : wk === 'sniper' ? A.sfx.sniperShot() : wk === 'ak' ? A.sfx.akShot() : A.sfx.shot(); }
+    if (this.jangTeam && this.jangTeam.net) this.jangTeam.net.send({ t: 'jf', x: +ox.toFixed(1), z: +oz.toFixed(1), w: (wcls(w) === 'ak' ? 1 : wcls(w) === 'sniper' ? 2 : 0) | (SUPP ? 4 : 0), r: +this.me.body.yaw.toFixed(3) });   // v241: the others hear my shot (v687: bit 4 = suppressed: they hear it only up to ~45 m, no flash)
     if (this.multi) { app.net.send({ t: 'fx', x: +ox.toFixed(2), y: +oy.toFixed(2), z: +oz.toFixed(2), dx: +fx.toFixed(3), dz: +fz.toFixed(3), l: +Math.min(len, 60).toFixed(1), w: wcls(w) === 'ak' || wcls(w) === 'sniper' ? 3 : 2 }); this.evt({ k: 'sh', ox: +ox.toFixed(2), oz: +oz.toFixed(2), fx: +fx.toFixed(3), fz: +fz.toFixed(3), range: W.range, dmg: W.dmg, c: hc, i: shotAt, d: hcode }); }
     return true;
   }

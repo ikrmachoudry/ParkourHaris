@@ -1132,6 +1132,7 @@ export class CombatSim {
     if (hh(0x51ed270b) % 100 < 9) { let close = false; for (const o of near) if (o.alive && o.k === 'jfuel' && Math.hypot(o.x - s.x, o.z - s.z) < 35) { close = true; break; } if (!close) return 'jfuel'; }
     if (hh(0x3b9d4c61) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'gas' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'gas'; }   /* v680: GAS CYLINDER (about 7 in 100 ordinary spots, never closer than 40 m to another one; picked from the spot's own position, no random number is drawn) */
     if (hh(0x2c7e91b5) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'oil' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'oil'; }   /* v681: PETROL CAN (about 7 in 100 ordinary spots, never closer than 40 m to another one; position-hash, no random number) */
+    if (hh(0x6d2b79f5) % 100 < 14) { let close = false; for (const o of near) if (o.alive && o.k === 'sil' && Math.hypot(o.x - s.x, o.z - s.z) < 45) { close = true; break; } if (!close) return 'sil'; }   /* v687: SUPPRESSOR (about 14 in 100 ordinary spots, never closer than 45 m to another one; position-hash, no random number is drawn) */
     return k;
   }
   lootKind0(s, near) {

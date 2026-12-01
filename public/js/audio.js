@@ -97,11 +97,11 @@ export function play(name, vol = 1, rate = 1, delay = 0, pan = 0, lp = 0, rev = 
   if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); } else s.connect(g);
   if (rev && revIn) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r); r.connect(revIn); }
   if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); n = p; }
-  if (active > 70 && vol < 0.9) return false;   // too many voices at once: the small ones are dropped, never the big ones
+  if (active > (keepSmall ? 105 : 70) && vol < 0.9) return false;   // too many voices at once: the small ones are dropped, never the big ones (v687: except a FOOTSTEP, they are kept up to 105 so a firefight does not make the walking around you silent)
   n.connect(bus || sfxG); active++; s.onended = () => { active--; }; s.start(ctx.currentTime + delay); return true;
 }
 // other players' gunshots go through their own bus: only a few at a time and never closer together than a few ms, so a crowd of shooters can not bury MY sounds (mine always play)
-let lastActive = 0, stuckN = 0, boomAt = -1e9, active = 0, remG = null, remActive = 0; const remLast = {};
+let keepSmall = false, lastActive = 0, stuckN = 0, boomAt = -1e9, active = 0, remG = null, remActive = 0; const remLast = {};
 let bus = null;
 export function playRemote(name, vol, rate, lp = 5200) {
   const b = bank[name]; if (!ctx || !b || remActive >= 3 || active > 60) return false;
@@ -136,7 +136,7 @@ export const voice = {
 function metalStep(vol) { if (!ctx || !noiseBuf || active > 60) return; noise(0.06, vol * 0.5, 'bandpass', 4200, 2600, 0, 5); tone('triangle', rnd(900, 1150), 620, 0.11, vol * 0.14); }
 export function stepAt(sf, vol = 0.4, pan = 0, lp = 0, bk = 0) {
   if (sf === 3) { metalStep(vol); return; }
-  play((sf === 0 ? 'fsg' : sf === 2 ? 'fsw' : 'fsc') + (Math.random() * 4 | 0), vol, rnd(0.9, 1.1), 0, pan, lp, 0, bk);
+  keepSmall = true; try { play((sf === 0 ? 'fsg' : sf === 2 ? 'fsw' : 'fsc') + (Math.random() * 4 | 0), vol, rnd(0.9, 1.1), 0, pan, lp, 0, bk); } finally { keepSmall = false; }
 }
 export function echoShot(w, vol, pan, delay) { play(w === 'ak' ? 'u_ak1' : w === 'sniper' ? 'u_sniper' : 'u_pistol', Math.max(0.05, vol * 0.3), 0.88, delay, pan * 0.6, 1500, 0.6); }
 let ambG = null, birdAt = 0;
@@ -200,6 +200,8 @@ export const sfx = {
   empty() { play('noammo', 0.6); },
   rshot(vol = 1, ak = false) { const n = performance.now(); if (ak) { const gap = n - (sfx._rakAt || 0); sfx._rakAt = n; return playRemote(gap > 320 ? 'u_ak2' : 'u_ak1', 0.85 * vol, rnd(0.97, 1.05)); } return playRemote('u_pistol', 0.8 * vol, rnd(0.97, 1.04)); },   // somebody else's shot (multiplayer)
   shot(pan = 0, vol = 1) { if (play('u_pistol', 0.8 * vol, rnd(0.97, 1.04), 0, pan, 0, 0.25)) return; if (gun('pistol', 'pbody', 0.85 * vol, 0.7, 0.56, 700, 0.95, 0.5)) return; noise(0.09, 0.4, 'highpass', 2500, 900); },
+  /* v687 SUPPRESSED shot: the same recording but dull (lowpass), low and quiet, plus a soft 'pfft' of escaping gas; cls 0 = pistol-type, 1 = rifle, 2 = sniper. vol already includes the distance. */
+  supShot(pan = 0, vol = 1, cls = 0) { const n = cls === 2 ? 'u_sniper' : cls === 1 ? 'u_ak1' : 'u_pistol'; play(n, 0.3 * vol, rnd(0.8, 0.9), 0, pan, 1000, 0.03); noise(0.07, 0.12 * vol, 'bandpass', 1500, 650); },
   sniperShot(pan = 0, vol = 1) { if (play('u_sniper', 0.95 * vol, rnd(0.98, 1.02), 0, pan, 0, 0.35)) return; if (gun('ak', 'abody', 1.5 * vol, 0.42, 0.6, 380, 0.9, 0.7)) return; sfx.shot(); },
   boom(vol = 1) {   // real explosion recordings: the blast + a slowed, low-passed copy for the rumble
     { const n = performance.now(); if (n - boomAt < 350) return; boomAt = n; }   // several blasts in one moment (a chain of burning cars) play as ONE, never a stuck loop of booms

@@ -2,7 +2,7 @@
 // Tap an item (or its green USE button) to use it (heal / throw / zoom), tap a gun (or its USE button) to hold it; ONLY the red DROP button (kept well apart from USE, v677) leaves it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
 import { WEAPONS } from './economy.js';
 
-export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3, gas: 3, oil: 3 };
+export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3, gas: 3, oil: 3, sil: 1 };
 const ITEMS = [
   { k: 'med', icon: '✚', name: 'FIRST AID', info: 'up to 75 health, 4 s', key: 'F', col: '#ff5c5c' },
   { k: 'pills', icon: '💊', name: 'PAIN PILLS', info: '+60 boost, 5 s', key: 'P', col: '#ffa94d' },
@@ -17,6 +17,7 @@ const ITEMS = [
   { k: 'jfuel', icon: '⛽', name: 'JET FUEL', info: 'tap: refill the jetpack tank', key: '', col: '#35b6ff' },
   { k: 'gas', icon: '🧯', name: 'GAS CYLINDER', info: 'tap: place it, shoot it = BOOM', key: '', col: '#ff4d3a' },
   { k: 'oil', icon: '🛢', name: 'PETROL CAN', info: 'tap: pour a line, fire it = BOOM', key: '', col: '#f2c230' },
+  { k: 'sil', icon: '🔇', name: 'SILENCER', info: 'tap: fit / take off (fits every gun)', key: '', col: '#9aa4b0' },
   { k: 'skin', icon: '🪖', name: 'MILITARY SKIN', info: 'tap to wear / take off', key: '', col: '#8fbf5a' },
   { k: 'scope', icon: '🔭', name: 'BINOCULARS', info: 'tap to look far, again to put away', key: 'B', col: '#b48cff' },
 ];
@@ -69,8 +70,8 @@ export class Inventory {
     { const row = document.createElement('div'); row.className = 'iv-row' + (!R.weapon ? ' sel' : ''); row.dataset.a = 'fist'; row.innerHTML = '<i>✊</i><div><b>FISTS</b><small>punch / kick</small></div>'; hands.appendChild(row); }
     let used = 0;
     for (const it of ITEMS) {
-      const n = cs.count(it.k); used += n; const row = document.createElement('div'); row.className = 'iv-row item' + (n > 0 ? '' : ' empty') + (it.k === 'scope' && R.telescope ? ' sel' : '');
-      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + it.info + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? BTNS('USE') : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
+      const n = cs.count(it.k); used += n; const row = document.createElement('div'); row.className = 'iv-row item' + (n > 0 ? '' : ' empty') + (it.k === 'scope' && R.telescope ? ' sel' : '') + (it.k === 'sil' && cb.silOn && n > 0 ? ' sel' : '');
+      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + (it.k === 'sil' && cb.silOn && n > 0 ? 'FITTED - quiet shots, no flash. Tap to take off' : it.info) + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? BTNS('USE') : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
       row.dataset.a = 'item'; row.dataset.id = it.k; items.appendChild(row);
     }
     this.el.querySelector('.iv-cap').textContent = used + ' items';

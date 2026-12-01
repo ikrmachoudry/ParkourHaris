@@ -5,6 +5,7 @@ import { track } from './loading.js';
 import { mkLoader } from './gltfload.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { setGunSil } from './silencer.js';   // v687
 import GUNS from './guns.json' with { type: 'json' };   // the seven real low-poly guns (Ultimate Gun Pack by Quaternius, CC0), pre-converted to flat-coloured triangles in millimetres
 
 const M = {};
@@ -102,10 +103,10 @@ function mergedGun(key, src, hide) {
 }
 export function gunMesh(kind) {
   const want = kind; if (kind === 'ak49') kind = 'ak';   // the AK-49 shares the AK-47 model (and gets the ACOG scope, v391)
-  const d = GUNS[kind]; if (!d) return null; const g = new THREE.Group();
+  const d = GUNS[kind]; if (!d) return null; const g = new THREE.Group(); g.userData.gunKind = want;   /* v687: setGunSil(g, true) fits a suppressor (when the real gun has loaded) */
   if (!GEO[kind]) GEO[kind] = d.g.map(([r, gg, b, s, k]) => { const geo = new THREE.BufferGeometry(); const a = new Float32Array(k * 3); for (let i = 0; i < k * 3; i++) a[i] = d.p[s * 3 + i] / 1000; geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); geo.computeVertexNormals(); return { geo, key: r + ',' + gg + ',' + b, c: [r, gg, b] }; });
   for (const { geo, key, c } of GEO[kind]) { const m = GMAT[key] || (GMAT[key] = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(Math.min(1, c[0] * 1.5 + 0.03), Math.min(1, c[1] * 1.5 + 0.03), Math.min(1, c[2] * 1.5 + 0.03), THREE.LinearSRGBColorSpace), roughness: 0.55, metalness: 0.25, flatShading: true })); const me = new THREE.Mesh(geo, m); me.castShadow = true; g.add(me); }
-  glbGun(kind).then((src) => { if (!src) return; g.clear(); const cfg0 = SCOPED[want], mg = mergedGun(want + ':' + kind, src, cfg0 && cfg0.hide), m = mg ? mg.clone(true) : skClone(src); g.add(m);   /* v645: the gun is ONE mesh per material (a pistol was 24 separate meshes = 24 draw calls per bot, twice with the shadow pass) */
+  glbGun(kind).then((src) => { if (!src) { g.userData.loaded = true; if (g.userData.sil) setGunSil(g, true); return; } g.clear(); const cfg0 = SCOPED[want], mg = mergedGun(want + ':' + kind, src, cfg0 && cfg0.hide), m = mg ? mg.clone(true) : skClone(src); g.add(m); g.userData.loaded = true; if (g.userData.sil) setGunSil(g, true);   /* v645: the gun is ONE mesh per material (a pistol was 24 separate meshes = 24 draw calls per bot, twice with the shadow pass) */
     const cfg = SCOPED[want]; if (!cfg) return;
     if (cfg.hide) m.traverse((o) => { if (o.isMesh && o.name.includes(cfg.hide)) o.visible = false; });
     scopeProto().then((p) => { if (!p) return; const c = p.clone(true); c.scale.setScalar(cfg.s / p.userData.len); c.position.set(0, cfg.y, cfg.z); c.name = 'ACOG'; c.userData.kind = want; g.add(c); }); });
