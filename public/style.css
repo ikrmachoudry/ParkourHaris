@@ -753,8 +753,8 @@ body.jang-mode #hud-money, body.jang-mode #money { display: none !important; }
 #c-rev { position: fixed; left: 50%; bottom: 30%; transform: translateX(-50%); z-index: 46; display: none; padding: 12px 20px; border-radius: 12px; border: 2px solid #4ade80; background: rgba(10,60,30,.85); color: #fff; font: 800 15px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
 body.helpjang #c-rev { visibility: hidden !important; }
 #c-pick { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 46; display: none; padding: 12px 20px; border-radius: 12px; border: 2px solid #fff; background: rgba(24,28,34,.8); color: #fff; font: 800 15px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
-#c-use { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); z-index: 46; display: none; width: min(300px, 70vw); text-align: center; color: #fff; font: 800 13px system-ui, sans-serif; pointer-events: none; text-shadow: 0 1px 3px #000; }
-#c-use i { display: block; height: 8px; margin-top: 4px; border-radius: 5px; background: #4ade80; width: 0; box-shadow: 0 0 0 2px rgba(0,0,0,.55); }
+#c-use, #c-spuse { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); z-index: 46; display: none; width: min(300px, 70vw); text-align: center; color: #fff; font: 800 13px system-ui, sans-serif; pointer-events: none; text-shadow: 0 1px 3px #000; }
+#c-use i, #c-spuse i { display: block; height: 8px; margin-top: 4px; border-radius: 5px; background: #4ade80; width: 0; box-shadow: 0 0 0 2px rgba(0,0,0,.55); }
 @media (max-height: 460px) and (min-width: 701px) { #c-inv .iv-hands { flex: .8; } #c-inv .iv-col:not(.iv-hands) { flex: 1.5; } #c-inv .iv-list[data-l="items"] { display: grid; grid-template-columns: 1fr 1fr; } #c-inv .iv-row em { font-size: 15px; } #c-inv .iv-row small { font-size: 10px; } #c-inv .iv-hint { display: none; } }
 
 /* ===== v172: roomier PUBG-style phone HUD. Small see-through buttons at the screen edges, a left AND right fire button, stance stack on the far right,
@@ -1524,7 +1524,7 @@ body.jang-mode #bigmap-jtip { display: block; position: absolute; left: 50%; top
 
 /* v489: ONE rule for every full page: while Settings / Pause / Help / About / the guide / the victory page / the button editor is open, the in-game HUD (slots, health, scope chip, zoom, pick-up, backpack ...) is hidden so nothing sits on top of the page */
 #s-settings { z-index: 9000 !important; }
-body:has(#s-settings.active, #s-help.active, #s-about.active, #pause:not(.hidden), #pset:not(.hidden), #victory) :is(#hud, #c-hud, #c-slots, #c-hp, #c-pick, #c-use, #c-glide, #c-jump, #c-rev, #c-rvp, #c-train, #c-train-x, #c-bag, #c-dive, #c-pullup, #rscope-chip, #scope-zoom, #dd-line, #mm-btn, #vc, #perfro, #pinflag, #joy-lock, #zonefx, #zonenear, #zonenear-t, #minimap, #bigmap, #a-jump, #act-pad, #c-specbar, #c-sphp, #c-spslots, #c-spinfo) { display: none !important; }
+body:has(#s-settings.active, #s-help.active, #s-about.active, #pause:not(.hidden), #pset:not(.hidden), #victory) :is(#hud, #c-hud, #c-slots, #c-hp, #c-pick, #c-use, #c-spuse, #c-sppage, #c-spdn, #c-glide, #c-jump, #c-rev, #c-rvp, #c-train, #c-train-x, #c-bag, #c-dive, #c-pullup, #rscope-chip, #scope-zoom, #dd-line, #mm-btn, #vc, #perfro, #pinflag, #joy-lock, #zonefx, #zonenear, #zonenear-t, #minimap, #bigmap, #a-jump, #act-pad, #c-specbar, #c-sphp, #c-spslots, #c-spinfo) { display: none !important; }
 /* the button editor: a slim one-row bar (tap the arrows to move it to the bottom), and the pieces you cannot move are hidden so they do not pile up on the buttons */
 body.btn-edit :is(#c-slots, #c-hp, #c-hud, #perfro, #c-pick, #c-use, #zonenear, #zonenear-t) { display: none !important; }
 body.btn-edit #scope-zoom { display: flex !important; }

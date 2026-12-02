@@ -2946,7 +2946,7 @@ function exitLock() { if (document.pointerLockElement) document.exitPointerLock(
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   if (locked) hadLock = true;
-  else if (hadLock && race && !race.over && !race.menuOpen && !IS_TOUCH && !race.bigMapOpen && !document.body.classList.contains('m-open') && !invOpen() && !(window.phGuide && window.phGuide.isOpen())) openPause(); // Esc releases the mouse -> show the menu
+  else if (hadLock && race && !race.over && !race.menuOpen && !IS_TOUCH && !race.bigMapOpen && !document.body.classList.contains('m-open') && !invOpen() && !(race.mission && race.mission.cs && race.mission.cs.spec) && !(window.phGuide && window.phGuide.isOpen())) openPause(); /* v692: the pointer is released on purpose when you start spectating - no menu pops up over the teammate's screen */ // Esc releases the mouse -> show the menu
   if (!locked) hadLock = false;
   $('click-hint').classList.toggle('show', !(window.phGuide && window.phGuide.isOpen()) && !!race && !race.over && !race.menuOpen && !race.bigMapOpen && !invOpen() && !locked && !document.body.classList.contains('m-open'));
 });
@@ -3047,12 +3047,13 @@ function openPause() {
   // v690: the pause / settings menu opens while spectating too (v455 blocked it: the gear button was there but did nothing)
   if (race.bigMapOpen) race.toggleMap(false);
   race.menuOpen = true;
-  if (!race.multi && !race.paused) { race.paused = true; race.pauseAt = performance.now(); }
+  const live = race.multi || !!(race.jangTeam && race.jangTeam.shared && race.jangTeam.net);   /* v692: a team match with real teammates never pauses (the Esc menu used to freeze your bleed-out clock and your position for the others) */
+  if (!live && !race.paused) { race.paused = true; race.pauseAt = performance.now(); }
   exitLock(); keys.clear(); setSprintLock(false); touch.x = touch.y = 0; touch.jump = false; touch.sl = touch.sr = touch.gas = touch.brk = touch.hb = 0; touch.bs = 0;
-  $('p-title').textContent = race.multi ? 'Menu' : 'Paused';
-  $('p-info').textContent = race.meta.name + (race.multi ? '  \u2022  race goes on!' : '');
+  $('p-title').textContent = live ? 'Menu' : 'Paused';
+  $('p-info').textContent = race.meta.name + (live ? '  \u2022  the match goes on!' : '');
   syncGfx();
-  $('p-retry').classList.toggle('hidden', race.multi);
+  $('p-retry').classList.toggle('hidden', live);
   $('p-full').classList.toggle('hidden', !(document.documentElement && document.documentElement.requestFullscreen));
   syncPause();
   $('pause').classList.remove('hidden'); $('click-hint').classList.remove('show');
