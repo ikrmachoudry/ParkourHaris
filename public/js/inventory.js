@@ -55,11 +55,27 @@ export class Inventory {
   }
   showBag(on) { this.bag(); this.btn.style.display = on ? 'flex' : 'none'; if (!on) this.toggle(false); }
   toggle(force) {
-    this.build(); const open = force === undefined ? !this.open : !!force; if (open && (!this.cs.active || this.cs.dropping)) return; const was = this.open; this.open = open; this.el.style.display = open ? 'flex' : 'none'; if (was && !open) { document.dispatchEvent(new Event('inv-closed')); swallowTap(); }
+    this.build(); const open = force === undefined ? !this.open : !!force; if (open && !(this.cs.spec && this.cs.on && !this.cs.over) && (!this.cs.active || this.cs.dropping)) return;   /* v690: a spectator can open it too (it shows the teammate he watches) */ const was = this.open; this.open = open; this.el.style.display = open ? 'flex' : 'none'; if (was && !open) { document.dispatchEvent(new Event('inv-closed')); swallowTap(); }
     if (open) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ } this.render(); this.cs.R.fireHeld = false; }
+  }
+  // v690 SPECTATING: the backpack panel shows what the teammate I watch carries (read only: the numbers come from his packets, see specHud)
+  renderSpec() {
+    const cs = this.cs, g = cs.mates.get(cs.spec.id), v = g && g.iv, hands = this.el.querySelector('[data-l="hands"]'), items = this.el.querySelector('[data-l="items"]'), hb = this.el.querySelector('.iv-h b'), ht = this.el.querySelector('.iv-hint');
+    hands.innerHTML = ''; items.innerHTML = ''; if (hb) { hb.textContent = String((g && g.nm) || 'TEAMMATE').toUpperCase() + "'S BACKPACK"; hb.dataset.sp = '1'; } if (ht) { if (!ht.dataset.t) ht.dataset.t = ht.textContent; ht.textContent = 'You are watching - read only. TAB / the X button closes this panel.'; }
+    if (!v) { items.innerHTML = '<div class="iv-row empty"><div><b>WAITING FOR HIS DATA...</b><small>a moment</small></div></div>'; this.el.querySelector('.iv-cap').textContent = ''; return; }
+    const G = [[v[12], v[13], v[14]], [v[15], v[16], v[17]]], wp = g.wp || '';
+    for (let i = 0; i < 2; i++) { const e = G[i], row = document.createElement('div'); row.className = 'iv-row' + (e[0] ? '' : ' empty') + (e[0] && e[0] === wp ? ' sel' : '');
+      row.innerHTML = e[0] ? '<i>' + pic(cs, e[0], '🔫') + '</i><div><b>' + (GUN_NAME[e[0]] || String(e[0]).toUpperCase()) + '</b><small>' + (e[1] | 0) + ' / ' + (e[2] | 0) + ' ammo' + (e[0] === wp ? '  -  IN HIS HANDS' : '') + '</small></div>' : '<i>🔫</i><div><b>GUN SLOT ' + (i + 1) + '</b><small>empty</small></div>'; hands.appendChild(row); }
+    const N = { grenade: +v[3] | 0, molotov: +v[4] | 0, smoke: +v[5] | 0, med: +v[6] | 0, pills: +v[7] | 0, inject: +v[8] | 0, scope: +v[9] | 0, sscope: +v[10] | 0, vest: +v[1] | 0, helmet: +v[2] | 0 }; let used = 0;
+    for (const it of ITEMS) { if (!(it.k in N)) continue; const n = N[it.k]; if (!n) continue; used += it.k === 'vest' || it.k === 'helmet' ? 1 : n; const row = document.createElement('div'); row.className = 'iv-row item'; row.style.setProperty('--c', it.col);
+      row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + (it.k === 'vest' || it.k === 'helmet' ? 'condition ' + n : it.info) + '</small></div><em>' + (it.k === 'vest' || it.k === 'helmet' ? '' : 'x' + n) + '</em>'; items.appendChild(row); }
+    if (!items.children.length) items.innerHTML = '<div class="iv-row empty"><div><b>NO ITEMS</b><small>his backpack is empty</small></div></div>';
+    this.el.querySelector('.iv-cap').textContent = 'HP ' + (+v[0] || 0);
   }
   render() {
     if (!this.el || !this.open) return; const cs = this.cs, R = cs.R, cb = R.wallet && R.wallet.cb; if (!cb) return;
+    if (cs.spec) { this.renderSpec(); return; }
+    { const hb = this.el.querySelector('.iv-h b'), ht = this.el.querySelector('.iv-hint'); if (hb && hb.dataset.sp) { hb.textContent = 'BACKPACK'; delete hb.dataset.sp; if (ht && ht.dataset.t) ht.textContent = ht.dataset.t; } }
     const hands = this.el.querySelector('[data-l="hands"]'), items = this.el.querySelector('[data-l="items"]'); hands.innerHTML = ''; items.innerHTML = '';
     const gs = cs.guns(); for (let i = 0; i < 2; i++) {
       const w = gs[i], row = document.createElement('div'); row.className = 'iv-row' + (w ? '' : ' empty') + (w && R.weapon === w ? ' sel' : '');

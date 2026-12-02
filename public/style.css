@@ -1524,7 +1524,7 @@ body.jang-mode #bigmap-jtip { display: block; position: absolute; left: 50%; top
 
 /* v489: ONE rule for every full page: while Settings / Pause / Help / About / the guide / the victory page / the button editor is open, the in-game HUD (slots, health, scope chip, zoom, pick-up, backpack ...) is hidden so nothing sits on top of the page */
 #s-settings { z-index: 9000 !important; }
-body:has(#s-settings.active, #s-help.active, #s-about.active, #pause:not(.hidden), #pset:not(.hidden), #victory) :is(#hud, #c-hud, #c-slots, #c-hp, #c-pick, #c-use, #c-glide, #c-jump, #c-rev, #c-rvp, #c-train, #c-train-x, #c-bag, #c-dive, #c-pullup, #rscope-chip, #scope-zoom, #dd-line, #mm-btn, #vc, #perfro, #pinflag, #joy-lock, #zonefx, #zonenear, #zonenear-t, #minimap, #bigmap, #a-jump, #act-pad) { display: none !important; }
+body:has(#s-settings.active, #s-help.active, #s-about.active, #pause:not(.hidden), #pset:not(.hidden), #victory) :is(#hud, #c-hud, #c-slots, #c-hp, #c-pick, #c-use, #c-glide, #c-jump, #c-rev, #c-rvp, #c-train, #c-train-x, #c-bag, #c-dive, #c-pullup, #rscope-chip, #scope-zoom, #dd-line, #mm-btn, #vc, #perfro, #pinflag, #joy-lock, #zonefx, #zonenear, #zonenear-t, #minimap, #bigmap, #a-jump, #act-pad, #c-specbar, #c-sphp, #c-spslots, #c-spinfo) { display: none !important; }
 /* the button editor: a slim one-row bar (tap the arrows to move it to the bottom), and the pieces you cannot move are hidden so they do not pile up on the buttons */
 body.btn-edit :is(#c-slots, #c-hp, #c-hud, #perfro, #c-pick, #c-use, #zonenear, #zonenear-t) { display: none !important; }
 body.btn-edit #scope-zoom { display: flex !important; }
@@ -1966,3 +1966,6 @@ body.in-lobby #lobby-dock #vc-msg { top: calc(100% + 6px); left: auto; right: 0;
 /* v685: the lobby's inner boxes are round too */
 #s-lobby .slot { border-radius: 9px !important; }
 #s-lobby #lobby-teams > div { border-radius: 14px !important; }
+
+/* v690: a spectator (dead, watching a teammate) still gets the backpack button: it opens the watched teammate's backpack (read only) */
+body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
