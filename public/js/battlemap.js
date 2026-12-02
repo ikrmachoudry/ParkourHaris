@@ -463,7 +463,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     for (const [file, asp, sides] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 38, WID = LEN * asp;
+      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 38, WID = LEN * asp, heads = [];
       for (const [ox, oz] of sides) {
         const tx0 = -oz, tz0 = ox, R0 = 263, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
         let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
@@ -472,9 +472,42 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
         for (let j = 0; j <= NV; j++) { const want = arcAt[nr] * j / NV; let k = 0; while (k < nr - 1 && arcAt[k + 1] < want) k++; const fr = Math.min(nr, k + (arcAt[k + 1] === arcAt[k] ? 0 : (want - arcAt[k]) / (arcAt[k + 1] - arcAt[k]))), rr = R0 + fr * 0.5;   /* v674: k stops at nr-1 (a rounding error at the top row read arcAt[nr+1] = undefined: NaN vertices) */
           for (let i = 0; i <= NU; i++) { const t = (i / NU - 0.5) * WID; pos.push(ox * rr + tx0 * t, hAt(rr, t) + 0.9 + 1.5 * Math.min(1, j / 4), oz * rr + tz0 * t); uv.push(i / NU, j / NV); } }
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a0 = base + j * (NU + 1) + i, b0 = a0 + 1, c0 = a0 + NU + 1, d0 = c0 + 1; idx.push(a0, b0, d0, a0, d0, c0); }
+        /* v691: where his head is on the wall (u 0.545, v 0.9 of the photo; bilinear between the grid vertices) = the centre of the big fire arch */
+        { const fi = 0.545 * NU, fj = 0.9 * NV, i0 = Math.min(NU - 1, Math.floor(fi)), j0 = Math.min(NV - 1, Math.floor(fj)), fa = fi - i0, fb = fj - j0, hp = [0, 0, 0];
+          for (const [di, dj, w] of [[0, 0, (1 - fa) * (1 - fb)], [1, 0, fa * (1 - fb)], [0, 1, (1 - fa) * fb], [1, 1, fa * fb]]) { const o3 = (base + (j0 + dj) * (NU + 1) + i0 + di) * 3; hp[0] += pos[o3] * w; hp[1] += pos[o3 + 1] * w; hp[2] += pos[o3 + 2] * w; }
+          heads.push({ p: hp, ox, oz, tx: tx0, tz: tz0 }); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
       const m = new THREE.Mesh(g, mat); m.name = 'edgePhoto'; m.frustumCulled = false; m.renderOrder = 1; group.add(m);
+      /* v691 THE BIG FIRE ARCH: a constant, roaring C-shaped fire (an arch that wraps over his head and opens downwards) in front of each photo. One flat quad per side, flames drawn by a small shader (flickering tongues that rise off the ring, white-yellow root, orange body, red tips), additive, no lights, no particles = one cheap draw call each */
+      { const HS = 22, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: [
+            'varying vec2 vUv; uniform float t;',
+            'float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+            'float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }',
+            'void main(){',
+            '  vec2 p = (vUv - 0.5) * 2.0; float r = length(p); float a = atan(p.x, p.y);',            // a = 0 straight up, +- pi straight down
+            '  float mask = 1.0 - smoothstep(1.35, 1.85, abs(a));',
+            '  float R0 = 0.50;',
+            '  float tong = 0.35 + 0.65 * nz(vec2(a * 5.5 + 3.0, t * 1.7));',
+            '  tong *= 0.7 + 0.5 * nz(vec2(a * 13.0, t * 3.1 + 7.0));',
+            '  float H = (0.12 + 0.36 * tong) * mask;',
+            '  float d = r - R0;',
+            '  float up = clamp(1.0 - d / max(H, 0.001), 0.0, 1.0);',
+            '  float fl = nz(vec2(a * 11.0 + sin(t * 1.3) * 2.0, d * 9.0 - t * 4.2)) * 0.7 + nz(vec2(a * 23.0, d * 17.0 - t * 7.0)) * 0.3;',
+            '  float k = up * up * (0.45 + 1.1 * fl);',
+            '  k *= smoothstep(-0.10, 0.015, d) * mask;',                                              // sharp-ish inner rim next to the head, tapering to nothing outside
+            '  k = clamp(k, 0.0, 1.3);',
+            '  vec3 col = mix(vec3(0.85, 0.12, 0.02), vec3(1.0, 0.52, 0.05), smoothstep(0.1, 0.55, k));',
+            '  col = mix(col, vec3(1.0, 0.93, 0.55), smoothstep(0.65, 1.1, k));',
+            '  float al = smoothstep(0.03, 0.4, k);',
+            '  gl_FragColor = vec4(col * al * 1.25, al);',
+            '}'].join('\n') });
+        for (const h of heads) {
+          const mm = new THREE.Mesh(new THREE.PlaneGeometry(HS * 2, HS * 2), fm), bs = new THREE.Matrix4().makeBasis(new THREE.Vector3(h.tx, 0, h.tz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-h.ox, 0, -h.oz));
+          mm.quaternion.setFromRotationMatrix(bs); mm.position.set(h.p[0] - h.ox * 1.6, h.p[1] + 2.5, h.p[2] - h.oz * 1.6); mm.name = 'edgeFire'; mm.frustumCulled = false; mm.renderOrder = 3;
+          mm.onBeforeRender = () => { fm.uniforms.t.value = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }; group.add(mm); } }
     }
   }
   /* v644: the PUBG-style houses' furniture = real CC0 models (kit.glb) scaled into the same boxes the solids use; anything the kit could not provide falls back to the plain box furniture above */
