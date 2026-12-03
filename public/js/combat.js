@@ -888,7 +888,7 @@ function build() {
   }
   if (GOJRA && GJ_INFO.row) { const rw = GJ_INFO.row, pt = rw.w / rw.shopRow; for (let i = 0; i < rw.shopRow; i++) add(rw.x - rw.w / 2 + pt * (i + 0.5), rw.z + 0.5, 1); }   /* v633: every one of the 20 shops holds something */
   for (const t of wtowers) spots.push({ x: t.x, z: t.z, y: t.fy, w: 1 });   /* v564: every watch tower cabin holds a weapon (a rifle, a sniper...) */
-  { const T4 = towers[3]; if (T4) { const rr = 2.7; [[62, 'sniper'], [90, 'sscope'], [118, 'ammo']].forEach(([deg, f]) => { const ph = deg * Math.PI / 180, x = T4.x + Math.sin(ph) * rr, z = T4.z + Math.cos(ph) * rr; spots.push({ x, z, y: T4.py, force: f }); }); } }   /* v444: the TALLEST tower always has a sniper rifle, its telescope and ammo on the roof */
+  { const T4 = towers[3]; if (T4) { const rr = 2.7; [[62, 'sniper'], [90, 'sscope'], [118, 'am300']].forEach(([deg, f]) => { const ph = deg * Math.PI / 180, x = T4.x + Math.sin(ph) * rr, z = T4.z + Math.cos(ph) * rr; spots.push({ x, z, y: T4.py, force: f }); }); } }   /* v444: the TALLEST tower always has a sniper rifle, its telescope and ammo on the roof */
   { const cl = BUILDINGS.find((q) => q.kind === 'clinic'); if (cl) { const yr = cl.fy + cl.fl * cl.fh + (cl.fl - 1) * SL + SL; let n = 0; for (const [sx, sz] of [[-3.2, 3.0], [0, 3.0], [3.2, 3.0], [-3.2, 5.0], [0, 5.0], [3.2, 5.0], [-5.6, 4], [5.6, 4], [-7, 3], [7, 3], [-7, 6], [7, 6], [-1.6, 3.4], [1.6, 3.4]]) { if (n >= 4) break; const f = ['sniper', 'sscope', 'jet', 'med'][n];   /* v650: the Sada Ghar roof ALWAYS holds a sniper rifle, its telescope, a jetpack and a first aid kit */   /* v356: the Sada Ghar roof holds only a sniper rifle and a first aid kit */ if (hasFloor(cl.x + sx, cl.z + sz, yr) && openY(cl.x + sx, cl.z + sz, 0.6, yr)) { spots.push({ x: cl.x + sx, z: cl.z + sz, y: yr, force: f }); n++; } } } }
   const spawns = []; for (let tries = 0; spawns.length < 26 && tries < 6000; tries++) { const x = (R() * 2 - 1) * (H - 30), z = (R() * 2 - 1) * (H - 30); if (!open(x, z, 2.2) || cmbH(x, z) < 0.5 || spawns.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < 3600)) continue; spawns.push({ x, z }); }
   // the navigation grid for the bots: 2 m cells, free when nothing solid is within 0.5 m (built the first time a match needs it)
@@ -1065,6 +1065,17 @@ export const FRAG_REACH = 10;
 export const fragDmg = (d) => (d <= 3.5 ? 100 : d <= 8.5 ? 60 - 40 * (d - 3.5) / 5 : d <= 10 ? 20 - 12 * (d - 8.5) / 1.5 : 0);
 export const LOOT_KINDS = ['pistol', 'pistol', 'revolver', 'revolver', 'smg', 'smg', 'ak', 'ak', 'ak49', 'm4', 'm4', 'shotgun', 'shotgun', 'sniper', 'vest', 'vest', 'helmet', 'helmet', 'grenade', 'grenade', 'grenade', 'ammo', 'ammo', 'ammo', 'ammo', 'ammo', 'med', 'med', 'med', 'inject', 'inject', 'inject', 'inject', 'pills', 'pills', 'pills', 'smoke', 'molotov', 'scope', 'scope', 'sscope', 'sscope', 'sscope'];   /* v543: scope loot 3 -> 5 of the table (+67%) */
 export const WEAPON_KINDS = ['smg', 'ak', 'm4', 'ak49', 'shotgun', 'sniper', 'revolver', 'pistol', 'ak', 'm4', 'smg', 'ammo', 'ammo', 'med'];
+/* v694 AMMO BY CALIBER + SILENCERS BY CLASS (PUBG): a box fits only the guns that shoot it, a silencer only its class of gun (the shotgun has none) */
+export const AMMO_OF = { pistol: 'am9', smg: 'am9', revolver: 'am762', ak: 'am762', ak49: 'am762', m4: 'am556', shotgun: 'am12', sniper: 'am300' };
+export const AMMO_KINDS = ['am9', 'am762', 'am556', 'am12', 'am300'];
+export const AMMO_GUNS = { am9: ['pistol', 'smg'], am762: ['revolver', 'ak', 'ak49'], am556: ['m4'], am12: ['shotgun'], am300: ['sniper'] };
+export const AMMO_CAL = { am9: '9mm', am762: '7.62', am556: '5.56', am12: '12-gauge', am300: '.300' };
+export const SIL_CLASS = { pistol: 'p', revolver: 'p', smg: 'p', ak: 'r', ak49: 'r', m4: 'r', sniper: 's' };   // class letter of a gun; no entry = no silencer (shotgun)
+export const SIL_KIND = { p: 'silp', r: 'silr', s: 'sils' };
+export const SIL_KINDS = ['silp', 'silr', 'sils'];
+const posH = (x, z, salt) => (Math.imul(Math.round(x * 10) ^ salt, 2654435761) ^ Math.imul(Math.round(z * 10) + 29, 40503)) >>> 0;
+export const ammoByPos = (x, z) => { const h = posH(x, z, 0x1f3a9c7d) % 100; return h < 30 ? 'am9' : h < 63 ? 'am762' : h < 81 ? 'am556' : h < 92 ? 'am12' : 'am300'; };   // the usual mix; a position hash, so no random number is drawn
+const silByPos = (x, z) => { const h = posH(x, z, 0x2b6e1a53) % 100; return h < 40 ? 'silp' : h < 80 ? 'silr' : 'sils'; };
 export const LOOT_COUNT = 220, LOOT_RESPAWN = 22;   /* v629: twice the items (was 110) and every building gets some: see seedLoot() */
 const LOOT_FAR = { vest: 45, helmet: 45, sniper: 70, ak49: 45, sscope: 35, scope: 35, molotov: 35 };   /* v629: the same RARE item is never closer than this (m) to another one of its kind; everything else keeps at least 12 m from its own kind */
 
@@ -1129,7 +1140,7 @@ export class CombatSim {
   }
   /* v637 JETPACK: a roof spot (a building with a stair up to its roof) may hold a JETPACK instead of what the table gave: about 2 roof spots in 3 (a fixed pick from the spot's own position, so it draws NO random number and every other item stays exactly where it was), never closer than 70 m to another jetpack, at most 6 on the map. */
   lootKind(s, near) {
-    const k = this.lootKind0(s, near); if (s.w) return k;   /* weapon spots keep their guns */
+    const k0 = this.lootKind0(s, near), k = k0 === 'ammo' ? ammoByPos(s.x, s.z) : k0; if (s.w) return k;   /* weapon spots keep their guns (v694: a generic ammo box becomes one caliber, picked from the spot's position) */
     /* v642: MORE JETPACKS (every roof spot, plus 6 in 100 ordinary spots on the ground, never closer than 40 m to another one, at most 14) and JET FUEL cans (9 in 100 spots, never closer than 35 m to another can). Both pick from the spot's own position (no random number is drawn), so every other item stays where it was. */
     const hh = (salt) => (Math.imul(Math.round(s.x * 10) ^ salt, 2654435761) ^ Math.imul(Math.round(s.z * 10) + 17, 40503)) >>> 0;
     const jetOk = s.roof || hh(0x7f4a7c15) % 100 < (GOJRA ? 12 : 6);   /* v646: Gojra has 25% fewer buildings (fewer roofs): 12 in 100 ground spots hold a jetpack there, about 9% more jetpacks than before the thinning (6.4 -> 7.0 per match); the default map keeps 6 */
@@ -1137,7 +1148,7 @@ export class CombatSim {
     if (hh(0x51ed270b) % 100 < 9) { let close = false; for (const o of near) if (o.alive && o.k === 'jfuel' && Math.hypot(o.x - s.x, o.z - s.z) < 35) { close = true; break; } if (!close) return 'jfuel'; }
     if (hh(0x3b9d4c61) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'gas' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'gas'; }   /* v680: GAS CYLINDER (about 7 in 100 ordinary spots, never closer than 40 m to another one; picked from the spot's own position, no random number is drawn) */
     if (hh(0x2c7e91b5) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'oil' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'oil'; }   /* v681: PETROL CAN (about 7 in 100 ordinary spots, never closer than 40 m to another one; position-hash, no random number) */
-    if (hh(0x6d2b79f5) % 100 < 14) { let close = false; for (const o of near) if (o.alive && o.k === 'sil' && Math.hypot(o.x - s.x, o.z - s.z) < 45) { close = true; break; } if (!close) return 'sil'; }   /* v687: SUPPRESSOR (about 14 in 100 ordinary spots, never closer than 45 m to another one; position-hash, no random number is drawn) */
+    if (hh(0x6d2b79f5) % 100 < 14) { let close = false; for (const o of near) if (o.alive && SIL_KINDS.includes(o.k) && Math.hypot(o.x - s.x, o.z - s.z) < 45) { close = true; break; } if (!close) return silByPos(s.x, s.z); }   /* v694: the class (pistol/SMG, rifle, sniper) comes from the spot's position */   /* v687: SUPPRESSOR (about 14 in 100 ordinary spots, never closer than 45 m to another one; position-hash, no random number is drawn) */
     return k;
   }
   lootKind0(s, near) {
@@ -1183,7 +1194,7 @@ export class CombatSim {
     const it = { k: this.lootKind(s, this.loot), x: s.x, z: s.z, y: s.y, spot: best, alive: true, id: (this._id = (this._id || 0) + 1) }; this.loot.push(it); return it;
   }
   // v251: put an item on the ground anywhere (a dead bot's gold box, an airdrop): it vanishes after `life` seconds (0 = stays)
-  addLootAt(k, x, z, o = {}) { const it = { k, x, z, spot: -1, alive: true, id: (this._id = (this._id || 0) + 1), nt: this.t + (o.nt || 0), gold: o.gold || 0, am: o.am || 0 }; if (o.life) it.exp = this.t + o.life; this.loot.push(it); this.events.push({ k: 'lootnew', id: it.id }); return it; }
+  addLootAt(k, x, z, o = {}) { if (k === 'ammo') k = ammoByPos(x, z); const it = { k, x, z, spot: -1, alive: true, id: (this._id = (this._id || 0) + 1), nt: this.t + (o.nt || 0), gold: o.gold || 0, am: o.am || 0 }; if (o.life) it.exp = this.t + o.life; this.loot.push(it); this.events.push({ k: 'lootnew', id: it.id }); return it; }
   // a spot inside the circle (cx, cz, r) the bots can walk to: any spawn point of the island that lies in it, else the middle
   zoneSpot(cx, cz, r, near) { const c = this.L.spawns.filter((s) => Math.hypot(s.x - cx, s.z - cz) < r * 0.9 && (!near || Math.hypot(s.x - near.x, s.z - near.z) < near.d)); if (c.length) return this.pick(c);
     /* v313: the circle has no spawn point inside it any more: the old fallback picked ANY point, often in the river / on the bank / in a wall, so the bot walked to the edge of it and stood there. Now: a point on dry open ground (not water, not the river bank, not in a solid), the nearest spawn to the middle if none is found */
@@ -1267,7 +1278,7 @@ export class CombatSim {
   bulletDmg(wid, dmg, dist, head, rel, H, DF) { if (!GUNS[wid]) return dmg * 34 * (head ? 2.3 * DF.hm : DF.bm); const zone = head ? 1 : zoneOf(rel, H, 99) === 2 ? 2 : 0; return gunDamage(wid, dist, zone, rel, H) * (zone === 1 ? DF.hm : DF.bm); }
   hurt(b, d, fromX, fromZ, by) {
     if (!b.alive) return; b.hp -= d; b.flash = 0.15; b.alert = 8; if (b.droid && d > 0.5) b.retT = 8; if (d > 0.5) { b.hurtT = 2.5; if (fromX !== 0 || fromZ !== 0) b.lk = { x: fromX, z: fromZ, t: this.t }; } const hd = b.lastHead ? 1 : 0; b.lastHead = false; if (b.hp <= 0) { b.alive = false; b.respawn = 7; b.dieT = 0; this.kills++; this.events.push({ k: 'kill', id: b.id, x: b.x, z: b.z, w: b.weapon, by, h: hd });
-      const gk = [b.weapon, 'ammo', this.pick(['ammo', 'med', 'inject', 'pills', 'grenade', 'smoke'])]; if (b.gr > 0) gk.push('grenade'); if (b.mo > 0) gk.push('molotov'); if (b.skin) { gk.push('skin'); b.skin = false; } if (this.diff === 'medium' || this.diff === 'hard') { gk.push('helmet'); gk.push('vest'); }   /* v586 PUBG: a bot that wore armour (medium = level 1, hard = level 2) drops its helmet + vest in the gold box; easy bots have none */ gk.forEach((k, i) => { const a = i * 2.1 + 0.5, ox = Math.cos(a) * 0.7, oz = Math.sin(a) * 0.7, ok = !hitsSolid(this.L, b.x + ox, b.z + oz, 0.2); this.addLootAt(k, b.x + (ok ? ox : 0), b.z + (ok ? oz : 0), { gold: 1, life: 150, am: k === 'ak' ? { mag: 30, res: 60 } : k === 'pistol' ? { mag: 12, res: 24 } : 0 }); }); }   // v251: a dead bot leaves a GOLD box with its gun + ammo (+ one more thing) for whoever shot it
+      const gk = [b.weapon, AMMO_OF[b.weapon] || 'am9', this.pick(['ammo', 'med', 'inject', 'pills', 'grenade', 'smoke'])]; if (b.gr > 0) gk.push('grenade'); if (b.mo > 0) gk.push('molotov'); if (b.skin) { gk.push('skin'); b.skin = false; } if (this.diff === 'medium' || this.diff === 'hard') { gk.push('helmet'); gk.push('vest'); }   /* v586 PUBG: a bot that wore armour (medium = level 1, hard = level 2) drops its helmet + vest in the gold box; easy bots have none */ gk.forEach((k, i) => { const a = i * 2.1 + 0.5, ox = Math.cos(a) * 0.7, oz = Math.sin(a) * 0.7, ok = !hitsSolid(this.L, b.x + ox, b.z + oz, 0.2); this.addLootAt(k, b.x + (ok ? ox : 0), b.z + (ok ? oz : 0), { gold: 1, life: 150, am: k === 'ak' ? { mag: 30, res: 60 } : k === 'pistol' ? { mag: 12, res: 24 } : 0 }); }); }   // v251: a dead bot leaves a GOLD box with its gun + ammo (+ one more thing) for whoever shot it
    
     else this.events.push({ k: 'bothit', id: b.id, x: b.x, z: b.z, h: hd, by });   /* v684: who hit it (so the white hit X shows only for MY bullets) */
   }
@@ -1292,7 +1303,7 @@ export class CombatSim {
     if (this.Z && this.airN < this.Z.AD.length) {   // v251: the airdrop: the plane appears, later the crate lands and its loot lies there for everybody
       const n = this.airN, q = this.Z.AD[n];
       if (!this.airSent && this.t >= q.t0) { this.airSent = true; const pt = airPoint(this.Z, n); this.events.push({ k: 'airplane', n, x: pt.x, z: pt.z, hd: pt.hd }); }
-      if (this.airSent && this.t >= airLand(q)) { const pt = airPoint(this.Z, n); this.airSent = false; this.airN++; const gun = ['m4', 'ak', 'sniper', 'ak49'][n % 4], ks = [gun, gun === 'sniper' ? 'sscope' : 'ammo', 'ammo', 'ammo', 'med', 'med', 'inject', 'grenade'];
+      if (this.airSent && this.t >= airLand(q)) { const pt = airPoint(this.Z, n); this.airSent = false; this.airN++; const gun = ['m4', 'ak', 'sniper', 'ak49'][n % 4], ks = [gun, gun === 'sniper' ? 'sscope' : AMMO_OF[gun], AMMO_OF[gun], 'ammo', 'med', 'med', 'inject', 'grenade'];
         ks.forEach((k, i) => { const a = i * 0.785, ox = Math.cos(a) * 1.5, oz = Math.sin(a) * 1.5, ok = !hitsSolid(this.L, pt.x + ox, pt.z + oz, 0.2); this.addLootAt(k, pt.x + (ok ? ox : 0), pt.z + (ok ? oz : 0), { gold: 2, life: 400, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 90 } : k === 'ak49' ? { mag: 40, res: 120 } : k === 'sniper' ? { mag: 5, res: 20 } : 0 }); });
         this.events.push({ k: 'airland', n, x: pt.x, z: pt.z }); }
     }

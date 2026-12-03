@@ -13,7 +13,7 @@ import { newBody, stepBody, knock, respawn } from './physics.js';
 import { P } from './world.js';
 import { Character, makeNameTag } from './characters.js';
 import { HeroActor } from './actor.js';
-import { botCount as cmbBotCount, layout as cmbLayout, CMB, TW, BRIDGE, onDeck as cmbOnDeck, vaultSpot, cmbH as cmbHt, setShutter, hitsSolid as cmbHitsSolid, bulletK, underRoof, surfaceAt as cmbSurface } from './combat.js';
+import { AMMO_OF as CMB_AMMO_OF, AMMO_CAL as CMB_AMMO_CAL, botCount as cmbBotCount, layout as cmbLayout, CMB, TW, BRIDGE, onDeck as cmbOnDeck, vaultSpot, cmbH as cmbHt, setShutter, hitsSolid as cmbHitsSolid, bulletK, underRoof, surfaceAt as cmbSurface } from './combat.js';
 const CAMK = new Set(['wall', 'roof', 'floor', 'cliff', 'ruin', 'crate', 'sandbag', 'container', 'tower']);   // v305: solids the third-person camera must not enter
 import { isJangSet, makeHero, makeSkin, setJangSet } from './glbactor.js';
 import { cityVeh, STYLE_GEO } from './cityveh.js';
@@ -1433,7 +1433,7 @@ class Race {
     const el = $('hud-ammo'); if (!el) return; const w = this.weapon, W = w && WEAPONS[w];
     if (this.reloadT > 0 && W) { el.textContent = 'RELOADING'; el.classList.remove('hidden'); }
     else if (W && W.grenade) { el.textContent = 'GRENADES  x' + this.wallet.nades; el.classList.remove('hidden'); }
-    else if (W && !W.melee) { el.textContent = this.wallet.mag(w) + ' / ' + this.wallet.reserve(w); el.classList.remove('hidden'); } else el.classList.add('hidden');
+    else if (W && !W.melee) { el.textContent = this.wallet.mag(w) + ' / ' + this.wallet.reserve(w) + (this.jang && CMB_AMMO_OF[w] ? '  \u00b7 ' + CMB_AMMO_CAL[CMB_AMMO_OF[w]] : ''); el.classList.remove('hidden'); } else el.classList.add('hidden');   /* v694: the caliber of the gun in hand */
   }
   // ================= SHARED CITY (multiplayer) =================
   // The room host simulates the pedestrians and the traffic and streams them (6 times a second); the other players show them as puppets and
