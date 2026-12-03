@@ -10,7 +10,7 @@ export const cmbInside = (x, z) => Math.abs(x - CMB.x) < CMB.half + 14 && Math.a
 const H = CMB.half;
 import { makeZone, zoneAt, airPoint, airLand } from './zone.js';
 import { GOJRA } from './mapid.js';
-import { VILLAGE_ON, VIL_HALF, VIL, buildVillageHouses, villageSolids, makeAnimals, stepAnimals, separateAnimals, ANIMAL } from './village.js';   /* v696: the village (own files: village.js + villagedraw.js + villageanimals.js) */
+import { VILLAGE_ON, VIL_HALF, VIL, POND, pondDrop, inPond, buildVillageHouses, villageSolids, makeAnimals, stepAnimals, separateAnimals, ANIMAL } from './village.js';   /* v696: the village (own files: village.js + villagedraw.js + villageanimals.js) */
 import { GJ, makeStreet, makeRuins } from './gojra.js';   /* v633: the Gojra map's data (roads, park, trees, lots, signs); only used when GOJRA */
 
 const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -48,6 +48,7 @@ function embank(x, z, h) {
   return h + (ramp - h) * (1 - smooth(6, 14, dz)); }
 let FLATH = null;   // v688: the TRAINING HALL stands on a perfectly flat floor: while it is set, the whole map is flat at this height
 export const setFlat = (h) => { FLATH = h; };
+export const isFlat = () => FLATH !== null;   // v698: the training hall is on (the village pond is not there)
 export function cmbH(x, z) { return FLATH !== null ? FLATH : embank(x, z, cmbH0(x, z)); }
 // v355 ROAD BED: a road is cut / filled so that its cross-section is LEVEL (the hillside used to slope across it: one edge sank into the ground and the other floated) and its grade follows the smoothed hill along the centre line; it blends into the hillside over 6 m
 let BEDS = null, BGRID = null; const BGC = 16, NOBED = [];
@@ -77,7 +78,8 @@ function roadBed(x, z, h) {
   if (bd > bw / 2 + 6.2) return h;
   const k = smooth(bw / 2 + 0.6, bw / 2 + 6, bd); return bh * (1 - k) + h * k;
 }
-function cmbH0(x, z) {
+function cmbH0(x, z) { return cmbH00(x, z) - pondDrop(x, z); }   /* v698: the village POND is dug into the (levelled) village ground AFTER the building pads, so the bowl is the same everywhere (village.js pondDrop; 0 outside it and on every other map) */
+function cmbH00(x, z) {
   const raw = roadBed(x, z, rawH(x, z)); let ws = 0, wy = 0, wm = 0;
   for (let pi = 0; pi < PADS.length; pi++) { const p = PADS[pi];   // v620: indexed (no throw-away iterator)
     if (x < p.x0 - 9 || x > p.x1 + 9 || z < p.z0 - 9 || z > p.z1 + 9) continue;
@@ -398,7 +400,7 @@ export function meadowGrass(x, z) {
   const cx = Math.floor(x), cz = Math.floor(z), k = (cx + 2048) * 4096 + (cz + 2048); let v = MG.get(k);
   if (v === undefined) {
     if (MG.size > 8000) MG.clear(); const px = cx + 0.5, pz = cz + 0.5, y = cmbH(px, pz);
-    v = y >= -0.1 && y <= 36 && Math.abs(px) < CMB.half - 8 && Math.abs(pz) < CMB.half - 8 && distRoad(px, pz) >= 1.6 && !onPad(px, pz, 2.5) && !inField(px, pz) && concG(px, pz) <= 0.3 && Math.hypot(cmbH(px + 1.5, pz) - y, cmbH(px, pz + 1.5) - y) <= 0.75 && fbm(px * 0.04, pz * 0.04, 91, 2) >= 0.42; MG.set(k, v); }
+    v = y >= -0.1 && y <= 36 && !inPond(px, pz, 3) && Math.abs(px) < CMB.half - 8 && Math.abs(pz) < CMB.half - 8 && distRoad(px, pz) >= 1.6 && !onPad(px, pz, 2.5) && !inField(px, pz) && concG(px, pz) <= 0.3 && Math.hypot(cmbH(px + 1.5, pz) - y, cmbH(px, pz + 1.5) - y) <= 0.75 && fbm(px * 0.04, pz * 0.04, 91, 2) >= 0.42; MG.set(k, v); }
   return v;
 }
 export function distRoad(x, z) {
@@ -840,7 +842,7 @@ function build() {
   // concrete instead of boulders: jersey barriers, blocks and slabs in clusters (cover everywhere)
   if (!GOJRA) { const CC = ['#9d9d98', '#a8a8a2', '#8f8f8b', '#b2b1aa'];
     for (let tries = 0, n = 0; n < 230 && tries < 9000; tries++) {
-      const x = (R() * 2 - 1) * (H - 24), z = (R() * 2 - 1) * (H - 24), gy = cmbH(x, z); if (gy < 0.2 || distRoad(x, z) < 3 || onPad(x, z, 5) || inField(x, z, 3) || (x > FB.x0 - 2 && x < FB.x1 + 2 && z > FB.z0 - 2 && z < FB.z1 + 2)) continue;
+      const x = (R() * 2 - 1) * (H - 24), z = (R() * 2 - 1) * (H - 24), gy = cmbH(x, z); if (gy < 0.2 || inPond(x, z, 4) || distRoad(x, z) < 3 || onPad(x, z, 5) || inField(x, z, 3) || (x > FB.x0 - 2 && x < FB.x1 + 2 && z > FB.z0 - 2 && z < FB.z1 + 2)) continue;
       const kind = R(), ang = R() < 0.5, c = CC[Math.floor(R() * 4)]; n++;
       /* v300: no more grey blocks / jersey barriers / slabs in random shades: PUBG-style BROKEN WALLS (one concrete colour, jagged tops), same number of random draws as before so the rest of the map does not move */
       const RC = '#b4b3ac', HT = [2.7, 2.6, 2.1, 1.2, 1.7, 0.8, 1.1, 2.3, 2.7, 1.5, 0.9, 2.0], o1 = Math.floor(Math.abs(x * 7.3 + z * 3.1)) % 12;
@@ -873,7 +875,7 @@ function build() {
   if (!GOJRA) for (const [x, z] of [[122, -150], [123.2, -149], [215, -142], [214, -143.3], [190, -184], [191.1, -183]]) crate(x, z, 0.7, 0.7, 0.95, '#6a8a9a', 'barrel');
   // ---- the cliff wall round the map: nobody leaves
   const W = 12; for (const [x0, z0, x1, z1] of [[-H - W, -H - W, H + W, -H + 4], [-H - W, H - 4, H + W, H + W], [-H - W, -H, -H + 4, H], [H - 4, -H, H + W, H]]) addS({ x0, z0, x1, z1, y0: -5, y1: 140, k: 'cliff' });
-  const open = (x, z, m) => { const gy = cmbH(x, z); const i0 = Math.floor((x - m) / B), i1 = Math.floor((x + m) / B), j0 = Math.floor((z - m) / B), j1 = Math.floor((z + m) / B); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = bucket.get(i * 4099 + j); if (!a) continue; for (const s of a) { if (s.y1 < gy + 0.3 || s.y0 > gy + 1.6) continue; if (x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m) return false; } } return true; };
+  const open = (x, z, m) => { if (inPond(x, z, m + 1)) return false; const gy = cmbH(x, z); const i0 = Math.floor((x - m) / B), i1 = Math.floor((x + m) / B), j0 = Math.floor((z - m) / B), j1 = Math.floor((z + m) / B); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = bucket.get(i * 4099 + j); if (!a) continue; for (const s of a) { if (s.y1 < gy + 0.3 || s.y0 > gy + 1.6) continue; if (x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m) return false; } } return true; };
   // loot spots: inside every room, round the buildings, along the roads, in the forests (checked against everything solid: nothing is ever half inside a wall)
   const spots = [], add = (x, z, w) => { if (Math.abs(x) < H - 20 && Math.abs(z) < H - 20 && cmbH(x, z) > -0.4 && open(x, z, 1.0) && !spots.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < 6)) spots.push(w ? { x, z, w: 1 } : { x, z }); };
   for (const b of BUILDINGS) {

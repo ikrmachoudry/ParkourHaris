@@ -94,6 +94,7 @@ for (const h of houses) {   // front yard of every house: straw heap, cot, wood,
 }
 for (let i = 0; i < 6; i++) { const x = XA + 6 + RP() * (XB - XA - 12), z = RP() < 0.5 ? L1 + 3.4 : L2 - 3.4; if (free(x, z, 1.4) && Math.abs(x - MX) > 5) props.hay.push([x, z, 1.1 + RP() * 0.5, 1.4 + RP() * 0.5]); }
 props.hay.push([-243.2, -262.4, 1.7, 1.9], [-342, -286, 1.4, 1.5]);
+props.hay.length = 0;   /* v698: the round straw domes are GONE (the random numbers above are still drawn, so every other prop stays where it was) */
 props.troughs.push([-262, -266.5, -250, -265.7, 0.55], [-262, -259.7, -250.5, -259.4, 0.45]);
 props.cots.push([-249.4, -264.2, 1.57]);
 props.pumps.push([-268, -230.2], [-295.4, -228]);
@@ -106,13 +107,20 @@ manual.push([-244.2, -255, 2.3, false], [-258, -222.4, 2.2, false], [-275, -222.
 const treeOK = (t) => { const [x, z] = t; return !houses.some((h) => Math.abs(x - h.x) < h.w / 2 + 2.6 && Math.abs(z - h.z) < h.d / 2 + 2.6) && roadGap(x, z) > 1.8 && !inSite(x, z, 0) && !(x > WHEEL.x - 3.4 && x < WHEEL.x + 3.4 && z > WHEEL.z - 3 && z < WHEEL.z + 3) && Math.hypot(x - WHEEL.gx, z - WHEEL.gz) > WHEEL.gr + 2.4; };
 export const VIL_TREES = trees.filter(treeOK).concat(manual);
 export const VIL_PROPS = props;
+/* v698 THE POND (the big deep well at the end of the wheel's ditch): an irregular oval bowl in the ground, 19 m x 15 m (about 6 x the old 3 x 3 m pool), water 0.7 m below the banks and about 3.3 m deep in the middle.
+   pondU(x, z) = distance from the centre in "pond radii" (1 = the water's edge, 0 = the middle); pondDrop(x, z) = how many metres the ground is dug down there (combat.js rawH subtracts it; battlemap / villagedraw / physics all read the same numbers). */
+export const POND = { x: -229, z: -233.5, a: 9.6, b: 7.6, surf: 2.35, D: 4.0, rim: 1.35 };
+export const pondEdge = (t, k = 1) => { const r = (1 + 0.1 * Math.sin(3 * t + 1) + 0.06 * Math.sin(5 * t + 2)) * k; return [POND.x + Math.cos(t) * POND.a * r, POND.z + Math.sin(t) * POND.b * r]; };   // a point on the water's edge at angle t (k = 1 exactly on it, < 1 inside, > 1 outside)
+export const pondU = (x, z) => { const dx = (x - POND.x) / POND.a, dz = (z - POND.z) / POND.b, d = Math.hypot(dx, dz); if (d < 1e-6) return 0; const t = Math.atan2(dz, dx); return d / (1 + 0.1 * Math.sin(3 * t + 1) + 0.06 * Math.sin(5 * t + 2)); };
+export const pondDrop = (x, z) => { if (!VILLAGE_ON || x < POND.x - 18 || x > POND.x + 18 || z < POND.z - 15 || z > POND.z + 15) return 0; const u = pondU(x, z); if (u >= POND.rim) return 0; const t = (POND.rim - u) / POND.rim; return POND.D * t * t * (3 - 2 * t); };
+export const inPond = (x, z, m = 0) => VILLAGE_ON && pondU(x, z) < 1 + m / 8;   // (m metres of margin, roughly)
 export const VIL_GRASS = [{ x: -224, z: -262, r: 15 }, { x: -262, z: -318, r: 13 }];   // maize / cane field patches: tall grass to hide in (both outside the lanes)
 const POLES = []; for (let z = ZC - 6; z > ZN; z -= 26) POLES.push([MX - 3.7, z]);
 const VBK = { clutter: [['barrel', -268.6, -231.8], ['barrel', -269.3, -231.2], ['crate', -246.6, -228.2, 0.3], ['barrel', -281, -226], ['crate', -243.6, -256.6, 0.2]], barriers: [], walls: [], sheds: [], poles: POLES, tarps: [], patches: [] };
 export const VIL_BK = VBK;
 
 export const VIL = {
-  on: VILLAGE_ON, half: VIL_HALF, roads: VIL_ROADS, houses, walls, dwalls: dw, swalls: sw, dera: DERA, wheel: WHEEL, shed: SHED, props, trees: VIL_TREES, grass: VIL_GRASS, bk: VBK,
+  on: VILLAGE_ON, pond: POND, half: VIL_HALF, roads: VIL_ROADS, houses, walls, dwalls: dw, swalls: sw, dera: DERA, wheel: WHEEL, shed: SHED, props, trees: VIL_TREES, grass: VIL_GRASS, bk: VBK,
   rect: [XA - 2, ZN - 2, XB + 4, ZE + 2], MX, ZE, L1, L2, XA, XB, ZN, ZC, WALLH, LH,
 };
 /* how much of the ground at (x, z) is village dirt (0..1): the whole village is bare earth with a soft edge */

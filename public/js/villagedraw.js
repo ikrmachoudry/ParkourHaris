@@ -2,7 +2,7 @@
    Static things go into the map's merged batches B (so they cost almost nothing); the water wheel with its yellow buckets and the ox beam are the only moving meshes and are returned in `parts`.
    Remove the village: village.js VILLAGE_ON = false (battlemap.js then never calls drawVillage). Another map: call drawVillage with that map's batches. */
 import * as THREE from 'three';
-import { VIL } from './village.js';
+import { VIL, pondEdge } from './village.js';
 
 // painted wall sets: panel colour + pillar colour (the lane photo: red / yellow / teal panels between cream pillars)
 const SETS = [
@@ -10,8 +10,9 @@ const SETS = [
   { panel: '#ece4d0', pillar: '#cdb99a', band: '#9a8a70' }, { panel: '#e6dcc3', pillar: '#d6c7a8', band: '#9a8a70' }, { panel: '#c98660', pillar: '#b97550', band: '#8a5a40', brick: true },
 ];
 
-export function drawVillage(B, group, cmbH, q) {
+export function drawVillage(B, group, cmbH, q, cmbG) {
   const parts = { wheel: null, buckets: [], beam: null, wx: VIL.wheel.x, wz: VIL.wheel.z };
+  const G = cmbG || cmbH;   // v698: the exact ground you walk on (the drawn triangle mesh): water, canals and fields lie right on it
   const box = (m, x0, y0, z0, x1, y1, z1, c, j = 0.03) => B.box(m, x0, y0, z0, x1, y1, z1, c, j);
 
   // ---------------------------------------------------------------- walls (painted compound walls, the dera walls, the shed walls)
@@ -69,22 +70,96 @@ export function drawVillage(B, group, cmbH, q) {
     box('trim', c[0] + 0.02, gy + 0.2, c[1] + 0.16, c[2] - 0.02, gy + 0.43, c[3] - 0.16, '#5b8e9b', 0.02);
     box('pbrick', c[0] - 0.1, gy + 0.6, c[1] - 0.02, c[2] + 0.1, gy + 0.68, c[1] + 0.2, '#d8cdb4', 0.02); box('pbrick', c[0] - 0.1, gy + 0.6, c[3] - 0.2, c[2] + 0.1, gy + 0.68, c[3] + 0.02, '#d8cdb4', 0.02);
 
-    // ---- v697 WATER: the buckets tip at the top of the wheel, the water falls into the channel head, runs down the channel and a plain earth ditch into a crop field (the flow only moves while the oxen turn the wheel)
-    { const wt = makeWaterTex(), wmt = new THREE.MeshBasicMaterial({ map: wt, color: '#9ccbd9' }); parts.waterTex = wt;
+    // ---- v698 WATER: the buckets tip at the top of the wheel, a heavy stream of drops falls (with splashes) into the channel head, runs down the brick channel and an earth ditch, drops into the big POND, and the pond feeds two canals into two rugged crop fields (the flow only moves while the oxen turn the wheel)
+    { const wt = makeWaterTex(), wmt = new THREE.MeshBasicMaterial({ map: wt, color: '#9ccbd9', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); parts.waterTex = wt;
       const plane = (x0, z0, x1, z1, y, k = 2) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (x1 - x0) / k); const m = new THREE.Mesh(g, wmt); m.renderOrder = 1; group.add(m); return m; };
       plane(c[0] + 0.04, c[1] + 0.17, c[2] - 0.02, c[3] - 0.17, gy + 0.44);                    // the water in the brick channel
-      const zc = (c[1] + c[3]) / 2, xD = -222, gyD = cmbH(xD, zc);
-      for (const sz of [-1, 1]) box('pground', c[2] - 0.05, gy - 0.05, zc + sz * 0.42 - 0.13, xD, gy + 0.2, zc + sz * 0.42 + 0.13, '#8a6f4d', 0.05);   // the two earth banks of the ditch (low: you step over them)
-      plane(c[2] - 0.05, zc - 0.32, xD, zc + 0.32, gy + 0.05);                                  // the water in the ditch
-      // the crop field the ditch feeds: dark wet soil, green rows, a pool where the ditch enters
-      const fx0 = xD, fx1 = -197, fz0 = -245, fz1 = -222, fg = cmbH((fx0 + fx1) / 2, (fz0 + fz1) / 2);
-      box('pground', fx0, fg - 0.05, fz0, fx1, fg + 0.03, fz1, '#5b4631', 0.05);
-      for (let z = fz0 + 0.8; z < fz1 - 0.4; z += 1.15) box('trim', fx0 + 4.5, fg + 0.02, z - 0.28, fx1 - 0.6, fg + 0.36 + ((z * 7) % 1) * 0.08, z + 0.28, ((z * 13) % 1) < 0.5 ? '#5f9a3f' : '#6fa84a', 0.1);
-      plane(xD - 0.05, zc - 1.6, xD + 3.2, zc + 1.6, fg + 0.06, 2.4);                           // the pool where the water spreads into the field
-      // the falling drops (one Points object): spawned at the top bucket of the wheel, they arc into the channel head
-      const N = q === 0 ? 56 : 100, pos = new Float32Array(N * 3).fill(-999), dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const dm = new THREE.PointsMaterial({ color: '#d4edf7', size: 0.2, transparent: true, opacity: 1, depthWrite: false, sizeAttenuation: true });
+      const zc = (c[1] + c[3]) / 2;
+      const PD = VIL.pond, hash = (x, z) => { const t = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return t - Math.floor(t); };
+      const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return hash(xi, zi) * (1 - u) * (1 - v) + hash(xi + 1, zi) * u * (1 - v) + hash(xi, zi + 1) * (1 - u) * v + hash(xi + 1, zi + 1) * u * v; };
+      const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      // a ribbon that lies on the ground along a polyline: prof = [[sideways offset, height above the ground], ...]
+      const sweepGeo = (path, prof, k = 2) => {
+        const pts = []; for (let i = 0; i + 1 < path.length; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az))); for (let t = 0; t < n; t++) pts.push([ax + (bx - ax) * t / n, az + (bz - az) * t / n]); } pts.push(path[path.length - 1]);
+        const P = prof.length, N = pts.length, pos = new Float32Array(N * P * 3), uv = new Float32Array(N * P * 2); let len = 0;
+        for (let i = 0; i < N; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          for (let j = 0; j < P; j++) { const x = pts[i][0] - tz * prof[j][0], z = pts[i][1] + tx * prof[j][0], o = i * P + j; pos[o * 3] = x; pos[o * 3 + 1] = G(x, z) + prof[j][1]; pos[o * 3 + 2] = z; uv[o * 2] = len / k; uv[o * 2 + 1] = j / (P - 1); } }
+        const idx = []; for (let i = 0; i + 1 < N; i++) for (let j = 0; j + 1 < P; j++) { const a = i * P + j, b = a + 1, cc = a + P, d = cc + 1; idx.push(a, cc, b, b, cc, d); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+        if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let t = 0; t < ix.length; t += 3) { const tmp = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = tmp; } g.computeVertexNormals(); }
+        return g; };
+      const canals = [];   // every canal / ditch polyline (the fields keep their rows and crops away from them)
+      const canal = (path, w = 1.1, lift = 0.1) => {
+        const m = new THREE.Mesh(sweepGeo(path, [[-w / 2, lift], [w / 2, lift]], 2), wmt); m.renderOrder = 1; group.add(m);
+        for (const sd of [-1, 1]) { const o = w / 2; B.add('pground', sweepGeo(path, [[sd * (o + 0.6), 0.02], [sd * (o + 0.34), 0.2], [sd * (o + 0.14), 0.19], [sd * o, lift - 0.02]]), '#7f6646', 0.08); }
+        canals.push(path); };
+      const dPath = (path, x, z) => { let best = 1e9; for (let i = 0; i + 1 < path.length; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return best; };
+      const dCanal = (x, z) => { let best = 1e9; for (const p of canals) best = Math.min(best, dPath(p, x, z)); return best; };
+      // ---- the earth ditch from the end of the brick channel down the bank into the pond (the old flat box ditch is gone)
+      const inW = pondEdge(Math.PI, 1.04);
+      canal([[c[2] - 0.05, zc], [c[2] + (inW[0] - c[2]) * 0.5, zc + 0.15], [inW[0], zc]], 0.7, 0.08);
+      // ---- THE POND: a big oval of moving water 0.7 m under the banks (the bowl itself is dug into the ground by combat.js; you swim in it, physics.js pools)
+      const pondFan = (k, y, sx, sz) => { const n = q === 0 ? 36 : 56, pos = [PD.x, y, PD.z], uv = [PD.x / sx, PD.z / sz], idx = [];
+        for (let i = 0; i <= n; i++) { const [x, z] = pondEdge(i / n * 6.2832, k); pos.push(x, y, z); uv.push(x / sx, z / sz); if (i) idx.push(0, i + 1, i); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+      const t1 = wt ? wt.clone() : null, t2 = wt ? wt.clone() : null; if (t1) { t1.needsUpdate = true; t2.needsUpdate = true; }
+      const pw = (geo, mat, ro) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.frustumCulled = false; group.add(m); return m; };
+      pw(pondFan(1.03, PD.surf, 9, 2.25), new THREE.MeshBasicMaterial({ map: t1, color: '#8cc3d6', transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide }), 1);
+      pw(pondFan(0.6, PD.surf + 0.004, 4, 3), new THREE.MeshBasicMaterial({ color: '#0d4a68', transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide }), 1);   // the deep middle is darker
+      pw(pondFan(1.0, PD.surf + 0.008, 2.6, 6.5), new THREE.MeshBasicMaterial({ map: t2, color: '#ffffff', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }), 1);   // a second set of ripples crossing the first
+      parts.pondTex = [t1, t2]; parts.inlet = [inW[0] + 0.5, PD.surf + 0.05, zc];
+      // ---- the two canals out of the pond (east and south) with a few small feeder cuts into the fields
+      const eE = pondEdge(0, 0.97), eS = pondEdge(Math.PI / 2, 0.97);
+      canal([[eE[0], eE[1]], [-212, zc + 0.55], [-203, zc - 0.45], [-193, zc + 0.5], [-183, zc - 0.3], [-174.5, zc + 0.1]], 1.2);
+      canal([[eS[0], eS[1]], [eS[0] - 0.6, -218], [eS[0] + 0.7, -209], [eS[0] - 0.5, -200], [eS[0] + 0.4, -192], [eS[0], -187.5]], 1.2);
+      canal([[-203.6, zc - 0.3], [-204.3, -239], [-203.4, -244.5]], 0.6); canal([[-186.3, zc - 0.2], [-185.6, -227], [-186.4, -222.2]], 0.6);
+      canal([[eS[0] + 0.4, -203.4], [-221, -204], [-214, -203.2]], 0.6); canal([[eS[0] - 0.4, -197.4], [-237, -197.8], [-243, -197]], 0.6);
+      // stones and reeds round the edge (not on the two canal mouths or at the ditch)
+      for (let i = 0; i < 18; i++) { const t = i / 18 * 6.2832 + 0.2 * hash(i, 3), [x, z] = pondEdge(t, 1.06 + 0.1 * hash(i, 7)); if (dCanal(x, z) < 2.2) continue; const sc = 0.3 + 0.35 * hash(i, 11), g = new THREE.DodecahedronGeometry(1, 0); g.scale(sc * 1.3, sc * 0.7, sc); g.rotateY(hash(i, 5) * 6); g.translate(x, G(x, z) + sc * 0.2, z); B.add('pconc', g, i % 3 ? '#8d877a' : '#a09a8a', 0.12); }
+      { const rp = [], rc = [], cl = new THREE.Color();   // reeds: clumps of tall thin green blades (a three-sided spike each)
+        for (let i = 0; i < (q === 0 ? 10 : 20); i++) { const t = i * 0.97 + 0.5 + hash(i, 1) * 0.4, [x0, z0] = pondEdge(t, 1.0 + 0.12 * hash(i, 2)); if (dCanal(x0, z0) < 2.6) continue;
+          for (let b = 0; b < 6; b++) { const x = x0 + (hash(i, b + 20) - 0.5) * 1.1, z = z0 + (hash(i, b + 40) - 0.5) * 1.1, h = 1.1 + hash(i, b + 60) * 0.9, w = 0.07, gy2 = G(x, z) - 0.02, lean = (hash(i, b + 80) - 0.5) * 0.5, tx = x + lean, tz = z + lean * 0.6, ty = gy2 + h;
+            cl.set(hash(i, b) < 0.5 ? '#4b7a3b' : '#648f45'); const base = [[x - w, z - w], [x + w, z - w], [x, z + w * 1.3]];
+            for (let f = 0; f < 3; f++) { const A = base[f], Bp = base[(f + 1) % 3]; rp.push(A[0], gy2, A[1], Bp[0], gy2, Bp[1], tx, ty, tz); for (let k = 0; k < 3; k++) { const m = k === 2 ? 1.1 : 0.85; rc.push(cl.r * m, cl.g * m, cl.b * m); } } } }
+        if (rp.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); g.computeVertexNormals(); group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); } }
+      // ---- the two RUGGED crop fields: an irregular outline (not a box), ridged rows with wobble, clods and bumps, a low earth bund round the edge, patchy crop colour and thousands of green plants
+      const field = (F) => {
+        const R = (t) => 1 + 0.13 * Math.sin(2 * t + F.s) + 0.09 * Math.sin(3 * t + 2 * F.s) + 0.06 * Math.sin(5 * t + 3 * F.s);
+        const rho = (x, z) => { const dx = (x - F.x) / F.a, dz = (z - F.z) / F.b; return Math.hypot(dx, dz) / R(Math.atan2(dz, dx)); };
+        const along = (x, z) => F.rows === 'z' ? x : z;
+        const hgt = (x, z, rh, dc) => { const fade = sm(0.9, 2.4, dc), wob = 0.55 * vnoise(x * 0.11 + F.s, z * 0.11), ph = along(x, z) / 1.15 + wob, ridge = 0.5 + 0.5 * Math.cos(ph * 6.2832), bump = (vnoise(x * 0.8, z * 0.8) - 0.5) * 0.14 + (vnoise(x * 2.4 + 3, z * 2.4) - 0.5) * 0.07, bund = 0.17 * sm(0.84, 0.93, rh) * (1 - sm(0.965, 1.0, rh)) * (0.7 + 0.6 * vnoise(x * 0.5, z * 0.5));
+          return { y: G(x, z) + 0.02 + 0.03 * (1 - sm(0.9, 1, rh)) + (0.15 * Math.pow(ridge, 1.3) + bump) * fade * (1 - sm(0.9, 1, rh)) + bund, ridge, fade }; };
+        const st = q === 0 ? 0.9 : 0.6, x0 = F.x - F.a * 1.32, z0 = F.z - F.b * 1.32, nx = Math.ceil(2.64 * F.a / st), nz = Math.ceil(2.64 * F.b / st), W1 = nx + 1;
+        const vid = new Int32Array((nx + 1) * (nz + 1)).fill(-1), pos = [], col = [], rh = new Float32Array((nx + 1) * (nz + 1));
+        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) rh[j * W1 + i] = rho(x0 + i * st, z0 + j * st);
+        const soil = new THREE.Color(), crop = new THREE.Color(), tmp = new THREE.Color(), cs = ['#4d8a34', '#5c9a3e', '#69a64a', '#789f44'];
+        const mkv = (i, j) => { const k = j * W1 + i; if (vid[k] >= 0) return vid[k]; let x = x0 + i * st, z = z0 + j * st, r = rh[k]; if (r > 1) { const f = 1 / r; x = F.x + (x - F.x) * f; z = F.z + (z - F.z) * f; r = 1; }
+          const dc = dCanal(x, z), h = hgt(x, z, r, dc); pos.push(x, h.y, z);
+          const cropA = sm(0.3, 0.8, h.ridge) * (0.45 + 0.55 * vnoise(x * 0.18 + F.s, z * 0.18)) * (1 - sm(0.86, 0.97, r)) * sm(1.3, 3.0, dc);
+          soil.set(h.ridge > 0.6 ? '#6b5238' : '#4a3827'); if (dc < 3.2) soil.multiplyScalar(0.72 + 0.28 * sm(0.8, 3.2, dc)); soil.lerp(tmp.set('#8a7352'), sm(0.9, 1, r) * 0.7);
+          crop.set(cs[Math.floor(hash(Math.round(x * 3), Math.round(z * 3)) * 4)]); soil.lerp(crop, cropA * 0.85); const sh = 0.92 + 0.16 * vnoise(x * 1.7, z * 1.7); col.push(soil.r * sh, soil.g * sh, soil.b * sh); return (vid[k] = pos.length / 3 - 1); };
+        const idx = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * W1 + i; if (Math.min(rh[k], rh[k + 1], rh[k + W1], rh[k + W1 + 1]) > 1) continue; const a = mkv(i, j), b = mkv(i + 1, j), cc = mkv(i, j + 1), d = mkv(i + 1, j + 1); idx.push(a, cc, b, b, cc, d); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let t = 0; t < ix.length; t += 3) { const tp = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = tp; } g.computeVertexNormals(); }
+        const fm = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); fm.receiveShadow = true; group.add(fm);
+        // the plants: small green tufts along the ridges (more of them at higher quality), some missing, every one a different height
+        const sp = q === 0 ? 1.25 : q === 1 ? 0.8 : 0.6, pp = [], pc = [], c3 = new THREE.Color(); let cnt = 0;
+        for (let r = -Math.ceil(1.4 * (F.rows === 'z' ? F.a : F.b) / 1.15); r <= Math.ceil(1.4 * (F.rows === 'z' ? F.a : F.b) / 1.15); r++) for (let u = -1.4 * (F.rows === 'z' ? F.b : F.a); u < 1.4 * (F.rows === 'z' ? F.b : F.a); u += sp) {
+          const jit = hash(r, Math.round(u * 5)), cX = F.rows === 'z' ? F.x + r * 1.15 : F.x + u + (jit - 0.5) * sp * 0.6, cZ = F.rows === 'z' ? F.z + u + (jit - 0.5) * sp * 0.6 : F.z + r * 1.15;
+          const wob = 0.55 * vnoise(cX * 0.11 + F.s, cZ * 0.11), ph = along(cX, cZ) / 1.15 + wob, off = (Math.round(ph) - ph) * 1.15, x = F.rows === 'z' ? cX + off : cX, z = F.rows === 'z' ? cZ : cZ + off;   // snapped onto the nearest ridge top
+          const r0 = rho(x, z); if (r0 > 0.9 || hash(x * 3.1, z * 2.7) < 0.14) continue; const dc = dCanal(x, z); if (dc < 2.0) continue; const gr = vnoise(x * 0.18 + F.s, z * 0.18); if (gr < 0.22) continue;
+          const y = hgt(x, z, r0, dc).y, h = (0.32 + 0.4 * hash(x, z * 1.3)) * (0.6 + 0.6 * gr), w = 0.16 + 0.07 * hash(z, x), a0 = hash(x + 1, z) * 6.28; c3.set(cs[Math.floor(hash(x * 5, z * 5) * 4)]);
+          const bs = [[Math.cos(a0) * w, Math.sin(a0) * w], [-Math.sin(a0) * w, Math.cos(a0) * w], [-Math.cos(a0) * w, -Math.sin(a0) * w], [Math.sin(a0) * w, -Math.cos(a0) * w]];
+          for (let f = 0; f < 4; f++) { const A = bs[f], Bq = bs[(f + 1) % 4]; pp.push(x + A[0], y, z + A[1], x + Bq[0], y, z + Bq[1], x + (hash(x, z + f) - 0.5) * 0.1, y + h, z + (hash(z, x + f) - 0.5) * 0.1); for (let k = 0; k < 3; k++) pc.push(c3.r * (k === 2 ? 1.15 : 0.8), c3.g * (k === 2 ? 1.15 : 0.8), c3.b * (k === 2 ? 1.15 : 0.8)); } cnt++; }
+        if (cnt) { const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); gp.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3)); gp.computeVertexNormals(); const pm = new THREE.Mesh(gp, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); group.add(pm); } };
+      field({ x: -192, z: zc, a: 21, b: 14.5, rows: 'z', s: 1.3 });
+      field({ x: -229, z: -200, a: 16, b: 11, rows: 'x', s: 4.1 });
+      // the falling drops (one Points object): spawned at the top bucket of the wheel, they arc into the channel head; bigger and more of them than before, with a little splash where they land
+      const N = q === 0 ? 90 : 150, pos = new Float32Array(N * 3).fill(-999), dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const dotT = makeDotTex(), dm = new THREE.PointsMaterial({ color: '#e4f4fb', size: 0.34, map: dotT, alphaTest: 0.05, transparent: true, opacity: 0.95, depthWrite: false, sizeAttenuation: true });
       const pts = new THREE.Points(dg, dm); pts.frustumCulled = false; pts.renderOrder = 2; group.add(pts);
+      const NS = 60, spos = new Float32Array(NS * 3).fill(-999), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+      const sps = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 0.2, map: dotT, alphaTest: 0.05, transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: true })); sps.frustumCulled = false; sps.renderOrder = 2; group.add(sps);
+      parts.splash = { pts: sps, pos: spos, N: NS, vx: new Float32Array(NS), vy: new Float32Array(NS), vz: new Float32Array(NS), life: new Float32Array(NS), i: 0, acc: 0 };
       parts.drops = { pts, pos, N, vx: new Float32Array(N), vy: new Float32Array(N), vz: new Float32Array(N), live: new Uint8Array(N), acc: 0, i: 0, yEnd: gy + 0.46, c0: c[0], zc: (c[1] + c[3]) / 2, R: W.R, wx: W.x, wy: hy, wz: W.z }; }
     const e = W.eng; box('pconc', e[0] - 0.75, gy - 0.1, e[1] - 0.55, e[0] + 0.75, gy + 0.25, e[1] + 0.55, '#a8a396', 0.03); box('metal', e[0] - 0.5, gy + 0.25, e[1] - 0.28, e[0] + 0.35, gy + 0.95, e[1] + 0.28, '#3f7650', 0.04);
     box('metal', e[0] + 0.35, gy + 0.3, e[1] - 0.2, e[0] + 0.58, gy + 0.78, e[1] + 0.2, '#2c2e30', 0.02); box('metal', e[0] - 0.62, gy + 0.9, e[1] - 0.05, e[0] - 0.5, gy + 1.5, e[1] + 0.05, '#2a2a2c', 0.02);
@@ -112,9 +187,8 @@ export function drawVillage(B, group, cmbH, q) {
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.14, 14), wm); crown.position.y = 1.0; beamG.add(crown);
     bg.add(beamG); group.add(bg); parts.beam = beamG; }
 
-  // ---------------------------------------------------------------- yard props: straw heaps, cots (charpai), wood piles, hand pumps
-  for (const [x, z, r, h] of VIL.props.hay) { const gy = cmbH(x, z), g = new THREE.SphereGeometry(1, q === 0 ? 8 : 12, q === 0 ? 5 : 7, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(r, h, r); g.translate(x, gy - 0.02, z); B.add('trim', g, '#d6b25c', 0.1);
-    const b = new THREE.CylinderGeometry(r * 0.98, r, 0.35, 10); b.translate(x, gy + 0.1, z); B.add('trim', b, '#c9a24f', 0.1); box('wood', x - 0.03, gy + h * 0.85, z - 0.03, x + 0.03, gy + h * 1.25, z + 0.03, '#6b5030', 0); }
+  // ---------------------------------------------------------------- yard props: cots (charpai), wood piles, hand pumps
+  // (v698: the round straw domes are gone)
   for (const [x, z, ry] of VIL.props.cots) { const gy = cmbH(x, z), al = Math.abs(Math.sin(ry)) < 0.5, L = 0.93, Wd = 0.48, X = al ? L : Wd, Z = al ? Wd : L;
     box('wood', x - X, gy + 0.3, z - Z, x + X, gy + 0.38, z + Z, '#7a5535', 0.06); box('trim', x - X + 0.06, gy + 0.33, z - Z + 0.06, x + X - 0.06, gy + 0.375, z + Z - 0.06, '#b9a373', 0.12);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box('wood', x + sx * (X - 0.05) - 0.05, gy, z + sz * (Z - 0.05) - 0.05, x + sx * (X - 0.05) + 0.05, gy + 0.32, z + sz * (Z - 0.05) + 0.05, '#6a4a2e', 0.05); }
@@ -124,6 +198,11 @@ export function drawVillage(B, group, cmbH, q) {
   // ---------------------------------------------------------------- the house roofs: a plaster cap on the parapet (the parapet itself is the solid wall box battlemap.js already draws)
   for (const b of VIL.houseList || []) { const ry = b.fy + b.fh + 0.3; for (const [x0, z0, x1, z1] of b.vpar || []) B.box('pconc', x0 - 0.05, ry + 0.85, z0 - 0.05, x1 + 0.05, ry + 0.93, z1 + 0.05, '#d4cdbb', 0.02); }
   return parts;
+}
+
+function makeDotTex() {   // a soft round dot for the water drops (plain Points are squares)
+  let tx = null; try { if (typeof document !== 'undefined') { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d'), g = c.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); tx = new THREE.CanvasTexture(cv); } } catch (e) { tx = null; }
+  return tx;
 }
 
 function makeWaterTex() {   // a small tiling texture of blue water with pale streaks; the texture offset is scrolled to make it flow
@@ -147,12 +226,16 @@ export function updateVillageParts(parts, ph, dt = 0.016) {
   const run = Math.abs(ph - (parts.lastPh === undefined ? ph : parts.lastPh)) > 1e-5; parts.lastPh = ph; parts.idle = run ? 0 : (parts.idle || 0) + dt;
   const flow = parts.idle < 1.5;   // the water keeps coming for a moment after the oxen stop, then it stops
   if (parts.waterTex && flow) parts.waterTex.offset.x -= dt * 0.55;
-  const D = parts.drops; if (!D) return; const P = D.pos;
+  if (parts.pondTex && parts.pondTex[0]) { const [a, b] = parts.pondTex; a.offset.x += dt * 0.012; a.offset.y += dt * 0.007; b.offset.x -= dt * 0.011; b.offset.y += dt * 0.009; }   // the pond always ripples a little
+  const D = parts.drops; if (!D) return; const P = D.pos, S = parts.splash;
+  const splash = (x, y, z, n) => { if (!S) return; for (let i = 0; i < n; i++) { const k = S.i; S.i = (S.i + 1) % S.N; S.pos[k * 3] = x + (Math.random() - 0.5) * 0.4; S.pos[k * 3 + 1] = y; S.pos[k * 3 + 2] = z + (Math.random() - 0.5) * 0.3; S.vx[k] = (Math.random() - 0.5) * 1.4; S.vy[k] = 1.2 + Math.random() * 1.8; S.vz[k] = (Math.random() - 0.5) * 1.0; S.life[k] = 0.3 + Math.random() * 0.25; } };
   if (flow && dt > 0) {   // spawn from the bucket that is highest on the wheel
-    D.acc += dt * 60; let top = null, ts = -2; for (const b of parts.buckets) { const th = b.a + w.rotation.z, sn = Math.sin(th); if (sn > ts) { ts = sn; top = th; } }
+    D.acc += dt * 90; let top = null, ts = -2; for (const b of parts.buckets) { const th = b.a + w.rotation.z, sn = Math.sin(th); if (sn > ts) { ts = sn; top = th; } }
     while (D.acc >= 1 && top !== null) { D.acc -= 1; const k = D.i; D.i = (D.i + 1) % D.N; const x = D.wx + Math.cos(top) * (D.R + 0.05) + (Math.random() - 0.5) * 0.1, y = D.wy + Math.sin(top) * (D.R + 0.05) - 0.2, tx = D.c0 + 0.15 + Math.random() * 0.8, T = Math.sqrt(2 * Math.max(0.2, y - D.yEnd) / 9.8);
       P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = D.zc + (Math.random() - 0.5) * 0.45; D.vx[k] = (tx - x) / T; D.vy[k] = 0; D.vz[k] = 0; D.live[k] = 1; }
+    if (parts.inlet) { S.acc += dt * 14; while (S.acc >= 1) { S.acc -= 1; splash(parts.inlet[0], parts.inlet[1], parts.inlet[2], 1); } }   // the ditch drops into the pond: white splashes
   }
-  for (let k = 0; k < D.N; k++) { if (!D.live[k]) continue; D.vy[k] -= 9.8 * dt; P[k * 3] += D.vx[k] * dt; P[k * 3 + 1] += D.vy[k] * dt; P[k * 3 + 2] += D.vz[k] * dt; if (P[k * 3 + 1] < D.yEnd) { D.live[k] = 0; P[k * 3 + 1] = -999; } }
+  for (let k = 0; k < D.N; k++) { if (!D.live[k]) continue; D.vy[k] -= 9.8 * dt; P[k * 3] += D.vx[k] * dt; P[k * 3 + 1] += D.vy[k] * dt; P[k * 3 + 2] += D.vz[k] * dt; if (P[k * 3 + 1] < D.yEnd) { if (Math.random() < 0.45) splash(P[k * 3], D.yEnd + 0.02, P[k * 3 + 2], 1); D.live[k] = 0; P[k * 3 + 1] = -999; } }
   D.pts.geometry.attributes.position.needsUpdate = true;
+  if (S) { for (let k = 0; k < S.N; k++) { if (S.life[k] <= 0) continue; S.life[k] -= dt; if (S.life[k] <= 0) { S.pos[k * 3 + 1] = -999; continue; } S.vy[k] -= 9.8 * dt; S.pos[k * 3] += S.vx[k] * dt; S.pos[k * 3 + 1] += S.vy[k] * dt; S.pos[k * 3 + 2] += S.vz[k] * dt; } S.pts.geometry.attributes.position.needsUpdate = true; }
 }

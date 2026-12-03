@@ -12,7 +12,7 @@ import { GOJRA } from './mapid.js';
 import { GJ } from './gojra.js';   // v633: the Gojra map's park / signs
 import { av } from './assetver.js';
 import { buildWallPics } from './wallpics.js';   // v686: the gold calligraphy pictures on big walls (both Jang maps)
-import { VILLAGE_ON, VIL, villageGround } from './village.js';   // v696: the village (Gojra only)
+import { VILLAGE_ON, VIL, villageGround, pondU } from './village.js';   // v696: the village (Gojra only)
 import { drawVillage } from './villagedraw.js';
 import { pubgHouse, pubgBlockProps, stoneParapet, propsFor as bkProps } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
 
@@ -131,6 +131,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       const dr = distRoad(x, z); if (dr < 2.5) c.lerp(sand, 0.25 * (1 - dr / 2.5));
       const cz0 = conc(x, z); cn[k] = cz0; if (cz0 > 0) c.lerp(concC, cz0 * (h < 0.4 ? 0 : 1)); cn[k] = h < 0.4 ? 0 : cz0;
       if (VILLAGE_ON) { const vg = villageGround(x, z); if (vg > 0) { c.lerp(villageDirt.set('#a68a5f').multiplyScalar(0.92 + 0.2 * fbm(x * 0.3, z * 0.3, 14, 2)), vg * 0.92); cn[k] = Math.max(cn[k], vg * 0.9); } }   /* v696: the village is bare earth (the same flat-colour path the concrete uses, so the grass texture does not show through) */
+      if (VILLAGE_ON) { const pu = pondU(x, z); if (pu < 1.75) { const wb = smooth(1.75, 1.05, pu), wi = smooth(1.05, 0.7, pu); c.lerp(villageDirt.set('#7b6746'), wb * 0.85).lerp(villageDirt.set('#3f4b3c'), wi * 0.92); cn[k] = Math.max(cn[k], wb * 0.9); } }   /* v698: the pond: wet dark earth on the banks, green-brown mud on the bed (seen through the water) */
       const sh = 0.92 + 0.16 * (fbm(x * 0.4, z * 0.4, 8, 2));   // a little speckle
       col[k * 3] = c.r * sh; col[k * 3 + 1] = c.g * sh; col[k * 3 + 2] = c.b * sh;
     }
@@ -615,7 +616,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   /* v633 THE GOJRA MAP: the shop row's shutters + name boards, the mosque (dome, minarets, name), the police station board, the road-name boards and Jinnah Park's paths. Everything here is looks only; the collision is in combat.js */
   if (GOJRA) {
     B.place = place; B.kit = placeKit;     pubgBlockProps(B, group, GJ, cmbH, cmbG, q);
-    if (VILLAGE_ON) { vparts = drawVillage(B, group, cmbH, q); bkProps(B, group, VIL.bk, 9611, cmbH, cmbG, q); }   /* v696: the village (own file): walls, arcade, shed, water wheel, props, poles */   // v643: jersey barriers, broken walls, sheds, tarps, power poles, dirt patches
+    if (VILLAGE_ON) { vparts = drawVillage(B, group, cmbH, q, cmbG); bkProps(B, group, VIL.bk, 9611, cmbH, cmbG, q); }   /* v696: the village (own file): walls, arcade, shed, water wheel, props, poles */   // v643: jersey barriers, broken walls, sheds, tarps, power poles, dirt patches
     const SIGN_RY = Math.PI;   /* v634: a board whose front looks north (-z): the street side of the shops */
     const mkPlane = (tex, w, h, x, y, z, ry, dbl = true) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: dbl ? THREE.DoubleSide : THREE.FrontSide })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); return m; };
     { const row = GJ_INFO.row;

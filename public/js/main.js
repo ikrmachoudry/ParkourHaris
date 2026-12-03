@@ -447,6 +447,7 @@ class Race {
     // swimming pools (realistic water + caustics) and the speedway cars
     this.poolMeshes = [];
     for (const pl of world.pools) {
+      if (pl.own) continue;   // v698: the Jang village pond draws its own water (villagedraw.js)
       const wm = makePoolWater(pl), u = wm.material.uniforms;
       u.fogC.value.set(v.fog); u.fogN.value = v.fogNear; u.fogF.value = v.fogFar; u.skyTop.value.set(v.top); u.skyHor.value.set(v.horizon);
       const cm = makeCaustics(pl); scene.add(wm, cm); this.poolMeshes.push({ wm, cm, pl });

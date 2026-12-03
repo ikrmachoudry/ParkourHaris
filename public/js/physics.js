@@ -32,7 +32,8 @@ export function stepBody(w, b, dt, inp) {
   // ---- swimming pools: water never hurts, you just float, paddle slower and can hop out
   let sw = 0, surf = 0, sea = false;
   for (const pl of w.pools) {
-    if (b.x > pl.x0 && b.x < pl.x1 && b.z > pl.z0 && b.z < pl.z1) { const d = pl.surf - b.y; if (d > 0.12) { sw = Math.min(1, d / 0.9); surf = pl.surf; } break; }
+    if (pl.off && pl.off()) continue;
+    if (b.x > pl.x0 && b.x < pl.x1 && b.z > pl.z0 && b.z < pl.z1) { const d = pl.surf - b.y; if (d > 0.12) { sw = Math.min(1, d / 0.9); surf = pl.surf; if (pl.own && sw > 0.5 && b.vy < -4.5) b.vy = -4.5; } break; }   // (v698: a jump into the village pond is soft: the water takes the speed, no fall damage)
   }
   if (!sw && w.seaSwim && w.terrain) { // the open sea: deeper than your knees and you swim (the same floating as a pool)
     const th = w.terrain(b.x, b.z), d = w.waterY - b.y;
