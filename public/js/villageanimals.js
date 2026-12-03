@@ -19,8 +19,8 @@ const FLAME_AT = { cow: [1.3, 0.1], hen: [0.5, 0] }, FLAME_K = { cow: 1, hen: 0.
 
 /* v698 LEGS: bake the cow (its nodes carry the dequantisation scale) into plain float geometry in model space and give every vertex legA = (gait sign, weight, hip z).
    The cow stands at x -0.04 (one side) / +0.10 (other side), front legs z 0.03..0.30, back legs z -0.38..-0.08, the belly is at y 0.28 and the legs end at the hooves (y 0). */
-const LEG_YP = 0.38, LEG_YF = 0.10, LEG_XS = 0.03, LEG_ZS = -0.025, LEG_ZFRONT = 0.2, LEG_ZREAR = -0.3;
-function bakeLegs(scene) {
+const LEG_YP = 0.38, LEG_YF = 0.10, LEG_XS = 0.035, LEG_ZS = -0.025, LEG_ZFRONT = 0.2, LEG_ZREAR = -0.3;
+export function bakeLegs(scene) {
   scene.updateMatrixWorld(true); const out = new THREE.Group(), v = new THREE.Vector3(), nrm = new THREE.Matrix3(), meshes = [];
   scene.traverse((c) => { if (c.isMesh && !c.isSkinnedMesh) meshes.push(c); });
   for (const c of meshes) {
@@ -30,7 +30,7 @@ function bakeLegs(scene) {
       if (na) { v.fromBufferAttribute(na, i).applyMatrix3(nrm).normalize(); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; } else nor[i * 3 + 1] = 1;
       if (ua) { uv[i * 2] = ua.getX(i); uv[i * 2 + 1] = ua.getY(i); }
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; let w = 0, sg = 0, cz = 0;
-      if (y < LEG_YP && z > -0.43 && Math.abs(x - LEG_XS) > 0.03) { const t = Math.min(1, (LEG_YP - y) / (LEG_YP - LEG_YF)); w = Math.pow(t, 1.2); const front = z > LEG_ZS, left = x > LEG_XS; sg = (front === left) ? 1 : -1; cz = front ? LEG_ZFRONT : LEG_ZREAR; }
+      if (y < LEG_YP && z > -0.43) { const t = Math.min(1, (LEG_YP - y) / (LEG_YP - LEG_YF)), dx = Math.abs(x - LEG_XS), sm = Math.max(0, Math.min(1, dx / 0.04)), hi = Math.max(0, Math.min(1, (y - 0.18) / 0.12)); w = Math.pow(t, 1.2) * (1 - (1 - sm * sm * (3 - 2 * sm)) * hi); const front = z > LEG_ZS, left = x > LEG_XS; sg = (front === left) ? 1 : -1; cz = front ? LEG_ZFRONT : LEG_ZREAR; }   /* v700: a hoof is moved WHOLE (no dead strip down the middle of a leg: that made one front leg stick and stretch); only the belly between the legs fades out */
       leg[i * 3] = sg; leg[i * 3 + 1] = w; leg[i * 3 + 2] = cz;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('legA', new THREE.BufferAttribute(leg, 3));
@@ -43,7 +43,7 @@ const LEG_GLSL = `#include <begin_vertex>
 { float a = legA.x * uLeg * legA.y; float dy = transformed.y - ${LEG_YP.toFixed(3)}, dz = transformed.z - legA.z; float cs = cos(a), sn = sin(a);
   transformed.y = ${LEG_YP.toFixed(3)} + dy * cs - dz * sn; transformed.z = legA.z + dy * sn + dz * cs; }`;
 /* a copy of the cow material with its own leg-swing uniform (all of them share one shader program) */
-function legMaterial(base, uni) {
+export function legMaterial(base, uni) {
   const m = base.clone(); m.onBeforeCompile = (sh) => { sh.uniforms.uLeg = uni; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 legA;\nuniform float uLeg;').replace('#include <begin_vertex>', LEG_GLSL); };
   m.customProgramCacheKey = () => 'cowleg698'; return m;
 }
