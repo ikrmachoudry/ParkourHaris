@@ -66,7 +66,7 @@ const SAMPLES = ['w_fist', 'w_punch1', 'w_punch2', 'w_punch3', 'w_bat', 'w_pisto
   'eng_car', 'eng_civic', 'eng_moto', 'eng_dirt', 'eng_v8', 'eng_diesel', 'eng_tractor', 'eng_boat', 'skid', 'crash0', 'mh0', 'mh1', 'mh2', 'mm0', 'mm1', 'mm2', 'ml0', 'ml1', 'ml2', 'gl0', 'gl1', 'th0', 'th1', 'th2',
   'fsc0', 'fsc1', 'fsc2', 'fsc3', 'fsg0', 'fsg1', 'fsg2', 'fsg3', 'fsw0', 'fsw1', 'fsw2', 'fsw3',
   'spl_big0', 'spl_big1', 'spl_med0', 'spl_med1', 'spl_sm0', 'spl_sm1', 'spl_sm2', 'spl_sm3', 'water_in', 'water_out', 'sea_loop', 'lap_loop', 'rain_loop', 'city_loop',
-  'ui_click', 'ui_select', 'ui_back', 'ui_tick', 'ui_ok', 'ui_ok2', 'ui_open', 'ui_warn', 'ui_bong', 'pickup', 'cash', 'respawn', 'bouncepad', 'noammo', 'boom0', 'boom1', 'boom2', 'win', 'fin', 'door_o', 'door_c', 'latch'];
+  'cow_moo', 'ui_click', 'ui_select', 'ui_back', 'ui_tick', 'ui_ok', 'ui_ok2', 'ui_open', 'ui_warn', 'ui_bong', 'pickup', 'cash', 'respawn', 'bouncepad', 'noammo', 'boom0', 'boom1', 'boom2', 'win', 'fin', 'door_o', 'door_c', 'latch'];
 const bank = {};
 let bankLeft = 1e9, bankStarted = false, menuBuf = null, menuSrc = null, menuG = null, menuWant = false;
 let leanWin = false;   /* v628: see trimForJang */
@@ -197,10 +197,10 @@ function animalVoice(o) {
 }
 const COW_FM = [[520, 6, 1], [1050, 8, 0.65], [2300, 10, 0.2]];
 const animalSfx = {
-  cow: {
-    idle: (v, p) => { const k = rnd(0.9, 1.15); animalVoice({ f: [[0, 98 * k], [0.18, 128 * k], [0.7, 120 * k], [1, 82 * k]], dur: rnd(1.1, 1.6), vol: 0.5 * v, pan: p, fm: COW_FM, vib: [5, 3.5], hold: 0.55, att: 0.12, nz: [900, 0.03 * v] }); },
-    hurt: (v, p) => { const k = rnd(0.95, 1.2); animalVoice({ f: [[0, 120 * k], [0.25, 165 * k], [1, 95 * k]], dur: 0.8, vol: 0.6 * v, pan: p, fm: [[600, 5, 1], [1250, 7, 0.7], [2400, 9, 0.25]], vib: [7, 6], hold: 0.5, att: 0.03, rough: 2.2 }); },
-    die: (v, p) => { const k = rnd(0.9, 1.05); animalVoice({ f: [[0, 150 * k], [0.2, 170 * k], [1, 52 * k]], dur: 1.9, vol: 0.75 * v, pan: p, fm: [[420, 5, 1], [900, 7, 0.8], [1800, 8, 0.2]], vib: [6, 8], hold: 0.45, att: 0.05, rough: 2.6, nz: [700, 0.05 * v] }); },
+  cow: {   // v699: the real moo (audio/cow_moo.mp3, supplied by the owner) at different speeds; the synth is the fallback until it has loaded
+    idle: (v, p) => { if (play('cow_moo', Math.min(1.2, 0.95 * v), rnd(0.9, 1.08), 0, p, 0, 0.12)) return; const k = rnd(0.9, 1.15); animalVoice({ f: [[0, 98 * k], [0.18, 128 * k], [0.7, 120 * k], [1, 82 * k]], dur: rnd(1.1, 1.6), vol: 0.5 * v, pan: p, fm: COW_FM, vib: [5, 3.5], hold: 0.55, att: 0.12, nz: [900, 0.03 * v] }); },
+    hurt: (v, p) => { if (play('cow_moo', Math.min(1.2, 1.0 * v), rnd(1.22, 1.4), 0, p, 0, 0.1)) return; const k = rnd(0.95, 1.2); animalVoice({ f: [[0, 120 * k], [0.25, 165 * k], [1, 95 * k]], dur: 0.8, vol: 0.6 * v, pan: p, fm: [[600, 5, 1], [1250, 7, 0.7], [2400, 9, 0.25]], vib: [7, 6], hold: 0.5, att: 0.03, rough: 2.2 }); },
+    die: (v, p) => { if (play('cow_moo', Math.min(1.25, 1.1 * v), rnd(0.72, 0.8), 0, p, 0, 0.2)) return; const k = rnd(0.9, 1.05); animalVoice({ f: [[0, 150 * k], [0.2, 170 * k], [1, 52 * k]], dur: 1.9, vol: 0.75 * v, pan: p, fm: [[420, 5, 1], [900, 7, 0.8], [1800, 8, 0.2]], vib: [6, 8], hold: 0.45, att: 0.05, rough: 2.6, nz: [700, 0.05 * v] }); },
   },
   hen: {
     idle: (v, p) => { const n = 2 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) animalVoice({ f: [[0, rnd(620, 760)], [1, rnd(380, 480)]], dur: 0.1, vol: 0.32 * v, pan: p, delay: i * rnd(0.13, 0.17), fm: [[1500, 4, 1], [2900, 6, 0.55]], type: 'sawtooth', att: 0.012, hold: 0.3 }); if (Math.random() < 0.5) animalVoice({ f: [[0, 560], [0.4, 820], [1, 430]], dur: 0.45, vol: 0.3 * v, pan: p, delay: n * 0.15 + 0.05, fm: [[1400, 4, 1], [2800, 6, 0.55]], vib: [14, 40], att: 0.03 }); },

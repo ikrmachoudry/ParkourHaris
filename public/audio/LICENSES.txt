@@ -21,3 +21,5 @@ Zombie growl / bite / death: sounds supplied by the game's owner (dragon-studio,
 win.mp3: the victory-page music (Kid Cudi - Day N Nite), supplied by the game owner for private use; NOT CC0, replace before any public release.
 
 eng_dirt.mp3: 'bike passing by' by freesound_community (Freesound), via Pixabay Content License; the engine part (1.45 - 3.05 s) supplied by the game owner, looped with a cross-fade; used for the Jang dirt bike.
+
+cow_moo.mp3: 'Cow Mooing Loudly' by lazychillzone (Pixabay Content License), supplied by the game owner; cut, mono 32 kHz, normalised. Played at 0.72-0.8x for a dying cow and 1.2-1.4x for a hurt cow; used for the village cows and oxen (villageanimals.js).
