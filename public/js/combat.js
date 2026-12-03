@@ -1106,7 +1106,9 @@ export const gunFo = (G, d) => { const f = G.fo; if (d <= f[0][0]) return f[0][1
 export const zoneOf = (rel, H, headCut) => (rel === undefined ? 0 : rel >= H - (headCut === undefined ? 0.35 : headCut) ? 1 : rel < 0.45 * H ? 2 : 0);   // v579: the head + neck zone is the top 35 cm (was 30)
 export const gunDamage = (w, dist, zone, rel, H) => { const G = GUNS[w]; if (!G) return 0; const z = zone === undefined ? 0 : zone; const m = z === 1 ? G.head : z === 2 ? G.limb : (rel !== undefined && rel >= 0.62 * H ? 1.1 : 1.0); return G.base * gunFo(G, dist) * m; };
 export class CombatSim {
-  constructor(seed = 1, nBots = 8) {
+  constructor(seed = 1, nBots = 8, users = 1) {
+    /* v695 MORE PLAYERS = MORE LOOT (both maps): lootF is 1 for one player and grows 30% per extra real player up to x3 (4 players x1.9, 8+ players x3). It scales the number of items (houses get more, the open ground fills up) and the jetpack cap; every kind rides along because each item picks its kind as before. */
+    this.users = Math.max(1, Math.min(16, users | 0 || 1)); this.lootF = Math.min(3, 1 + 0.3 * (this.users - 1)); this.lootN = Math.round(LOOT_COUNT * this.lootF);
     this.L = layout(); this.R = seeded(seed >>> 0 || 1); this.t = 0; this.events = []; this.kills = 0; this.deaths = 0; this.nBots = nBots;
     this.diff = 'medium'; this.nades = []; this.bots = []; for (let i = 0; i < nBots; i++) this.bots.push(this.newBot(i)); for (const b of this.bots) b.skin = this.R() < 0.2; if (this.bots.length > 2 && !this.bots.some((b) => b.skin)) this.bots[this.bots.length >> 1].skin = true;   /* v580: about 1 soldier in 5 carries a MILITARY SKIN in his backpack (at least one always does) */
     this.loot = []; this.used = new Set(); this.L.spots.forEach((sp, k) => { if (sp.force) { this.used.add(k); this.loot.push({ k: sp.force, x: sp.x, z: sp.z, y: sp.y, spot: k, alive: true, id: (this._id = (this._id || 0) + 1) }); } }); this.seedLoot();   /* v629: the fixed items (tower sniper, clinic roof) first, so the random ones keep away from them */
@@ -1143,8 +1145,8 @@ export class CombatSim {
     const k0 = this.lootKind0(s, near), k = k0 === 'ammo' ? ammoByPos(s.x, s.z) : k0; if (s.w) return k;   /* weapon spots keep their guns (v694: a generic ammo box becomes one caliber, picked from the spot's position) */
     /* v642: MORE JETPACKS (every roof spot, plus 6 in 100 ordinary spots on the ground, never closer than 40 m to another one, at most 14) and JET FUEL cans (9 in 100 spots, never closer than 35 m to another can). Both pick from the spot's own position (no random number is drawn), so every other item stays where it was. */
     const hh = (salt) => (Math.imul(Math.round(s.x * 10) ^ salt, 2654435761) ^ Math.imul(Math.round(s.z * 10) + 17, 40503)) >>> 0;
-    const jetOk = s.roof || hh(0x7f4a7c15) % 100 < (GOJRA ? 12 : 6);   /* v646: Gojra has 25% fewer buildings (fewer roofs): 12 in 100 ground spots hold a jetpack there, about 9% more jetpacks than before the thinning (6.4 -> 7.0 per match); the default map keeps 6 */
-    if (jetOk) { let n = 0, close = false; for (const o of near) if (o.alive && o.k === 'jet') { n++; if (Math.hypot(o.x - s.x, o.z - s.z) < 40) close = true; } if (!close && n < 14) return 'jet'; }
+    const jetOk = s.roof || hh(0x7f4a7c15) % 100 < (GOJRA ? 12 : 6) * this.lootF;   /* v695: more players, more jetpacks (ground spots x lootF, cap x lootF) */   /* v646: Gojra has 25% fewer buildings (fewer roofs): 12 in 100 ground spots hold a jetpack there, about 9% more jetpacks than before the thinning (6.4 -> 7.0 per match); the default map keeps 6 */
+    if (jetOk) { let n = 0, close = false; for (const o of near) if (o.alive && o.k === 'jet') { n++; if (Math.hypot(o.x - s.x, o.z - s.z) < 40) close = true; } if (!close && n < Math.round(14 * this.lootF)) return 'jet'; }
     if (hh(0x51ed270b) % 100 < 9) { let close = false; for (const o of near) if (o.alive && o.k === 'jfuel' && Math.hypot(o.x - s.x, o.z - s.z) < 35) { close = true; break; } if (!close) return 'jfuel'; }
     if (hh(0x3b9d4c61) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'gas' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'gas'; }   /* v680: GAS CYLINDER (about 7 in 100 ordinary spots, never closer than 40 m to another one; picked from the spot's own position, no random number is drawn) */
     if (hh(0x2c7e91b5) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'oil' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'oil'; }   /* v681: PETROL CAN (about 7 in 100 ordinary spots, never closer than 40 m to another one; position-hash, no random number) */
@@ -1164,7 +1166,7 @@ export class CombatSim {
     // 1) the buildings
     for (let j = 0; j < bs.length; j++) {
       const b = bs[j], cand = []; for (let k = 0; k < sp.length; k++) if (bi[k] === j) cand.push(k); if (!cand.length) continue;
-      const area = b.w * b.d, fl = b.fl || 1, q = Math.min(cand.length, 1 + (area > 90 ? 1 : 0) + (area > 220 ? 1 : 0) + (fl >= 2 && area > 60 ? 1 : 0)), mine = [];
+      const area = b.w * b.d, fl = b.fl || 1, q0 = 1 + (area > 90 ? 1 : 0) + (area > 220 ? 1 : 0) + (fl >= 2 && area > 60 ? 1 : 0), q = Math.min(cand.length, Math.max(q0, Math.round(q0 * this.lootF))), mine = [];   /* v695: more players, more items in every building */
       for (let n = 0; n < q; n++) {
         const wantUp = n === q - 1 && q >= 3 && fl >= 2 && !mine.some((k) => sp[k].y !== undefined) && cand.some((k) => !taken.has(k) && sp[k].y !== undefined);
         let best = -1, bsx = -1; for (const k of cand) { if (taken.has(k)) continue; if (wantUp && sp[k].y === undefined) continue; const sc = (mine.length ? dmin(sp[k].x, sp[k].z, mine) : 5) + R() * 1.6; if (sc > bsx) { bsx = sc; best = k; } }
@@ -1174,7 +1176,7 @@ export class CombatSim {
     for (let k = 0; k < sp.length; k++) if (bi[k] < 0 && !sp[k].force && sp[k].y !== undefined && !taken.has(k)) { taken.add(k); pick.push(k); }   // 2) every watch tower cabin / roof spot that belongs to no building keeps its weapon
     // 3) outside: best candidate
     const out = []; for (let k = 0; k < sp.length; k++) if (bi[k] < 0 && !sp[k].force && sp[k].y === undefined && !taken.has(k)) out.push(k);
-    while (pick.length < LOOT_COUNT && out.length) {
+    while (pick.length < this.lootN && out.length) {
       let best = -1, bsx = -1; for (let t = 0; t < 20; t++) { const i = Math.floor(R() * out.length), k = out[i]; if (taken.has(k)) continue; const d = dmin(sp[k].x, sp[k].z, pick); if (d > bsx) { bsx = d; best = k; } }
       if (best < 0) break; taken.add(best); pick.push(best);
     }
@@ -1309,7 +1311,7 @@ export class CombatSim {
     }
     if (this.pendF) for (let i = this.pendF.length - 1; i >= 0; i--) if (this.t >= this.pendF[i].t) { const sp = this.L.spots[this.pendF[i].k]; this.pendF.splice(i, 1); const it = { k: sp.force, x: sp.x, z: sp.z, y: sp.y, spot: this.L.spots.indexOf(sp), alive: true, id: (this._id = (this._id || 0) + 1) }; this.loot.push(it); this.events.push({ k: 'lootnew', id: it.id }); }
     if (this.pend) for (let i = this.pend.length - 1; i >= 0; i--) if (this.t >= this.pend[i]) { this.pend.splice(i, 1); const it = this.spawnLoot(P0); if (it) this.events.push({ k: 'lootnew', id: it.id }); }
-    if (this.loot.length > LOOT_COUNT + 60) this.loot = this.loot.filter((it) => it.alive);   /* v629: 225 items + the fixed ones are alive from the start, so the clean-up limit is 60 above the count (it was 6, which would have rebuilt the list every tick) */
+    if (this.loot.length > this.lootN + 60) this.loot = this.loot.filter((it) => it.alive);   /* v629: 225 items + the fixed ones are alive from the start, so the clean-up limit is 60 above the count (it was 6, which would have rebuilt the list every tick) */
     if (this.droidBot) this.droidFollow(PL);
     { const A = this.bots, N = A.length;   /* v534: bots no longer stack on top of each other (in the last circle they all walked to the same spot and stood in one clump): a gentle push apart, never into a wall */
       for (let i = 0; i < N; i++) { const a = A[i]; if (!a.alive || a.droid || a.y != null) continue; for (let j = i + 1; j < N; j++) { const c = A[j]; if (!c.alive || c.droid || c.y != null) continue; const dx = c.x - a.x, dz = c.z - a.z, d2 = dx * dx + dz * dz; if (d2 >= 1.0) continue; const d = Math.sqrt(d2) || 0.01, k = (1.0 - d) * 0.5, ux = d2 < 1e-4 ? 1 : dx / d, uz = d2 < 1e-4 ? 0 : dz / d, ax = a.x - ux * k * Math.min(1, dt * 8), az = a.z - uz * k * Math.min(1, dt * 8), cx = c.x + ux * k * Math.min(1, dt * 8), cz = c.z + uz * k * Math.min(1, dt * 8); if (!hitsSolid(L, ax, az, 0.3, cmbH(ax, az) + 0.6)) { a.x = ax; a.z = az; } if (!hitsSolid(L, cx, cz, 0.3, cmbH(cx, cz) + 0.6)) { c.x = cx; c.z = cz; } } } }

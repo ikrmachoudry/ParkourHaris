@@ -234,7 +234,7 @@ function startRound(room) {
   for (const p of room.players.values()) { p.mounted = 0; p.finished = false; p.finTime = 0; p.z = 0; p.y = 0; p.x = 0; }
   room.oilM = new Map();   /* v681: the petrol-can oil lines of this match (late joiners) */
   room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
-  dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra') : new CombatHost(room.seed, bc, st, room.diff, room.botN)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
+  dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra', room.players.size) : new CombatHost(room.seed, bc, st, room.diff, room.botN, room.players.size)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
   addDroids(room);
   bcast(room, goMsg(room, meta));

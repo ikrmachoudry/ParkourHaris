@@ -6,7 +6,7 @@ let host = null;
 const post = (m) => parentPort.postMessage(m);
 parentPort.on('message', (m) => {
   try {
-    if (m.c === 'new') { host = new CombatHost(m.seed, (o) => post({ c: 'bcast', o }), (id, o) => post({ c: 'send', id, o }), m.diff, m.n); post({ c: 'ready' }); return; }
+    if (m.c === 'new') { host = new CombatHost(m.seed, (o) => post({ c: 'bcast', o }), (id, o) => post({ c: 'send', id, o }), m.diff, m.n, m.users); post({ c: 'ready' }); return; }
     if (!host) return;
     switch (m.c) {
       case 'init': host.init(m.id); break;
