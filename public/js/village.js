@@ -187,6 +187,7 @@ export function villageSolids(S, gh) {
 
 // ================================================================ ANIMALS (cows, oxen, hens): pure logic, driven by CombatSim (solo + the server of a team match)
 export const ANIMAL = { cow: { hp: 150, r: 0.8, H: 1.5, walk: 0.7, run: 3.6, fire: 24 }, hen: { hp: 18, r: 0.22, H: 0.5, walk: 0.55, run: 3.4, fire: 24 } };
+const BEAM_HALF = WHEEL.gr + 0.25;   // half the length of the ox beam (villagedraw.js L = gr * 2 + 0.5)
 export const OX_LEAD = Math.atan(0.38 / WHEEL.gr);   // v697: an ox is yoked at the SHOULDER, 0.38 m ahead of its body centre: its centre trails the beam end by this angle
 const ox = (i) => { const a = i * Math.PI, c = a - OX_LEAD; return { k: 'cow', ox: 1, mode: 'circle', cx: WHEEL.gx, cz: WHEEL.gz, cr: WHEEL.gr, ph: a, x: WHEEL.gx + Math.cos(c) * WHEEL.gr, z: WHEEL.gz + Math.sin(c) * WHEEL.gr, hx: WHEEL.gx, hz: WHEEL.gz, roam: 9 }; };
 const wd = (k, x, z, roam, b) => ({ k, mode: 'wander', x, z, hx: x, hz: z, roam, b });
@@ -206,6 +207,8 @@ const wrap = (a) => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a +=
 export function stepAnimals(list, dt, ctx) {
   let halt = false;
   if (ctx.actors && ctx.actors.length) for (const a of list) if (a.alive && a.mode === 'circle') { const K = ANIMAL[a.k], p2 = a.ph + K.walk * 0.8 / a.cr * dt - OX_LEAD; if (blockedBy(ctx.actors, a.cx + Math.cos(p2) * a.cr - Math.sin(p2) * 0.9, a.cz + Math.sin(p2) * a.cr + Math.cos(p2) * 0.9, K.r * 0.9)) halt = true; }
+  /* v701 THE BEAM: the long timber at head height (1.5 m) sweeps round the gear post; nobody can be walked through by it any more: while a player or bot is under an arm of the beam (within 0.5 m either side of it, up to 0.45 m ahead of it) or at the hub, the oxen wait and the wheel stops; it starts again when he steps clear */
+  if (!halt && ctx.actors && ctx.actors.length) { const arms = []; for (const o of list) if (o.alive && o.mode === 'circle') arms.push(o); if (arms.length) { const c = arms[0]; outer: for (const q of ctx.actors) { const dx = q.x - c.cx, dz = q.z - c.cz, r = Math.hypot(dx, dz); if (r > BEAM_HALF + 0.4) continue; if (r < 0.9) { halt = true; break; } const ang = Math.atan2(dz, dx), w = Math.min(1.2, 0.5 / r), lead = Math.min(1.2, 0.45 / r); for (const o of arms) { const d = wrap(ang - o.ph); if (d > -w && d < w + lead) { halt = true; break outer; } } } } }
   for (const a of list) {
     if (!a.alive) continue; const K = ANIMAL[a.k]; if (a.hurtT > 0) a.hurtT -= dt;
     // fire: an animal in or near a burning patch panics and runs away from it; standing IN the fire hurts (see CombatSim)
