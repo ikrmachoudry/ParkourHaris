@@ -10,6 +10,7 @@ import { buildCabin } from './planecabin.js';
 import { av } from './assetver.js';
 import { preloadAssets } from './preload.js';
 import { mkLoader } from './gltfload.js';
+import { VillageAnimals } from './villageanimals.js';   // v696: the village animals
 import { track, loadScreen } from './loading.js';
 import { makeWeaponModel } from './weaponmodels.js';
 import { silencerModel, setGunSil } from './silencer.js';   // v687
@@ -194,6 +195,7 @@ export class CombatScene {
     b.x = CMB.x + p.x; b.z = CMB.z + p.z; b.y = cmbH(p.x, p.z) + 0.05; b.vx = b.vz = b.vy = 0; b.stun = 0; b.hitCd = 0.5; R.crouch = false; R.camInit = false; R.camYaw = Math.random() * 6.28;
   }
   clear() {
+    if (this.vAn) { try { this.vAn.dispose(); } catch (e) { /* ok */ } this.vAn = null; }   // v696
     try { if (this.jet) this.jet.reset(); } catch (e) { /* ok */ } try { if (this.jet && this.jet.hud) this.jet.hud.style.display = 'none'; if (this.jet && this.jet.btn) this.jet.btn.style.display = 'none'; } catch (e) { /* ok */ }   /* v654: the JET fuel bar / button stayed on the main menu after a match (they are only hidden by the per-frame tick, which stops when the match ends) */
     try { A.ambSet(0, false); } catch (e) { /* ok */ }   // v626: wind off when the match ends
     if (this.hall) { removeSolids(this.hall.solids); this.hall.dispose(); this.hall = null; } setFlat(null); if (this.trainG) { this.group.remove(this.trainG); this.trainG = null; } if (this.tbar) { this.tbar.remove(); this.tbar = null; } if (this.tx) { this.tx.remove(); this.tx = null; } if (this.tsc) { this.tsc.remove(); this.tsc = null; } this.trainSc = null; this.stations = null; if (this.map) this.map.group.visible = true; if (this.zipG) this.zipG.visible = true; try { const mm = document.getElementById('minimap'); if (mm && this._mmD !== undefined) { mm.style.display = this._mmD; this._mmD = undefined; } } catch (e) { /* ok */ }   // v442 / v688: the hall goes, the island comes back
@@ -856,6 +858,8 @@ export class CombatScene {
       else if (this.shared && !this.over && !this.dropping && this.sim.ready && this.t > 30 && this.R.jangTeam && this.sim.bots.length && this.sim.bots.every((q) => !q.alive) && this.hp > 0 && this.deadT <= 0 && !this.down && this.otherTeamsGone()) { this.R.toast && this.R.toast('ALL BOTS ELIMINATED', 3); this.finish('', 'win'); }   // v379: a room with ONE team only (friends vs the bots): every bot dead = MISSION PASSED. With rival teams in the room the last team standing wins (bots do not count: nobody has to hunt the last bot)
     }
     if (!run && sim.bots) for (const s of sim.bots) if (!s.alive) s.dieT = (s.dieT > 0 ? s.dieT : 0) + dt;   /* v488: after the match ends the sim stops - the LAST bot froze at the start of his fall (stood in the air). Dying bots keep falling until they lie flat */
+    if (this.map && this.sim && this.sim.animals && this.sim.animals.length && (!this.vAn || this.vAn.sim !== this.sim || this.vAn.host !== this.map)) { try { if (this.vAn) this.vAn.dispose(); this.vAn = new VillageAnimals(this.map.group, this.sim, R.isTouch ? 0 : 2, this.map.village); this.vAn.host = this.map; } catch (e) { this.vAn = null; console.warn('village animals', e); } }   /* v696: the village's cows, oxen and goats (villageanimals.js) */
+    if (this.vAn) this.vAn.update(dt, R.camera.position.x - CMB.x, R.camera.position.z - CMB.z);
     this.syncLoot(); if (this.map) this.map.update(dt, R.camera.position); if (this.glass) this.glass.update(dt);
     const vb = this.viewBody();
     for (const [key, sm] of this.dsm) {   // the green smoke over dead players' boxes: gone when the last item is taken; drawn within 260 m

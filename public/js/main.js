@@ -2749,7 +2749,7 @@ async function ensureNet() {
   const net = new Net();
   net.on('joined', (m) => { app.myId = m.id; });
   net.on('cinit', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onInit) cs.sim.onInit(m); });
-  net.on('cb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.applyBots) { cs.sim.applyBots(m.b); if (m.st !== undefined) { cs.sim.srvT = m.st; cs.sim.srvAt = performance.now(); } } });
+  net.on('cb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.applyBots) { cs.sim.applyBots(m.b); if (m.an && cs.sim.applyAnimals) cs.sim.applyAnimals(m.an); if (m.st !== undefined) { cs.sim.srvT = m.st; cs.sim.srvAt = performance.now(); } } });
   net.on('ce', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onEvents) cs.sim.onEvents(m.e); });
   net.on('oil', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.oil && cs.shared) cs.oil.onNet(m); });   /* v681: a teammate / an enemy poured, lit or put down a petrol can */
   net.on('gas', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.gas && cs.shared) cs.gas.onNet(m); });   /* v680: a teammate / an enemy put down or blew up a gas cylinder */

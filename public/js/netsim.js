@@ -9,7 +9,7 @@ export class NetSim extends CombatSim {
   hello() { this.net.send({ t: 'chello' }); this.helloT = 0; }
   // ---- from the server
   onInit(m) { while (this.bots.length < (m.b || []).length) { this.bots.push(this.newBot(this.bots.length)); this.tgt.push(null); } if ((m.b || []).length) { this.bots.length = m.b.length; this.tgt.length = m.b.length; }   // v378: the server decides how many bots (by difficulty)
-    this.applyBots(m.b, true); this.loot = []; for (const a of m.l || []) this.addLoot(a); this.ready = true; }
+    this.applyBots(m.b, true); this.applyAnimals(m.an, true); this.loot = []; for (const a of m.l || []) this.addLoot(a); this.ready = true; }
   addLoot(a) { const [id, k, x, z, spot, am, al, gold, yy] = a; let it = this.loot.find((l) => l.id === id); if (!it) { it = { id }; this.loot.push(it); } Object.assign(it, { k, x, z, y: yy === null || yy === undefined ? undefined : yy, spot: -1, am: Array.isArray(am) ? { mag: am[0], res: am[1] } : undefined, alive: !!al, gold: gold | 0 }); return it; }
   applyBots(arr, snap) {
     this.lastBotsAt = this.t;
@@ -17,6 +17,13 @@ export class NetSim extends CombatSim {
       b.hp = a[3]; b.alive = !!a[4]; b.speed = a[5]; b.walk = !!a[6]; b.weapon = a[7] ? 'ak' : 'pistol'; b.id = i; b.y = a[8] == null ? null : a[8]; b.stn = a[9] | 0; b.thr = a[10] || 0; b.droid = a[11] ? 1 : 0; b.dtm = (a[11] | 0) - 1;   /* v457 INTELLIDROID */
       if (was && !b.alive) b.dieT = 0; { const pg = this.tgt[i]; let vx = 0, vz = 0; if (!snap && was && b.alive && pg && pg.at !== undefined) { const dtp = this.t - pg.at; if (dtp > 0.03 && dtp < 0.6) { vx = (a[0] - pg.rx) / dtp; vz = (a[1] - pg.rz) / dtp; if (vx * vx + vz * vz > 64) vx = vz = 0; else { vx = (pg.vx || 0) * 0.4 + vx * 0.6; vz = (pg.vz || 0) * 0.4 + vz * 0.6; } } } this.tgt[i] = { x: a[0], z: a[1], yaw: a[2], rx: a[0], rz: a[1], at: this.t, vx, vz, ex: 0 }; }   /* v512: remember the speed too: between two snapshots (10 / s) the bot keeps moving at it, so it does not step */
       if (snap || !was || Math.hypot(a[0] - b.x, a[1] - b.z) > 8) { b.x = a[0]; b.z = a[1]; b.yaw = a[2]; } }
+  }
+  /* v696 the village animals: the server runs them (fires, bullets, wandering); here they only glide to the last snapshot */
+  applyAnimals(arr, snap) {
+    if (!arr) return; this.aTgt = this.aTgt || [];
+    for (let i = 0; i < arr.length && i < this.animals.length; i++) { const q = arr[i], a = this.animals[i], was = a.alive;
+      a.hp = q[3]; a.alive = !!q[4]; a.st = q[5]; a.fl = q[6]; a.ph = q[7]; if (was && !a.alive) a.dieT = 0;
+      this.aTgt[i] = { x: q[0], z: q[1], yaw: q[2] }; if (snap || !was || Math.hypot(q[0] - a.x, q[1] - a.z) > 6) { a.x = q[0]; a.z = q[1]; a.yaw = q[2]; } }
   }
   onEvents(list, myId) {
     for (const e of list) {
@@ -27,11 +34,13 @@ export class NetSim extends CombatSim {
   }
   // ---- the scene calls these every frame / on actions (same names as CombatSim)
   tick(dt) {
-    this.t += dt; this.helloT += dt; if (!this.ready && this.helloT > 2) this.hello();
+    this.t += dt; this.helloT += dt;
+    { const f2 = Math.min(1, dt * 9); for (let i = 0; i < this.animals.length; i++) { const a = this.animals[i], g = this.aTgt && this.aTgt[i]; if (!a.alive) { a.dieT += dt; continue; } if (!g) continue; a.x += (g.x - a.x) * f2; a.z += (g.z - a.z) * f2; a.yaw += Math.atan2(Math.sin(g.yaw - a.yaw), Math.cos(g.yaw - a.yaw)) * f2; } }   // v696 if (!this.ready && this.helloT > 2) this.hello();
     const f = Math.min(1, dt * 12);
     for (let i = 0; i < this.bots.length; i++) { const b = this.bots[i], g = this.tgt[i]; if (!b.alive) { b.dieT += dt; } if (b.flash > 0) b.flash -= dt; if (!g) continue; if ((g.vx || g.vz) && g.ex < 0.3) { g.ex += dt; g.x += g.vx * dt; g.z += g.vz * dt; } b.x += (g.x - b.x) * f; b.z += (g.z - b.z) * f; b.yaw += Math.atan2(Math.sin(g.yaw - b.yaw), Math.cos(g.yaw - b.yaw)) * f; }
   }
-  hurt(b, d) { if (!b.alive) return; b.flash = 0.15; }   // only a hit marker here: hp and kills come from the server
+  hurt(b, d) { if (!b.alive) return; b.flash = 0.15; }
+  hurtAnimal() { }   // v696: animal hp and deaths come from the server too   // only a hit marker here: hp and kills come from the server
   take(px, pz, can) {
     for (const it of this.loot) { if (!it.alive || (it.nt && it.nt > this.t)) continue; if ((it.x - px) ** 2 + (it.z - pz) ** 2 < 1.8 * 1.8) { if (can && !can(it)) continue; it.alive = false; if (it.id > 0) this.net.send({ t: 'ctake', id: it.id }); return it; } }
     return null;

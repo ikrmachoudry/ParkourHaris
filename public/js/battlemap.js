@@ -12,7 +12,9 @@ import { GOJRA } from './mapid.js';
 import { GJ } from './gojra.js';   // v633: the Gojra map's park / signs
 import { av } from './assetver.js';
 import { buildWallPics } from './wallpics.js';   // v686: the gold calligraphy pictures on big walls (both Jang maps)
-import { pubgHouse, pubgBlockProps, stoneParapet } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
+import { VILLAGE_ON, VIL, villageGround } from './village.js';   // v696: the village (Gojra only)
+import { drawVillage } from './villagedraw.js';
+import { pubgHouse, pubgBlockProps, stoneParapet, propsFor as bkProps } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
 
 const H = CMB.half, SRGB = THREE.SRGBColorSpace;
 const rngS = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -103,7 +105,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     Object.assign(MATS, { pplaster: { m: std({ map: pt('plaster'), roughness: 0.95 }), uvs: 3.2 }, pbrick: { m: std({ map: pt('brick'), roughness: 0.9 }), uvs: 1.9 }, pstone: { m: std({ map: pt('stone'), roughness: 0.93 }), uvs: 2.6 }, pcrack: { m: std({ map: pt('crack'), roughness: 0.95 }), uvs: 2.8 }, proof: { m: std({ map: pt('roof'), roughness: 0.78, side: THREE.DoubleSide }), uvs: 6.5 },
       pconc: { m: std({ map: pt('conc'), roughness: 0.95 }), uvs: 3.4 }, pmetal: { m: std({ map: pt('metal'), roughness: 0.55, metalness: 0.25 }), uvs: 2.2 }, pground: { m: std({ map: pt('ground'), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), uvs: 4.2 } }); }
   const GLB_STAIRS = false;   // v608: true = draw the open wooden stairs.glb (v326) again instead of the solid steps + railings
-  const B = new Batches(MATS), meshes = [];
+  const B = new Batches(MATS), meshes = []; let vparts = null;   // v696: vparts = the village's moving parts (water wheel, ox beam)
   const placeWT = (x, y, z, ry) => {   // v578: the watch tower model with its door + stair stretched 1 m wider (every vertex right of x 0.6 moves 1 m right: the same map as MX in combat.js)
     const parts = propParts('wtower'); if (!parts) return false; _q.setFromAxisAngle(_up, ry); _m4.compose(_v3.set(x, y, z), _q, _s3.set(1, 1, 1));
     parts.forEach((pt, i) => { const g = pt.geo.clone(), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const px = p.getX(k); if (px > 0.6) p.setX(k, px + 1.0); } g.applyMatrix4(_m4); B.addRaw('glb:wtower:' + i, pt.mat, g); }); return true; };
@@ -117,7 +119,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   // ================================================================ terrain
   { const step = q === 0 ? 5 : q === 1 ? 4 : 3, half = H + 26, n = (setMeshStep(step), Math.round(2 * half / step)), vs = (n + 1) * (n + 1), pos = new Float32Array(vs * 3), col = new Float32Array(vs * 3), uv = new Float32Array(vs * 2), hh = new Float32Array(vs), cn = new Float32Array(vs);
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = -half + i * step, z = -half + j * step, k = j * (n + 1) + i; hh[k] = nodeH(i, j); pos[k * 3] = x; pos[k * 3 + 1] = hh[k]; pos[k * 3 + 2] = z; uv[k * 2] = x / 9; uv[k * 2 + 1] = z / 9; }
-    const c = new THREE.Color(), grassA = new THREE.Color('#86a043'), grassB = new THREE.Color('#a3a74d'), dry = new THREE.Color('#bdae5e'), patchC = new THREE.Color('#a78458'), sand = new THREE.Color('#bba982'), rock = new THREE.Color('#8e8778'), snow = new THREE.Color('#d9dcdf'), mud = new THREE.Color('#6a5a3e'), field = new THREE.Color('#79a143'), concC = new THREE.Color('#b9b8b0');
+    const villageDirt = new THREE.Color(), c = new THREE.Color(), grassA = new THREE.Color('#86a043'), grassB = new THREE.Color('#a3a74d'), dry = new THREE.Color('#bdae5e'), patchC = new THREE.Color('#a78458'), sand = new THREE.Color('#bba982'), rock = new THREE.Color('#8e8778'), snow = new THREE.Color('#d9dcdf'), mud = new THREE.Color('#6a5a3e'), field = new THREE.Color('#79a143'), concC = new THREE.Color('#b9b8b0');
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
       const k = j * (n + 1) + i, x = pos[k * 3], z = pos[k * 3 + 2], h = hh[k], hx = hh[j * (n + 1) + Math.min(n, i + 1)] - hh[j * (n + 1) + Math.max(0, i - 1)], hz = hh[Math.min(n, j + 1) * (n + 1) + i] - hh[Math.max(0, j - 1) * (n + 1) + i], slope = Math.hypot(hx, hz) / (2 * step);
       const f = fbm(x * 0.02 + 9, z * 0.02 + 4, 77, 3), f2 = fbm(x * 0.07, z * 0.07, 5, 2); c.copy(grassA).lerp(grassB, smooth(0.35, 0.7, f)).lerp(dry, smooth(0.55, 0.85, f2) * 0.5);
@@ -128,6 +130,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       if (h > 50) c.lerp(snow, smooth(50, 62, h) * 0.8);
       const dr = distRoad(x, z); if (dr < 2.5) c.lerp(sand, 0.25 * (1 - dr / 2.5));
       const cz0 = conc(x, z); cn[k] = cz0; if (cz0 > 0) c.lerp(concC, cz0 * (h < 0.4 ? 0 : 1)); cn[k] = h < 0.4 ? 0 : cz0;
+      if (VILLAGE_ON) { const vg = villageGround(x, z); if (vg > 0) { c.lerp(villageDirt.set('#a68a5f').multiplyScalar(0.92 + 0.2 * fbm(x * 0.3, z * 0.3, 14, 2)), vg * 0.92); cn[k] = Math.max(cn[k], vg * 0.9); } }   /* v696: the village is bare earth (the same flat-colour path the concrete uses, so the grass texture does not show through) */
       const sh = 0.92 + 0.16 * (fbm(x * 0.4, z * 0.4, 8, 2));   // a little speckle
       col[k * 3] = c.r * sh; col[k * 3 + 1] = c.g * sh; col[k * 3 + 2] = c.b * sh;
     }
@@ -217,6 +220,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       if (s.k === 'wall') B.box(wm, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, wallC, 0.04);
       else if (s.k === 'floor') B.box('wood', s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, '#8c6b48', 0.05);
       else if (s.k === 'step' && s.nd && GLB_STAIRS && propDim('stairs')) { /* v326: drawn by the stairs.glb model below (v404: if that model did not load the plain steps below are drawn instead, so stairs never vanish) */ }
+      else if (s.k === 'step' && b.vil) { B.box('pbrick', s.x0, s.y0, s.z0, s.x1, s.y1 - 0.05, s.z1, '#c58762', 0.06); B.box('pconc', s.x0 - 0.01, s.y1 - 0.07, s.z0 - 0.01, s.x1 + 0.01, s.y1, s.z1 + 0.01, '#d3c9b4', 0.03); }   /* v696: old brick stair with plastered tread edges */
       else if (s.k === 'step' && b.pub) { B.box('conc', s.x0, s.y0, s.z0, s.x1, s.y1 - 0.06, s.z1, '#cfc8ba', 0.02); B.box('wood', s.x0 - 0.01, s.y1 - 0.08, s.z0 - 0.01, s.x1 + 0.01, s.y1, s.z1 + 0.01, '#9a7048', 0.03); }   /* v647 NEW PUBG HOUSE STAIR: warm cream-painted steps with a real oak tread on each (the old one was the blue-grey block stair), white railings */
       else if (s.k === 'step') { B.box('conc', s.x0, s.y0, s.z0, s.x1, s.y1 - 0.05, s.z1, '#8993b0', 0.02); B.box('conc', s.x0 - 0.01, s.y1 - 0.07, s.z0 - 0.01, s.x1 + 0.01, s.y1, s.z1 + 0.01, '#b4bccf', 0.03); }   /* v608 (the PUBG stair picture): SOLID painted-concrete steps with a lighter tread edge (the see-through open-riser wooden model is not drawn any more: GLB_STAIRS = false) and a dark wooden handrail */   /* v264: a plaster stair body with a wooden tread on every step (the stretched all-wood blocks looked like a wall of planks) */
       else if (s.k === 'roof') { if (b.roof === 'flat') B.box('conc', s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, '#8d8b84', 0.02); else B.box(wm, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, wallC, 0.02); }   /* v542: the full slab is drawn (was a thin plate inset 0.3, which left a 0.24 m see-through gap between the wall tops and the ceiling that scopes could see through while bullets were blocked by the slab) */   /* v318: pitched roofs showed a thick concrete slab UNDER the real roof = two layers; the slab stays for collision, only a thin ceiling plate inside the walls is drawn */
@@ -244,7 +248,16 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     /* v343: banisters. Every straight flight gets a post on each tread-pair and a SLOPED handrail + a mid bar on its open sides; every opening in an upper floor gets a guard rail (the same boxes are 'rail' solids in combat.js, so what you see is what stops you) */
     { const iron = b.pub ? '#e9e7e0' : '#2a2a2e', oak = b.pub ? '#f4f2ec' : '#5b3e29', V = THREE.Vector3, up = new V(0, 0, 1);   /* v643: white railings on the PUBG-style houses */
       const bar = (x0, y0, z0, x1, y1, z1, t, col, mat) => { const d = new V(x1 - x0, y1 - y0, z1 - z0), L = d.length(); if (L < 0.02) return; const g = new THREE.BoxGeometry(t, t, L); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); B.add(mat, g, col, 0); };
-      for (const F of b.flights || []) for (let sd = 0; sd < 2; sd++) { if (!F.sd[sd]) continue;
+      /* v696 VILLAGE STAIR: a SOLID plastered banister wall that follows the flight (old Indian house stair: a brick wall with a sloped cap, not posts and rails). Same footprint as the 'rail' solids in village.js. */
+      const solidBanister = (F, sd) => {
+        const lat = sd ? F.l0 + F.sw - 0.07 : F.l0 + 0.07, nm = F.n - (F.op || 0), s0 = F.a0, s1 = F.dir > 0 ? F.a0 + nm * F.tr : F.a0 - nm * F.tr, sa = s1 >= s0 ? 1 : -1, det = F.ax === 'x' ? sa : -sa;
+        const slab = (th, yLo, up, col, mat) => { const L = Math.abs(s1 - s0), g = new THREE.BoxGeometry(L, 1, th), p = g.attributes.position;
+          for (let i = 0; i < p.count; i++) { const u = (p.getX(i) + L / 2) / L, a = s0 + (s1 - s0) * u, l = lat + p.getZ(i), top = fy + F.yb + F.stp * (u * nm + 0.5) + up, y = p.getY(i) > 0 ? top : yLo; if (F.ax === 'x') p.setXYZ(i, b.x + a, y, b.z + l); else p.setXYZ(i, b.x + l, y, b.z + a); }
+          if (det < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } }
+          g.computeVertexNormals(); B.add(mat, g, col, 0.04); };
+        slab(0.16, fy - 0.12, 0.88, b.c === '#d98a69' ? '#cf8a68' : '#e3d6bd', b.vil ? 'pbrick' : 'pplaster');
+        slab(0.26, fy + 0.5, 0.97, '#ddd3bd', 'pconc'); };
+      for (const F of b.flights || []) for (let sd = 0; sd < 2; sd++) { if (!F.sd[sd]) continue; if (F.solid) { solidBanister(F, sd); continue; }
         const lat = sd ? F.l0 + F.sw - 0.04 : F.l0 + 0.04, P = (i) => { const pa = F.dir > 0 ? F.a0 + i * F.tr : F.a0 - (i + 1) * F.tr; return pa + F.tr / 2; }, Y = (i) => fy + F.yb + (i + 1) * F.stp, pt = (a, y) => F.ax === 'x' ? [b.x + a, y, b.z + lat] : [b.x + lat, y, b.z + a];
         const nl = F.n - (F.op || 0) - 1;   /* v374: the banister stops ~1 m before the top (open exit): nl = the last railed tread */
         for (let i = 0; i <= nl; i += (i === nl - 1 ? 1 : 2)) { const [px, py, pz] = pt(P(i), Y(i)); B.box('metal', px - 0.025, py, pz - 0.025, px + 0.025, py + 0.95, pz + 0.025, iron, 0); }
@@ -601,7 +614,8 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   for (const t of L.wtowers || []) { for (const v of t.vis || []) B.box('wall', v[0], v[1], v[2], v[3], v[4], v[5], v[6], 0.03); const dm = propDim('wtower'); if (!(dm && placeWT(t.x, t.gy + t.dy, t.z, -t.rot * Math.PI / 2))) for (const sd of t.solids) { if (sd.rail) continue; B.box(sd.k === 'roof' ? 'metal' : sd.k === 'step' ? 'metal' : 'wall', sd.x0, sd.y0, sd.z0, sd.x1, sd.y1, sd.z1, sd.k === 'floor' ? '#6b5a4a' : '#7a6652', 0.03); } }
   /* v633 THE GOJRA MAP: the shop row's shutters + name boards, the mosque (dome, minarets, name), the police station board, the road-name boards and Jinnah Park's paths. Everything here is looks only; the collision is in combat.js */
   if (GOJRA) {
-    B.place = place; B.kit = placeKit;     pubgBlockProps(B, group, GJ, cmbH, cmbG, q);   // v643: jersey barriers, broken walls, sheds, tarps, power poles, dirt patches
+    B.place = place; B.kit = placeKit;     pubgBlockProps(B, group, GJ, cmbH, cmbG, q);
+    if (VILLAGE_ON) { vparts = drawVillage(B, group, cmbH, q); bkProps(B, group, VIL.bk, 9611, cmbH, cmbG, q); }   /* v696: the village (own file): walls, arcade, shed, water wheel, props, poles */   // v643: jersey barriers, broken walls, sheds, tarps, power poles, dirt patches
     const SIGN_RY = Math.PI;   /* v634: a board whose front looks north (-z): the street side of the shops */
     const mkPlane = (tex, w, h, x, y, z, ry, dbl = true) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: dbl ? THREE.DoubleSide : THREE.FrontSide })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); return m; };
     { const row = GJ_INFO.row;
@@ -812,10 +826,10 @@ const farPine = (() => { const gs = [colorize(new THREE.CylinderGeometry(0.2, 0.
     const wm = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: 0.25, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); wm.name = 'wall-text'; wm.frustumCulled = false; wm.renderOrder = 2; wm.material.side = THREE.DoubleSide; group.add(wm);
   } catch (e) { /* the wall writing is decoration only */ }
   try { const wp = buildWallPics(L, 14); group.add(wp); window.__wallPics = wp.userData.placed; } catch (e) { /* the pictures are only decoration */ }
-  return { group, update, warm, quality: q, propsOk: !!propDim('ladder'), setRange: (k) => { RK = Math.max(0.5, Math.min(1, k)); }, setFog: (d) => { FOGR = d; } };
+  return { group, update, warm, village: vparts, quality: q, propsOk: !!propDim('ladder'), setRange: (k) => { RK = Math.max(0.5, Math.min(1, k)); }, setFog: (d) => { FOGR = d; } };
 }
 // how concrete the ground is at (x, z): 1 round the buildings and in big paved patches, 0 on open meadow
-const conc = (x, z) => { if (GOJRA) return GJ.urbanAt(x, z) * (1 - GJ.grassAt(x, z)); let c = onPad(x, z, 7) ? 1 : onPad(x, z, 14) ? 0.6 : 0; const f = fbm(x * 0.013 + 40, z * 0.013 - 17, 91, 3); c = Math.max(c, smooth(0.46, 0.58, f) * 0.95 * (1 - smooth(0.2, 0.55, hillCover(x, z)))); return c * (1 - grassSite(x, z)); };   /* v631: no concrete on the old school site */
+const conc = (x, z) => { if (GOJRA) return Math.max(GJ.urbanAt(x, z) * (1 - GJ.grassAt(x, z)), VILLAGE_ON ? villageGround(x, z) : 0); let c = onPad(x, z, 7) ? 1 : onPad(x, z, 14) ? 0.6 : 0; const f = fbm(x * 0.013 + 40, z * 0.013 - 17, 91, 3); c = Math.max(c, smooth(0.46, 0.58, f) * 0.95 * (1 - smooth(0.2, 0.55, hillCover(x, z)))); return c * (1 - grassSite(x, z)); };   /* v631: no concrete on the old school site */
 const flags = [], ICONS = [];
 const urduFam = '"GameUrdu","Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
 const signTex = (txt, bg, fg, w, h, kind) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');

@@ -98,7 +98,7 @@ export function pubgHouse(b, B, q) {
     if (R() < 0.6) { const cx = mx + (rx > rz ? (R() - 0.5) * rx : 0), cz = mz + (rz >= rx ? (R() - 0.5) * rz : 0); B.box('pbrick', cx - 0.45, y0 + 0.2, cz - 0.45, cx + 0.45, hy + 1.2, cz + 0.45, '#ffd2b8', 0.04); B.box('pconc', cx - 0.6, hy + 1.2, cz - 0.6, cx + 0.6, hy + 1.35, cz + 0.6, '#9a978f', 0); }
   } else if (b.roof === 'flat') {   // ---- v650 the FLAT roof (the parapet itself is drawn in battlemap.js): a concrete coping on top of it, a water tank on a brick stand where the roof is closed
     const ph = b.roofHole ? 1.1 : 0.55, ry = y0 + ph, o2 = 0.36, X0 = b.x - hx - o2, X1 = b.x + hx + o2, Z0 = b.z - hz - o2, Z1 = b.z + hz + o2, cp = (x0, z0, x1, z1) => B.box('pconc', x0, ry, z0, x1, ry + 0.1, z1, '#d9d5c9', 0.02);
-    if (!stone) { cp(X0, Z0, X1, Z0 + 0.66); cp(X0, Z1 - 0.66, X1, Z1); cp(X0, Z0, X0 + 0.66, Z1);
+    if (!stone && !b.vil) { cp(X0, Z0, X1, Z0 + 0.66); cp(X0, Z1 - 0.66, X1, Z1); cp(X0, Z0, X0 + 0.66, Z1);
       if (b.roofHole) { cp(X1 - 0.66, Z0, X1, b.z - 2.2); cp(X1 - 0.66, b.z + 2.2, X1, Z1); } else cp(X1 - 0.66, Z0, X1, Z1); }   // v668: no coping on the stone houses
     if (b.tankAt) { const t = b.tankAt, ya = y0, g = new THREE.CylinderGeometry(0.78, 0.78, 1.25, 14); g.translate(t.x, ya + 0.9 + 0.62, t.z);
       B.box('pbrick', t.x - 0.9, ya, t.z - 0.9, t.x + 0.9, ya + 0.9, t.z + 0.9, '#d9b9a0', 0.03); B.add('trim', g, '#202327', 0);
@@ -158,7 +158,7 @@ export function pubgHouse(b, B, q) {
 
 // ---------------------------------------------------------------- the street's props, ground patches, wires
 export function pubgBlockProps(B, group, GJ, cmbH, cmbG, q) { if (GJ.ruins) ruinsDraw(B, GJ.ruins, cmbH); propsFor(B, group, GJ.block, 6431, cmbH, cmbG, q); propsFor(B, group, GJ.cine, 7919, cmbH, cmbG, q); if (GJ.street) propsFor(B, group, GJ.street, 8231, cmbH, cmbG, q); }   // v652: + the street obstacles   // v650: the street block AND Cinema Road
-function propsFor(B, group, BK, seed, cmbH, cmbG, q) {
+export function propsFor(B, group, BK, seed, cmbH, cmbG, q) {
   const R = rr(seed);
   // jersey barriers (trapezoid profile, 3 m long)
   { const prof = new THREE.Shape(); [[-0.3, 0], [0.3, 0], [0.3, 0.22], [0.13, 0.72], [0.13, 0.85], [-0.13, 0.85], [-0.13, 0.72], [-0.3, 0.22]].forEach(([u, v], i) => (i ? prof.lineTo(u, v) : prof.moveTo(u, v)));
