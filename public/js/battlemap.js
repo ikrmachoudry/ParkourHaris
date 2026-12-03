@@ -476,11 +476,11 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     for (const [file, asp, sides] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 38, WID = LEN * asp, heads = [];
+      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 48, WID = LEN * asp, heads = [];
       for (const [ox, oz] of sides) {
-        const tx0 = -oz, tz0 = ox, R0 = 263, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
+        const tx0 = -oz, tz0 = ox, R0 = H - 37, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
         let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
-        const arcAt = [0]; while (arc < LEN && r < 297.5) { const r2 = r + 0.5; arc += Math.hypot(0.5, hAt(r2, 0) - hAt(r, 0)); r = r2; arcAt.push(arc); }
+        const arcAt = [0]; while (arc < LEN && r < H - 2.5) { const r2 = r + 0.5; arc += Math.hypot(0.5, hAt(r2, 0) - hAt(r, 0)); r = r2; arcAt.push(arc); }
         const nr = arcAt.length - 1, base = pos.length / 3;
         for (let j = 0; j <= NV; j++) { const want = arcAt[nr] * j / NV; let k = 0; while (k < nr - 1 && arcAt[k + 1] < want) k++; const fr = Math.min(nr, k + (arcAt[k + 1] === arcAt[k] ? 0 : (want - arcAt[k]) / (arcAt[k + 1] - arcAt[k]))), rr = R0 + fr * 0.5;   /* v674: k stops at nr-1 (a rounding error at the top row read arcAt[nr+1] = undefined: NaN vertices) */
           for (let i = 0; i <= NU; i++) { const t = (i / NU - 0.5) * WID; pos.push(ox * rr + tx0 * t, hAt(rr, t) + 0.9 + 1.5 * Math.min(1, j / 4), oz * rr + tz0 * t); uv.push(i / NU, j / NV); } }
@@ -493,7 +493,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
       const m = new THREE.Mesh(g, mat); m.name = 'edgePhoto'; m.frustumCulled = false; m.renderOrder = 1; group.add(m);
       /* v691 THE BIG FIRE ARCH: a constant, roaring C-shaped fire (an arch that wraps over his head and opens downwards) in front of each photo. One flat quad per side, flames drawn by a small shader (flickering tongues that rise off the ring, white-yellow root, orange body, red tips), additive, no lights, no particles = one cheap draw call each */
-      { const HS = 22, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
+      { const HS = 28, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
           fragmentShader: [
             'varying vec2 vUv; uniform float t;',

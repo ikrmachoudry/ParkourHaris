@@ -129,6 +129,8 @@ export const voice = {
   // zombies (positional: vol already includes the distance, pan -1..1, and a far one is duller)
   zgroan(vol = 0.8, pan = 0, far = 0) { return play(pick(['u_zg0', 'u_zg1', 'u_zg2']), vol, rnd(0.88, 1.12), 0, pan, far > 0.3 ? 2400 + 3000 * (1 - far) : 0, 0.1); },
   zbite(vol = 0.9, pan = 0) { return play('u_zbite', vol, rnd(0.92, 1.08), 0, pan, 0, 0.05); },
+  /* v697: kind 'cow' | 'hen', mode 'idle' | 'hurt' | 'die'; vol already includes the distance, pan -1..1 */
+  animal(kind, mode, vol = 1, pan = 0) { const f = animalSfx[kind] && animalSfx[kind][mode]; if (f && vol > 0.03) f(Math.min(1.2, vol), pan); },
   zdie(vol = 0.9, pan = 0, far = 0) { return play('u_zdie', vol, rnd(0.9, 1.1), 0, pan, far > 0.3 ? 3000 : 0, 0.1); },
 };
 
@@ -176,6 +178,36 @@ export function jetSound(th, vol = 1) {
   j.g.gain.setTargetAtTime(0.5 * vol * (0.55 + 0.45 * k), t, 0.08);
 }
 export function jetBeep() { tone('square', 1480, 1480, 0.09, 0.07); tone('square', 1480, 1480, 0.09, 0.07, 0.16); }
+
+/* v697 VILLAGE ANIMAL VOICES (synthesised in the browser: no sound files to download): a cow's moo / bellow and a hen's cluck / squawk.
+   One voice = a saw wave with a pitch curve and vibrato, shaped by parallel vowel filters (formants), an amplitude envelope and an optional stereo pan. */
+function animalVoice(o) {
+  if (!ctx || !sfxG) return;
+  const t = ctx.currentTime + (o.delay || 0), d = o.dur, osc = ctx.createOscillator(), out = ctx.createGain();
+  osc.type = o.type || 'sawtooth'; osc.frequency.setValueAtTime(o.f[0][1], t);
+  for (const [k, f] of o.f) osc.frequency.linearRampToValueAtTime(f, t + d * k);
+  if (o.vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1]; l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + d + 0.05); }
+  let src = osc;
+  if (o.rough) { const ws = ctx.createWaveShaper(), c = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * o.rough); } ws.curve = c; osc.connect(ws); src = ws; }
+  for (const [fr, q, g] of o.fm) { const b = ctx.createBiquadFilter(), gg = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; gg.gain.value = g; src.connect(b); b.connect(gg); gg.connect(out); }
+  const a = o.att || 0.04; out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(Math.max(0.001, o.vol), t + a); out.gain.setValueAtTime(Math.max(0.001, o.vol), t + d * (o.hold || 0.6)); out.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  let n = out; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); out.connect(p); n = p; }
+  n.connect(sfxG); osc.start(t); osc.stop(t + d + 0.05);
+  if (o.nz && noiseBuf) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = o.nz[0]; f.Q.value = 1.2; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.nz[1], t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f); f.connect(g); g.connect(sfxG); s.start(t); s.stop(t + d + 0.05); }
+}
+const COW_FM = [[520, 6, 1], [1050, 8, 0.65], [2300, 10, 0.2]];
+const animalSfx = {
+  cow: {
+    idle: (v, p) => { const k = rnd(0.9, 1.15); animalVoice({ f: [[0, 98 * k], [0.18, 128 * k], [0.7, 120 * k], [1, 82 * k]], dur: rnd(1.1, 1.6), vol: 0.5 * v, pan: p, fm: COW_FM, vib: [5, 3.5], hold: 0.55, att: 0.12, nz: [900, 0.03 * v] }); },
+    hurt: (v, p) => { const k = rnd(0.95, 1.2); animalVoice({ f: [[0, 120 * k], [0.25, 165 * k], [1, 95 * k]], dur: 0.8, vol: 0.6 * v, pan: p, fm: [[600, 5, 1], [1250, 7, 0.7], [2400, 9, 0.25]], vib: [7, 6], hold: 0.5, att: 0.03, rough: 2.2 }); },
+    die: (v, p) => { const k = rnd(0.9, 1.05); animalVoice({ f: [[0, 150 * k], [0.2, 170 * k], [1, 52 * k]], dur: 1.9, vol: 0.75 * v, pan: p, fm: [[420, 5, 1], [900, 7, 0.8], [1800, 8, 0.2]], vib: [6, 8], hold: 0.45, att: 0.05, rough: 2.6, nz: [700, 0.05 * v] }); },
+  },
+  hen: {
+    idle: (v, p) => { const n = 2 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) animalVoice({ f: [[0, rnd(620, 760)], [1, rnd(380, 480)]], dur: 0.1, vol: 0.32 * v, pan: p, delay: i * rnd(0.13, 0.17), fm: [[1500, 4, 1], [2900, 6, 0.55]], type: 'sawtooth', att: 0.012, hold: 0.3 }); if (Math.random() < 0.5) animalVoice({ f: [[0, 560], [0.4, 820], [1, 430]], dur: 0.45, vol: 0.3 * v, pan: p, delay: n * 0.15 + 0.05, fm: [[1400, 4, 1], [2800, 6, 0.55]], vib: [14, 40], att: 0.03 }); },
+    hurt: (v, p) => { animalVoice({ f: [[0, 1000], [1, 640]], dur: 0.35, vol: 0.4 * v, pan: p, fm: [[1700, 3, 1], [900, 4, 0.6]], vib: [30, 90], att: 0.01, rough: 1.6 }); },
+    die: (v, p) => { animalVoice({ f: [[0, 1150], [0.3, 1300], [1, 480]], dur: 0.75, vol: 0.48 * v, pan: p, fm: [[1800, 3, 1], [950, 4, 0.7], [3200, 5, 0.3]], vib: [38, 120], att: 0.01, rough: 2, nz: [2200, 0.06 * v] }); },
+  },
+};
 export const sfx = {
   click() { play('ui_click', 0.7); },
   roar(big = 1) { play('boom1', 0.5, big ? 0.42 : 0.6, 0, 0, 700); },

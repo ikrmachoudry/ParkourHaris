@@ -859,7 +859,7 @@ export class CombatScene {
     }
     if (!run && sim.bots) for (const s of sim.bots) if (!s.alive) s.dieT = (s.dieT > 0 ? s.dieT : 0) + dt;   /* v488: after the match ends the sim stops - the LAST bot froze at the start of his fall (stood in the air). Dying bots keep falling until they lie flat */
     if (this.map && this.sim && this.sim.animals && this.sim.animals.length && (!this.vAn || this.vAn.sim !== this.sim || this.vAn.host !== this.map)) { try { if (this.vAn) this.vAn.dispose(); this.vAn = new VillageAnimals(this.map.group, this.sim, R.isTouch ? 0 : 2, this.map.village); this.vAn.host = this.map; } catch (e) { this.vAn = null; console.warn('village animals', e); } }   /* v696: the village's cows, oxen and goats (villageanimals.js) */
-    if (this.vAn) this.vAn.update(dt, R.camera.position.x - CMB.x, R.camera.position.z - CMB.z);
+    if (this.vAn) this.vAn.update(dt, R.camera.position.x - CMB.x, R.camera.position.z - CMB.z, (x, z) => this.panOf(x, z));
     this.syncLoot(); if (this.map) this.map.update(dt, R.camera.position); if (this.glass) this.glass.update(dt);
     const vb = this.viewBody();
     for (const [key, sm] of this.dsm) {   // the green smoke over dead players' boxes: gone when the last item is taken; drawn within 260 m

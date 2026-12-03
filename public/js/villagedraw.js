@@ -39,8 +39,12 @@ export function drawVillage(B, group, cmbH, q) {
       const hole = new THREE.Path(); hole.moveTo(-hw, spring - 0.05); hole.lineTo(hw, spring - 0.05); hole.absarc(0, spring - 0.05, hw, 0, Math.PI, false); hole.lineTo(-hw, spring - 0.05); sh.holes.push(hole);
       const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false, curveSegments: q === 0 ? 5 : 8 }); g.rotateY(-Math.PI / 2); g.translate(a.x1 - 0.1, gy, zc);   // shape x -> z, extrude -> x
       B.add('pplaster', g, '#eadfc6', 0.03);
-      box('trim', a.x0 + 0.2, gy + 1.1, zc - 0.6, a.x0 + 0.32, gy + 2.5, zc + 0.6, '#2f6fae', 0.04);   // the blue board
-      box('trim', a.x0 + 0.2, gy + 0.22, zc - 0.7, a.x0 + 0.34, gy + 1.08, zc + 0.7, '#e9e1cc', 0.03); }
+      if (i !== D.door.bay) { box('trim', a.x0 + 0.2, gy + 1.1, zc - 0.6, a.x0 + 0.32, gy + 2.5, zc + 0.6, '#2f6fae', 0.04);   // the blue board
+        box('trim', a.x0 + 0.2, gy + 0.22, zc - 0.7, a.x0 + 0.34, gy + 1.08, zc + 0.7, '#e9e1cc', 0.03); } }
+    { const dr = D.door;   // v697 THE BACK DOOR (open doorway) in the west wall: a lintel over it, a white frame and a step outside
+      box('pplaster', D.x0 - 0.3, gy + dr.h, dr.z0 - 0.1, D.x0 + 0.3, gy + D.h + 0.02, dr.z1 + 0.1, '#e8dec6', 0.02);
+      box('pconc', D.x0 - 0.3, gy - 0.3, dr.z0 - 0.12, D.x0 + 0.3, gy + dr.h, dr.z0 + 0.03, '#efe8d6', 0.02); box('pconc', D.x0 - 0.3, gy - 0.3, dr.z1 - 0.03, D.x0 + 0.3, gy + dr.h, dr.z1 + 0.12, '#efe8d6', 0.02);
+      box('pconc', D.x0 - 1.2, gy - 0.2, dr.z0 - 0.1, D.x0 - 0.2, gy + 0.1, dr.z1 + 0.1, '#cfc7b3', 0.02); }
     // the gate: two brick pillars with caps and a plastered lintel with a little pediment over the opening
     for (const zz of [D.gz0 - 0.3, D.gz1 + 0.3]) { box('pbrick', D.x1 - 0.6, gy - 0.3, zz - 0.6, D.x1 + 0.6, gy + 3.15, zz + 0.6, '#c78a64', 0.05); box('pconc', D.x1 - 0.72, gy + 3.15, zz - 0.72, D.x1 + 0.72, gy + 3.3, zz + 0.72, '#e2d9c3', 0.02); box('pconc', D.x1 - 0.5, gy + 3.3, zz - 0.5, D.x1 + 0.5, gy + 3.45, zz + 0.5, '#d8cfb8', 0.02); }
     box('pplaster', D.x1 - 0.4, gy + 3.0, D.gz0 - 0.2, D.x1 + 0.4, gy + 3.4, D.gz1 + 0.2, '#e8dcc2', 0.03);
@@ -64,6 +68,24 @@ export function drawVillage(B, group, cmbH, q) {
     box('pbrick', c[0], gy - 0.2, c[1], c[2], gy + 0.18, c[3], '#bd7d58', 0.05); box('pbrick', c[0], gy, c[1], c[2], gy + 0.62, c[1] + 0.16, '#c58660', 0.05); box('pbrick', c[0], gy, c[3] - 0.16, c[2], gy + 0.62, c[3], '#c58660', 0.05);
     box('trim', c[0] + 0.02, gy + 0.2, c[1] + 0.16, c[2] - 0.02, gy + 0.43, c[3] - 0.16, '#5b8e9b', 0.02);
     box('pbrick', c[0] - 0.1, gy + 0.6, c[1] - 0.02, c[2] + 0.1, gy + 0.68, c[1] + 0.2, '#d8cdb4', 0.02); box('pbrick', c[0] - 0.1, gy + 0.6, c[3] - 0.2, c[2] + 0.1, gy + 0.68, c[3] + 0.02, '#d8cdb4', 0.02);
+
+    // ---- v697 WATER: the buckets tip at the top of the wheel, the water falls into the channel head, runs down the channel and a plain earth ditch into a crop field (the flow only moves while the oxen turn the wheel)
+    { const wt = makeWaterTex(), wmt = new THREE.MeshBasicMaterial({ map: wt, color: '#9ccbd9' }); parts.waterTex = wt;
+      const plane = (x0, z0, x1, z1, y, k = 2) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (x1 - x0) / k); const m = new THREE.Mesh(g, wmt); m.renderOrder = 1; group.add(m); return m; };
+      plane(c[0] + 0.04, c[1] + 0.17, c[2] - 0.02, c[3] - 0.17, gy + 0.44);                    // the water in the brick channel
+      const zc = (c[1] + c[3]) / 2, xD = -222, gyD = cmbH(xD, zc);
+      for (const sz of [-1, 1]) box('pground', c[2] - 0.05, gy - 0.05, zc + sz * 0.42 - 0.13, xD, gy + 0.2, zc + sz * 0.42 + 0.13, '#8a6f4d', 0.05);   // the two earth banks of the ditch (low: you step over them)
+      plane(c[2] - 0.05, zc - 0.32, xD, zc + 0.32, gy + 0.05);                                  // the water in the ditch
+      // the crop field the ditch feeds: dark wet soil, green rows, a pool where the ditch enters
+      const fx0 = xD, fx1 = -197, fz0 = -245, fz1 = -222, fg = cmbH((fx0 + fx1) / 2, (fz0 + fz1) / 2);
+      box('pground', fx0, fg - 0.05, fz0, fx1, fg + 0.03, fz1, '#5b4631', 0.05);
+      for (let z = fz0 + 0.8; z < fz1 - 0.4; z += 1.15) box('trim', fx0 + 4.5, fg + 0.02, z - 0.28, fx1 - 0.6, fg + 0.36 + ((z * 7) % 1) * 0.08, z + 0.28, ((z * 13) % 1) < 0.5 ? '#5f9a3f' : '#6fa84a', 0.1);
+      plane(xD - 0.05, zc - 1.6, xD + 3.2, zc + 1.6, fg + 0.06, 2.4);                           // the pool where the water spreads into the field
+      // the falling drops (one Points object): spawned at the top bucket of the wheel, they arc into the channel head
+      const N = q === 0 ? 56 : 100, pos = new Float32Array(N * 3).fill(-999), dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const dm = new THREE.PointsMaterial({ color: '#d4edf7', size: 0.2, transparent: true, opacity: 1, depthWrite: false, sizeAttenuation: true });
+      const pts = new THREE.Points(dg, dm); pts.frustumCulled = false; pts.renderOrder = 2; group.add(pts);
+      parts.drops = { pts, pos, N, vx: new Float32Array(N), vy: new Float32Array(N), vz: new Float32Array(N), live: new Uint8Array(N), acc: 0, i: 0, yEnd: gy + 0.46, c0: c[0], zc: (c[1] + c[3]) / 2, R: W.R, wx: W.x, wy: hy, wz: W.z }; }
     const e = W.eng; box('pconc', e[0] - 0.75, gy - 0.1, e[1] - 0.55, e[0] + 0.75, gy + 0.25, e[1] + 0.55, '#a8a396', 0.03); box('metal', e[0] - 0.5, gy + 0.25, e[1] - 0.28, e[0] + 0.35, gy + 0.95, e[1] + 0.28, '#3f7650', 0.04);
     box('metal', e[0] + 0.35, gy + 0.3, e[1] - 0.2, e[0] + 0.58, gy + 0.78, e[1] + 0.2, '#2c2e30', 0.02); box('metal', e[0] - 0.62, gy + 0.9, e[1] - 0.05, e[0] - 0.5, gy + 1.5, e[1] + 0.05, '#2a2a2c', 0.02);
     for (const sz of [-1, 1]) { const g = new THREE.CylinderGeometry(0.46, 0.46, 0.07, 14); g.rotateX(Math.PI / 2); g.translate(e[0] + 0.7, gy + 0.62, e[1] + sz * 0.3); B.add('metal', g, '#26282b', 0); }
@@ -85,10 +107,9 @@ export function drawVillage(B, group, cmbH, q) {
     // the ox beam: a long timber turned about the gear post (the two oxen pull it round), with a crown gear on the post
     const bg = new THREE.Group(); bg.position.set(W.gx, cmbH(W.gx, W.gz), W.gz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.7, 8), wm); post.position.y = 0.85; bg.add(post);
-    const beamG = new THREE.Group(); const L = W.gr * 2 + 1.1;
-    const bm2 = new THREE.Mesh(new THREE.BoxGeometry(L, 0.15, 0.15), wm); bm2.position.y = 1.55; beamG.add(bm2);
+    const beamG = new THREE.Group(); const L = W.gr * 2 + 0.5;   // v697: each end rests ON the yoke of an ox (villageanimals.js puts the neck frame under it): beam centre 1.50 m, ends at the oxen's shoulders
+    const bm2 = new THREE.Mesh(new THREE.BoxGeometry(L, 0.15, 0.15), wm); bm2.position.y = 1.5; beamG.add(bm2);
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.14, 14), wm); crown.position.y = 1.0; beamG.add(crown);
-    for (const s of [-1, 1]) { const yk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.2), wm); yk.position.set(s * (W.gr - 0.2), 1.52, 0); beamG.add(yk); }   // the yokes across the oxen's necks
     bg.add(beamG); group.add(bg); parts.beam = beamG; }
 
   // ---------------------------------------------------------------- yard props: straw heaps, cots (charpai), wood piles, hand pumps
@@ -105,6 +126,13 @@ export function drawVillage(B, group, cmbH, q) {
   return parts;
 }
 
+function makeWaterTex() {   // a small tiling texture of blue water with pale streaks; the texture offset is scrolled to make it flow
+  let tx = null; try { if (typeof document !== 'undefined') { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 32; const c = cv.getContext('2d'); c.fillStyle = '#4a8fa8'; c.fillRect(0, 0, 128, 32);
+    for (let i = 0; i < 26; i++) { const x = (i * 53) % 128, y = (i * 29) % 32, w = 14 + (i * 7) % 22; c.fillStyle = i % 3 ? 'rgba(210,238,248,0.38)' : 'rgba(30,80,110,0.28)'; c.beginPath(); c.ellipse(x, y, w / 2, 1.6, 0, 0, 6.2832); c.fill(); if (x + w / 2 > 128) { c.beginPath(); c.ellipse(x - 128, y, w / 2, 1.6, 0, 0, 6.2832); c.fill(); } }
+    tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; } } catch (e) { tx = null; }
+  return tx;
+}
+
 function mergeG(list) {   // merge plain geometries (position + normal + uv) into one
   let n = 0, ni = 0; for (const g of list) { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array(ni); let o = 0, oi = 0;
@@ -113,7 +141,18 @@ function mergeG(list) {   // merge plain geometries (position + normal + uv) int
 }
 
 /* every frame: turn the wheel with the oxen. ph = the phase (radians) of the first ox round the gear post (the sim only advances it while the oxen are working: scared or dead oxen stop the wheel). */
-export function updateVillageParts(parts, ph) {
+export function updateVillageParts(parts, ph, dt = 0.016) {
   if (!parts || !parts.wheel) return; const w = parts.wheel; w.rotation.z = -ph * 0.55; for (const b of parts.buckets) b.m.rotation.z = -w.rotation.z;   // hanging buckets stay upright
   if (parts.beam) parts.beam.rotation.y = -ph;
+  const run = Math.abs(ph - (parts.lastPh === undefined ? ph : parts.lastPh)) > 1e-5; parts.lastPh = ph; parts.idle = run ? 0 : (parts.idle || 0) + dt;
+  const flow = parts.idle < 1.5;   // the water keeps coming for a moment after the oxen stop, then it stops
+  if (parts.waterTex && flow) parts.waterTex.offset.x -= dt * 0.55;
+  const D = parts.drops; if (!D) return; const P = D.pos;
+  if (flow && dt > 0) {   // spawn from the bucket that is highest on the wheel
+    D.acc += dt * 60; let top = null, ts = -2; for (const b of parts.buckets) { const th = b.a + w.rotation.z, sn = Math.sin(th); if (sn > ts) { ts = sn; top = th; } }
+    while (D.acc >= 1 && top !== null) { D.acc -= 1; const k = D.i; D.i = (D.i + 1) % D.N; const x = D.wx + Math.cos(top) * (D.R + 0.05) + (Math.random() - 0.5) * 0.1, y = D.wy + Math.sin(top) * (D.R + 0.05) - 0.2, tx = D.c0 + 0.15 + Math.random() * 0.8, T = Math.sqrt(2 * Math.max(0.2, y - D.yEnd) / 9.8);
+      P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = D.zc + (Math.random() - 0.5) * 0.45; D.vx[k] = (tx - x) / T; D.vy[k] = 0; D.vz[k] = 0; D.live[k] = 1; }
+  }
+  for (let k = 0; k < D.N; k++) { if (!D.live[k]) continue; D.vy[k] -= 9.8 * dt; P[k * 3] += D.vx[k] * dt; P[k * 3 + 1] += D.vy[k] * dt; P[k * 3 + 2] += D.vz[k] * dt; if (P[k * 3 + 1] < D.yEnd) { D.live[k] = 0; P[k * 3 + 1] = -999; } }
+  D.pts.geometry.attributes.position.needsUpdate = true;
 }

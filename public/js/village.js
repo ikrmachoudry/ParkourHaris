@@ -18,7 +18,7 @@ const LH = 2.1;                                    // half width of a village la
 const YARD = 3.6, WALLOFF = 3.5;                   // yard depth in front of a house, wall distance from the lane centre line
 
 // ---------------------------------------------------------------- special sites
-const DERA = { x0: -334, z0: -246, x1: -300, z1: -224, gz0: -237, gz1: -233, h: 2.3, arc: { x0: -334, x1: -327.4, z0: -243.4, z1: -226.6, n: 8, ph: 3.2 }, tree: [-314, -235.5] };
+const DERA = { x0: -334, z0: -246, x1: -300, z1: -224, gz0: -237, gz1: -233, h: 2.3, arc: { x0: -334, x1: -327.4, z0: -243.4, z1: -226.6, n: 8, ph: 3.2 }, tree: [-314, -235.5], door: { z0: -234.8, z1: -233.1, h: 2.15, bay: 4 } };   /* v697: the BACK DOOR in the west wall behind the arcade (the blue board of that bay is left out) */
 const WHEEL = { x: -262, z: -233.5, R: 1.95, hy: 2.55, chan: [-259.4, -234.0, -245.5, -233.0], gx: -254.5, gz: -239.5, gr: 3.6, eng: [-266.8, -231.2] };
 const SHED = { x0: -264, z0: -267, x1: -246, z1: -258.5, roofZ: -262.5, h: 2.7, gate: [-257.5, -253.5] };
 const SITES = [   // rectangles nothing else may stand in [x0, z0, x1, z1]
@@ -70,7 +70,7 @@ for (const h of houses) {
 }
 // the long arched-wall compound ("dera") with the gate: the lane side wall is painted like the lane photo
 const dw = [], T2 = 0.2, D = DERA;
-dw.push([D.x0, D.z0 - T2, D.x1, D.z0 + T2, D.h, 3], [D.x0, D.z1 - T2, D.x1, D.z1 + T2, D.h, 4], [D.x0 - T2, D.z0, D.x0 + T2, D.z1, D.h, 4], [D.x1 - T2, D.z0, D.x1 + T2, D.gz0 - 0.55, D.h, 4], [D.x1 - T2, D.gz1 + 0.55, D.x1 + T2, D.z1, D.h, 4]);
+dw.push([D.x0, D.z0 - T2, D.x1, D.z0 + T2, D.h, 3], [D.x0, D.z1 - T2, D.x1, D.z1 + T2, D.h, 4], [D.x0 - T2, D.z0, D.x0 + T2, D.door.z0, D.h, 4], [D.x0 - T2, D.door.z1, D.x0 + T2, D.z1, D.h, 4], [D.x1 - T2, D.z0, D.x1 + T2, D.gz0 - 0.55, D.h, 4], [D.x1 - T2, D.gz1 + 0.55, D.x1 + T2, D.z1, D.h, 4]);
 export const VIL_DWALLS = dw;
 // the cattle shed: back + side walls (2.7 m) and a low front wall with a gate gap
 const sw = [], S = SHED;
@@ -157,6 +157,7 @@ export function villageSolids(S, gh) {
   const wallS = (w) => { const g = gh((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); S(w[0], w[1], w[2], w[3], g - 0.5, g + w[4], w[4] <= 1.3, 'prop'); };
   for (const w of VIL_WALLS) wallS(w); for (const w of VIL_DWALLS) wallS(w); for (const w of VIL_SWALLS) wallS(w);
   const D = DERA, a = D.arc, g0 = gh(D.x1, D.gz0);
+  { const dr = D.door, gd = gh(D.x0, (dr.z0 + dr.z1) / 2); S(D.x0 - 0.2, dr.z0, D.x0 + 0.2, dr.z1, gd + dr.h, gd + D.h, false, 'prop'); }   // v697: the lintel over the back door (walk-through below it)
   for (const zz of [D.gz0 - 0.3, D.gz1 + 0.3]) S(D.x1 - 0.6, zz - 0.6, D.x1 + 0.6, zz + 0.6, g0 - 0.5, g0 + 3.2, false, 'prop');   // the two brick gate pillars
   { const pitch = (a.z1 - a.z0) / a.n, gy = gh((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2);   // the arcade: a pillar between every two arches and a roof slab on top
     for (let i = 0; i <= a.n; i++) { const pz = a.z0 + i * pitch; S(a.x1 - 0.7, pz - 0.35, a.x1, pz + 0.35, gy - 0.5, gy + a.ph, false, 'prop'); }
@@ -176,15 +177,16 @@ export function villageSolids(S, gh) {
   for (const [x0, z0, x1, z1, h] of props.troughs) { const g = gh((x0 + x1) / 2, (z0 + z1) / 2); S(x0, z0, x1, z1, g - 0.5, g + h, true, 'prop'); }
 }
 
-// ================================================================ ANIMALS (cows, oxen, goats): pure logic, driven by CombatSim (solo + the server of a team match)
-export const ANIMAL = { cow: { hp: 150, r: 0.8, H: 1.5, walk: 0.7, run: 3.6, fire: 24 }, goat: { hp: 45, r: 0.45, H: 0.95, walk: 0.9, run: 4.4, fire: 24 } };
-const ox = (i) => { const a = i * Math.PI; return { k: 'cow', ox: 1, mode: 'circle', cx: WHEEL.gx, cz: WHEEL.gz, cr: WHEEL.gr, ph: a, x: WHEEL.gx + Math.cos(a) * WHEEL.gr, z: WHEEL.gz + Math.sin(a) * WHEEL.gr, hx: WHEEL.gx, hz: WHEEL.gz, roam: 9 }; };
+// ================================================================ ANIMALS (cows, oxen, hens): pure logic, driven by CombatSim (solo + the server of a team match)
+export const ANIMAL = { cow: { hp: 150, r: 0.8, H: 1.5, walk: 0.7, run: 3.6, fire: 24 }, hen: { hp: 18, r: 0.22, H: 0.5, walk: 0.55, run: 3.4, fire: 24 } };
+export const OX_LEAD = Math.atan(0.38 / WHEEL.gr);   // v697: an ox is yoked at the SHOULDER, 0.38 m ahead of its body centre: its centre trails the beam end by this angle
+const ox = (i) => { const a = i * Math.PI, c = a - OX_LEAD; return { k: 'cow', ox: 1, mode: 'circle', cx: WHEEL.gx, cz: WHEEL.gz, cr: WHEEL.gr, ph: a, x: WHEEL.gx + Math.cos(c) * WHEEL.gr, z: WHEEL.gz + Math.sin(c) * WHEEL.gr, hx: WHEEL.gx, hz: WHEEL.gz, roam: 9 }; };
 const wd = (k, x, z, roam, b) => ({ k, mode: 'wander', x, z, hx: x, hz: z, roam, b });
 const SB = [SHED.x0 + 1.4, SHED.z0 + 1.2, SHED.x1 - 1.4, SHED.z1 - 0.9], VB = [XA + 4, ZN + 2, XB - 3, ZE - 6];
 const AN_SPEC = [ox(0), ox(1),
   wd('cow', -259, -264.2, 3, SB), wd('cow', -255, -262, 3, SB), wd('cow', -251, -264.5, 3, SB), wd('cow', -253.5, -260.6, 3, SB),   // four in the cattle shed
   wd('cow', -300, -270, 15, VB), wd('cow', -270, -282, 14, VB), wd('cow', -318, -300, 13, VB),
-  wd('goat', -320, -264.5, 9, VB), wd('goat', -318.5, -266, 9, VB), wd('goat', -308, -292, 9, VB), wd('goat', -264, -290, 9, VB), wd('goat', -262, -291.5, 9, VB), wd('goat', -296, -280, 9, VB), wd('goat', -326, -299, 9, VB),
+  wd('hen', -320, -264.5, 6, VB), wd('hen', -318.5, -266, 6, VB), wd('hen', -317, -263.5, 6, VB), wd('hen', -308, -292, 7, VB), wd('hen', -306.5, -293.5, 7, VB), wd('hen', -264, -290, 6, VB), wd('hen', -262, -291.5, 6, VB), wd('hen', -296, -280, 7, VB), wd('hen', -326, -299, 6, VB), wd('hen', -283, -262, 6, VB),
 ];
 export function makeAnimals(seed) {
   if (!VILLAGE_ON) return [];
@@ -194,6 +196,8 @@ export function makeAnimals(seed) {
 const wrap = (a) => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
 /* ctx: { rnd, fires, step(o, dx, dz, r), free(x, z, r) }; one animal per call is cheap: 17 animals */
 export function stepAnimals(list, dt, ctx) {
+  let halt = false;
+  if (ctx.actors && ctx.actors.length) for (const a of list) if (a.alive && a.mode === 'circle') { const K = ANIMAL[a.k], p2 = a.ph + K.walk * 0.8 / a.cr * dt - OX_LEAD; if (blockedBy(ctx.actors, a.cx + Math.cos(p2) * a.cr - Math.sin(p2) * 0.9, a.cz + Math.sin(p2) * a.cr + Math.cos(p2) * 0.9, K.r * 0.9)) halt = true; }
   for (const a of list) {
     if (!a.alive) continue; const K = ANIMAL[a.k]; if (a.hurtT > 0) a.hurtT -= dt;
     // fire: an animal in or near a burning patch panics and runs away from it; standing IN the fire hurts (see CombatSim)
@@ -204,23 +208,35 @@ export function stepAnimals(list, dt, ctx) {
     }
     if (a.flee > 0) {   // panic run
       a.flee -= dt; const l = Math.hypot(a.fx, a.fz) || 1, ty = Math.atan2(a.fx / l, a.fz / l); a.yaw += wrap(ty - a.yaw) * Math.min(1, dt * 6); a.st = 3;
-      const sp = K.run * dt, nx = a.x, nz = a.z; ctx.step(a, Math.sin(a.yaw) * sp, Math.cos(a.yaw) * sp, K.r * 0.7);
+      const sp = K.run * dt, nx = a.x, nz = a.z; ctx.step(a, Math.sin(a.yaw) * sp, Math.cos(a.yaw) * sp, K.r);
       if (Math.hypot(a.x - nx, a.z - nz) < sp * 0.3) { a.fx = -a.fx + (ctx.rnd() - 0.5); a.fz = -a.fz + (ctx.rnd() - 0.5); }
       clampTo(a, VB); continue;
     }
     if (a.mode === 'circle') {   // the oxen walk round the gear post turning the wheel
-      const w = K.walk * 0.8 / a.cr; a.ph += w * dt; const nx = a.cx + Math.cos(a.ph) * a.cr, nz = a.cz + Math.sin(a.ph) * a.cr; a.yaw = Math.atan2(-Math.sin(a.ph) * 1, Math.cos(a.ph)); a.x = nx; a.z = nz; a.st = 1; continue;
+      const w = K.walk * 0.8 / a.cr, p2 = a.ph + w * dt - OX_LEAD, nx = a.cx + Math.cos(p2) * a.cr, nz = a.cz + Math.sin(p2) * a.cr;
+      if (halt) { a.st = 0; continue; }   // v697: somebody stands in the way of an ox: BOTH oxen wait (the wheel stops) instead of walking through him
+      a.ph += w * dt; a.yaw = Math.atan2(-Math.sin(p2), Math.cos(p2)); a.x = nx; a.z = nz; a.st = 1; continue;
     }
     // wander: stand / graze for a while, then walk to a nearby spot of the village (never leaves it)
     a.t -= dt;
     if (a.st === 1) {
       const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
       if (d < 0.5 || (a.tt -= dt) <= 0) { a.st = 0; a.t = 2 + ctx.rnd() * 6; }
-      else { const ty = Math.atan2(dx, dz); a.yaw += wrap(ty - a.yaw) * Math.min(1, dt * 2.4); const sp = K.walk * dt, ox2 = a.x, oz2 = a.z; ctx.step(a, Math.sin(a.yaw) * sp, Math.cos(a.yaw) * sp, K.r * 0.7); a.pt += dt; if (a.pt > 1.2) { if (Math.hypot(a.x - a.px, a.z - a.pz) < 0.35) { a.st = 0; a.t = 1 + ctx.rnd() * 2; } a.px = a.x; a.pz = a.z; a.pt = 0; } void ox2; void oz2; }
+      else { const ty = Math.atan2(dx, dz); a.yaw += wrap(ty - a.yaw) * Math.min(1, dt * 2.4); const sp = K.walk * dt, ox2 = a.x, oz2 = a.z; ctx.step(a, Math.sin(a.yaw) * sp, Math.cos(a.yaw) * sp, K.r); a.pt += dt; if (a.pt > 1.2) { if (Math.hypot(a.x - a.px, a.z - a.pz) < 0.35) { a.st = 0; a.t = 1 + ctx.rnd() * 2; } a.px = a.x; a.pz = a.z; a.pt = 0; } void ox2; void oz2; }
     } else if (a.t <= 0) {
       if (ctx.rnd() < 0.45) { a.st = a.st === 2 ? 0 : 2; a.t = a.st === 2 ? 4 + ctx.rnd() * 6 : 1.5 + ctx.rnd() * 3; }
       else { const ang = ctx.rnd() * 6.2832, dd = 2 + ctx.rnd() * a.roam, tx = a.hx + Math.cos(ang) * dd, tz = a.hz + Math.sin(ang) * dd, b = a.b; if (tx > b[0] && tx < b[2] && tz > b[1] && tz < b[3] && ctx.free(tx, tz, K.r)) { a.tx = tx; a.tz = tz; a.st = 1; a.tt = 14; a.pt = 0; a.px = a.x; a.pz = a.z; } else a.t = 0.6; }
     }
+    clampTo(a, a.b);
+  }
+}
+const blockedBy = (actors, x, z, r) => { for (const q of actors) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (r + 0.4) ** 2) return true; return false; };
+/* v697: nobody clips into anybody: an animal is pushed out of every player / bot that touches it (through the walls' collision), and out of the other animals; the oxen are on rails and only wait */
+export function separateAnimals(list, actors, ctx) {
+  for (const a of list) {
+    if (!a.alive || a.mode === 'circle') continue; const K = ANIMAL[a.k];
+    if (actors) for (const q of actors) { const dx = a.x - q.x, dz = a.z - q.z, d = Math.hypot(dx, dz), m = K.r * 0.85 + 0.4; if (d < m) { const push = Math.min(0.6, m - d + 0.02), l = d || 1; ctx.step(a, (d ? dx / l : 1) * push, (d ? dz / l : 0) * push, K.r * 0.85); } }
+    for (const b of list) { if (b === a || !b.alive) continue; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), m = K.r * 0.85 + ANIMAL[b.k].r * 0.85; if (d < m) { const push = Math.min(0.3, (m - d) * (b.mode === 'circle' ? 1 : 0.5) + 0.01), l = d || 1; ctx.step(a, (d ? dx / l : 1) * push, (d ? dz / l : 0) * push, K.r * 0.85); } }
     clampTo(a, a.b);
   }
 }
