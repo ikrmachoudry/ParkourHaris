@@ -1,5 +1,5 @@
 // Parkour Haris - main: renderer, menus, lobby, race session, HUD, input, networking glue.
-import { initCrashLog } from './crashlog.js';
+import { initCrashLog, crashEv } from './crashlog.js';
 import './keybinds.js';   // v632: rebindable keys (capture-phase layer in front of the game's key handlers)
 import { FireSmokeFX } from './fire.js';
 import { potatoize } from './potato.js';
@@ -111,7 +111,7 @@ const LOW0 = (() => { try { return localStorage.getItem('ph_low') === '1'; } cat
   if (!renderer) {
     let again = false; try { again = sessionStorage.getItem('ph_glretry') !== '1'; if (again) sessionStorage.setItem('ph_glretry', '1'); } catch { /* ignore */ }
     const lp = document.querySelector('#loader p'); if (lp) lp.textContent = again ? 'Starting 3D graphics again...' : 'Your phone refused to start 3D graphics (usually low memory). Close other tabs and apps, then reload.';
-    if (again) setTimeout(() => location.reload(), 900);
+    if (again) { try { const a = JSON.parse(localStorage.getItem('ph_ev') || '[]'); a.push({ t: Date.now(), n: 'reload-gl', h: false, i: '' }); localStorage.setItem('ph_ev', JSON.stringify(a.slice(-10))); } catch { /* ignore */ } setTimeout(() => location.reload(), 900); }
     window.__glFail = true; throw le;
   } else { try { sessionStorage.removeItem('ph_glretry'); } catch { /* ignore */ } }
 }
@@ -2539,7 +2539,7 @@ function musicBtn(name) {
 let toastTimer = 0;
 /* v471: dropping a pin shows only a small flag at the top (no sentence in the middle of the screen) */
 function pinFlag(txt) { let el = document.getElementById('pinflag'); if (!el) { el = document.createElement('div'); el.id = 'pinflag'; el.style.cssText = 'position:fixed;left:calc(50% + 72px);top:calc(max(env(safe-area-inset-top),0px) + 74px);z-index:3;pointer-events:none;font:800 13px/1 system-ui,sans-serif;color:#fff;background:rgba(20,24,34,.35);border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:3px 8px;opacity:0;transition:opacity .2s;text-shadow:0 1px 2px #000;white-space:nowrap'; document.body.appendChild(el); } el.textContent = txt; el.style.opacity = '1'; clearTimeout(pinFlag.t); pinFlag.t = setTimeout(() => { el.style.opacity = '0'; }, 2200); }
-function gtoast(msg) { const el = $('toast-global'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200); }
+function gtoast(msg) { const el = $('toast-global'); el.textContent = msg; try { const vb = document.getElementById('ver-bar'); el.style.setProperty('--tg-lift', vb ? (vb.offsetHeight + 8) + 'px' : '0px'); } catch (e) { /* ignore */ } el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), Math.max(3200, Math.min(7000, 1800 + String(msg).length * 55))); }   // v715: longer messages stay up longer; the toast lifts under the NEW VERSION bar
 
 // ---- zombie skin toggle (looks only; the other players see it too)
 function setZomBtn() { const b = $('b-zom'); if (b) b.textContent = 'ZOMBIE SKIN: ' + (app.zom ? 'ON' : 'OFF'); }
@@ -2809,7 +2809,7 @@ async function ensureNet() {
   { let wake = null; const take = async () => { try { if (navigator.wakeLock && race && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { wake = null; } };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) take(); });
     setInterval(() => { if (race) take(); else if (wake) { try { wake.release(); } catch { /* noop */ } wake = null; } }, 3000); }
-  net.on('close', () => { voiceStop(); gtoast('Disconnected from server'); if (race) { race.destroy(); race = null; } app.room = null; exitLock(); stage.setTitle(); show('title'); });
+  net.on('close', () => { crashEv('ws-close', race ? (race.jang ? 'in a Jang match' : 'in a match') : app.screen); voiceStop(); gtoast('Disconnected from server'); if (race) { race.destroy(); race = null; } app.room = null; exitLock(); stage.setTitle(); show('title'); });
   await net.connect();
   app.net = net; voice = new Voice(net); voice.onChange = voiceUI;
   return net;
@@ -3402,7 +3402,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v714'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v715'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
@@ -3500,7 +3500,7 @@ try { if ((IS_ANDROID || IS_IOS) && 'serviceWorker' in navigator) window.addEven
 // v560: a page that is older than the live game (a long-open tab, a friend who has not reloaded) shows a small "NEW VERSION - TAP TO UPDATE" bar; on the title screen it simply reloads. It never reloads by itself in a lobby or a match.
 (() => {
   const bd = document.querySelector('.verbadge'), mine = bd ? (/v\d+/.exec(bd.textContent) || [])[0] : ''; if (!mine) return; let bn = null;
-  const show = (v) => { try { if (app.screen === 'title' && !race) { location.reload(); return; } if (bn) { bn.textContent = 'NEW VERSION ' + v + ' - TAP TO UPDATE'; return; } bn = document.createElement('div'); bn.textContent = 'NEW VERSION ' + v + ' - TAP TO UPDATE'; bn.style.cssText = 'position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(14,116,144,.92);color:#fff;font:800 10px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;touch-action:manipulation;white-space:nowrap'; bn.onclick = () => location.reload(); document.body.appendChild(bn); } catch (e) { /* never break the game */ } };
+  const show = (v) => { try { if (app.screen === 'title' && !race && !loadScreen.visible) { crashEv('reload-ver', mine + '>' + v); location.reload(); return; }   /* v715: never reload while a game is loading (PLAY was tapped, the loading screen is up but there is no 'race' yet: it used to restart the load from the beginning) */ if (bn) { bn.textContent = 'NEW VERSION ' + v + ' - TAP TO UPDATE'; return; } bn = document.createElement('div'); bn.id = 'ver-bar'; bn.textContent = 'NEW VERSION ' + v + ' - TAP TO UPDATE'; bn.style.cssText = 'position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(14,116,144,.92);color:#fff;font:800 10px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;touch-action:manipulation;white-space:nowrap'; bn.onclick = () => location.reload(); document.body.appendChild(bn); } catch (e) { /* never break the game */ } };
   const ask = async () => { try { const r = await fetch('/api/ver', { cache: 'no-store' }), j = await r.json(); if (j && j.v && j.v !== mine) show(j.v); } catch (e) { /* offline */ } };
   setInterval(ask, 45000); document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
 })();

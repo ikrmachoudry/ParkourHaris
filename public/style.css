@@ -630,7 +630,10 @@ body.scoped #scope-zoom { display: flex; }
 /* mission banners: small and calm (no giant bold text over the game) */
 #m-big { margin-top: 8vh; font-size: clamp(18px, 3.4vmin, 28px) !important; font-weight: 700; letter-spacing: .5px; text-shadow: 0 1px 3px rgba(0,0,0,.8) !important; -webkit-text-stroke: 0 !important; }
 #m-sub { font-size: clamp(11px, 1.9vmin, 14px) !important; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9) !important; opacity: .92; }
-#toast-global { font-size: 14px !important; padding: 7px 14px !important; }
+/* v715: the top warning is bigger (phones + laptops) and sits in the free band between the top-left BACK/LEAVE and the top-right fullscreen/settings buttons; on narrow phones it drops below that button row. It lifts under the NEW VERSION bar when that is showing. Long text wraps instead of running under buttons. */
+#toast-global { position: fixed !important; top: calc(max(8px, env(safe-area-inset-top)) + var(--tg-lift, 0px)) !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; box-sizing: border-box; width: max-content; max-width: min(640px, calc(100vw - 2 * max(150px, env(safe-area-inset-left) + 130px))) !important; font-size: clamp(17px, 1.6vw + 9px, 26px) !important; line-height: 1.25; font-weight: 700; padding: 11px 20px !important; border-radius: 16px; z-index: 9990 !important; overflow-wrap: anywhere; }
+@media (max-width: 700px), (max-height: 420px) and (max-width: 760px) { #toast-global { top: calc(max(8px, env(safe-area-inset-top)) + 58px + var(--tg-lift, 0px)) !important; max-width: calc(100vw - 24px) !important; } }
+body.in-lobby #toast-global { top: calc(max(8px, env(safe-area-inset-top)) + 58px + var(--tg-lift, 0px)) !important; max-width: min(640px, calc(100vw - 24px)) !important; }
 
 /* the big map: a normal visible cursor (the game hides it while the mouse is captured) */
 body.big-map, body.big-map #bigmap-wrap, body.big-map #bigmap { cursor: grab !important; }

@@ -1253,7 +1253,8 @@ export class CombatSim {
     if (b.rvCd > 0) b.rvCd -= dt;
     let M = null; for (const q of PL) if (q.dn && q.tm === b.dtm) { M = q; break; }
     if (!M || b.y != null || b.cl || b.pendN || b.retT > 0 || b.hurtT > 0) { b.rvP = 0; b.rv = 0; b.rvT = 0; return false; }
-    const R2 = 38 * 38; for (const q of PL) if (q.tm !== b.dtm && q.alive && (q.x - b.x) ** 2 + (q.z - b.z) ** 2 < R2) { b.rvP = 0; b.rv = 0; return false; }
+    const rr = (b.rvP || 0) > 0.5 ? 14 : 26, R2 = rr * rr;   /* v715: the droid gave up whenever any bot or enemy was within 38 m (nearly always in a busy team-up match, so it never revived anybody); now it stays away only from enemies within 26 m, and once it kneels beside you it carries on unless one is within 14 m */
+    for (const q of PL) if (q.tm !== b.dtm && q.alive && (q.x - b.x) ** 2 + (q.z - b.z) ** 2 < R2) { b.rvP = 0; b.rv = 0; return false; }
     for (const e of this.bots) if (e !== b && !e.droid && e.alive && (e.x - b.x) ** 2 + (e.z - b.z) ** 2 < R2) { b.rvP = 0; b.rv = 0; return false; }
     const L = this.L, dx = M.x - b.x, dz = M.z - b.z, d = Math.hypot(dx, dz) || 1;
     if (b.rvCd > 0) { b.speed = 0; b.stn = 1; return true; }
