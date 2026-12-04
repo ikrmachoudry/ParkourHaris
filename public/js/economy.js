@@ -57,7 +57,8 @@ export class Wallet {
   reserve(w) { if (this.kit) return 999; return this.w.ammo[w] || 0; }
   // fire one round; false when the magazine is empty
   shoot(w) { if (this.kit) return true; if ((this.w.mag[w] || 0) <= 0) return false; this.w.mag[w]--; save(); return true; }
-  reload(w) { const W = WEAPONS[w]; if (!W || W.melee || W.grenade) return false; const need = W.mag - (this.w.mag[w] || 0), take = Math.min(need, this.w.ammo[w] || 0); if (take <= 0) return false; this.w.mag[w] = (this.w.mag[w] || 0) + take; this.w.ammo[w] -= take; save(); return true; }
+  cap(w) { const W = WEAPONS[w]; if (!W) return 0; const cb = this.cb, X = { pistol: 6, smg: 10, ak: 10, ak49: 10, m4: 10 }[w]; return W.mag + (cb && cb.attOn && cb.attOn.ext && (cb.inv.extm | 0) > 0 && X ? X : 0); }   // v711: magazine size (an extended magazine in a match adds rounds)
+  reload(w) { const W = WEAPONS[w]; if (!W || W.melee || W.grenade) return false; const need = this.cap(w) - (this.w.mag[w] || 0), take = Math.min(need, this.w.ammo[w] || 0); if (take <= 0) return false; this.w.mag[w] = (this.w.mag[w] || 0) + take; this.w.ammo[w] -= take; save(); return true; }
   // weapons the player can cycle through (fist first)
   cycle() { return [null, ...WEAPON_ORDER.filter((w) => this.owns(w))]; }
 }

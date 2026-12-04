@@ -1914,15 +1914,15 @@ class Race {
   reload() {
     if (this.downed) return false;
     const w = this.weapon, W = w && WEAPONS[w]; if (!W || W.melee || W.grenade || (this.drive && !this.paxMode) || this.over || this.reloadT > 0 || this.healing()) return false;
-    if (this.wallet.mag(w) >= W.mag || this.wallet.reserve(w) <= 0) return false;
+    if (this.wallet.mag(w) >= this.wallet.cap(w) || this.wallet.reserve(w) <= 0) return false;
     this.reloadT = this.reloadTot = W.reload || 1.5; this.fireHeld = false; A.sfx.click(); this.updateAmmoHud(); return true;
   }
   toggleFireMode() { const w = this.weapon, W = w && WEAPONS[w]; if (!W || !W.auto) { this.toast('Single shot only on this weapon'); return; } this.single = !this.single; this.toast(this.single ? 'FIRE MODE: SINGLE' : 'FIRE MODE: AUTO'); const b = $('a-fmode'); if (b) b.classList.toggle('on', !!this.single); }
   // the point the crosshair (screen centre) looks at: along the camera ray, down to the ground when it points down, 40+ m ahead otherwise
   attRecoil(w, W) {   // v538: what the attached parts do to the recoil (1 = nothing attached). this.att = { grip, muzzle, stock } is filled by the attachment system; the numbers follow PUBG
-    const cs0 = this.mission && this.mission.cs, a = this.att || (cs0 && cs0.silMine ? { muzzle: 'sup' } : null); let v = 1, h = 1; if (!a) return { v, h };   /* v687: a fitted suppressor takes the PUBG 'sup' recoil factor */
+    const cs0 = this.mission && this.mission.cs, a = this.att || (cs0 && cs0.silMine ? { muzzle: 'sup' } : null); let v = 1, h = 1; const cmp = !!(cs0 && cs0.compOn && cs0.compOn()); if (!a) return cmp ? { v: 0.85, h: 0.85 } : { v, h };   /* v687: a fitted suppressor takes the PUBG 'sup' recoil factor */
     const G = { vertical: [0.85, 1.0], angled: [1.0, 0.82], half: [0.9, 0.9], thumb: [0.93, 0.95] }[a.grip], M = { comp: [0.85, 0.85], flash: [0.93, 0.93], sup: [0.96, 0.96], brake: [0.88, 0.9] }[a.muzzle], S = { tactical: [0.92, 0.92], cheek: [0.9, 0.9] }[a.stock];
-    for (const q of [G, M, S]) if (q) { v *= q[0]; h *= q[1]; } return { v, h };
+    for (const q of [G, M, S]) if (q) { v *= q[0]; h *= q[1]; } if (cmp) { v *= 0.85; h *= 0.85; } return { v, h };
   }
   spreadK() {   // v289 PUBG: bullets go where the crosshair is when you aim down the sights; hip fire is a wide cone, moving opens it, crouching / lying closes it
     const b = this.me.body, mv = Math.hypot(b.vx || 0, b.vz || 0); let k = this.aiming ? 0.18 : 0.5; if (mv > 1.2) k *= 1.35; if (this.prone) k *= 0.55; else if (this.crouch) k *= 0.75; if (this.drive && this.paxMode) k *= 1 + Math.min(2.2, Math.abs(this.drive.st.speed || 0) / 7);   /* v659 PUBG: shots from a MOVING vehicle sway badly (about x3 at 50 km/h), parked is like standing */ return k;
@@ -3397,7 +3397,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v709'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v711'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

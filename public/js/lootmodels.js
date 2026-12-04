@@ -53,3 +53,30 @@ export function ammoBox(k, icon) {
   if (icon) { g.rotation.set(0.5, -0.7, 0); g.scale.setScalar(2.0); }
   return g;
 }
+
+// v711 ATTACHMENTS (made in code, one clear shape each, read from far away): COMPENSATOR = a steel muzzle tube with slotted ports and a bright cyan band;
+// EXTENDED MAG = a long curved rifle magazine with two yellow bands (a longer magazine than the normal one) and a flared mouth.
+export function compModel(icon) {
+  const g = new THREE.Group(), steel = mat('#8b939c', 0.35, 0.8), dark = mat('#2d3238', 0.5, 0.6), band = flat('#2fd8ff');
+  const tube = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), steel); tube.scale.set(0.045, 0.2, 0.045); tube.rotation.z = Math.PI / 2; tube.position.y = 0.05; g.add(tube);
+  const mount = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), dark); mount.scale.set(0.055, 0.05, 0.055); mount.rotation.z = Math.PI / 2; mount.position.set(-0.115, 0.05, 0); g.add(mount);
+  for (let i = 0; i < 3; i++) { const slot = new THREE.Mesh(geo('cs', () => new THREE.BoxGeometry(1, 1, 1)), dark); slot.scale.set(0.022, 0.012, 0.1); slot.position.set(-0.03 + i * 0.045, 0.05 + 0.044, 0); g.add(slot); const sl2 = slot.clone(); sl2.position.y = 0.05 - 0.044; g.add(sl2); }
+  const bd = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), band); bd.scale.set(0.049, 0.03, 0.049); bd.rotation.z = Math.PI / 2; bd.position.set(0.08, 0.05, 0); g.add(bd);
+  const cap = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), dark); cap.scale.set(0.047, 0.01, 0.047); cap.rotation.z = Math.PI / 2; cap.position.set(0.105, 0.05, 0); g.add(cap);
+  g.scale.setScalar(icon ? 3.2 : 2.3); if (icon) g.rotation.set(0, 0.5, 0.35);
+  return g;
+}
+export function extMagModel(icon) {
+  const g = new THREE.Group(), body = mat('#2b2f33', 0.55, 0.3), band = flat('#ffd23a'), steel = mat('#8b939c', 0.4, 0.7);
+  const seg = 8, L = 0.30, w = 0.07, d = 0.14;   // a banana: each segment is a box tilted a bit more than the one above
+  let y = 0, x = 0, a = 0;
+  for (let i = 0; i < seg; i++) {
+    const s = new THREE.Mesh(geo('mb', () => new THREE.BoxGeometry(1, 1, 1)), i === 2 || i === 5 ? band : body); const h = L / seg;
+    s.scale.set(w * (i === 0 ? 1.25 : 1), h * 1.04, d * (i === 0 ? 1.25 : 1)); a += 0.07; x += Math.sin(a) * h; y -= Math.cos(a) * h;
+    s.position.set(x, 0.38 + y, 0); s.rotation.z = a; g.add(s);
+  }
+  const plate = new THREE.Mesh(geo('mb', () => new THREE.BoxGeometry(1, 1, 1)), steel); plate.scale.set(w * 1.15, 0.018, d * 1.1); plate.position.set(x + 0.006, 0.38 + y - 0.02, 0); plate.rotation.z = a; g.add(plate);
+  g.position.y = -0.1; const wrap = new THREE.Group(); wrap.add(g); wrap.scale.setScalar(icon ? 2.0 : 1.6);
+  if (icon) wrap.rotation.set(0, 0.6, 0.15); else { wrap.rotation.z = Math.PI / 2; wrap.position.y = 0.06; }
+  return wrap;
+}
