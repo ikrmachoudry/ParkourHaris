@@ -11,8 +11,8 @@ const ITEMS = [
   { k: 'molotov', icon: '🔥', name: 'MOLOTOV', info: 'throw: fire on the ground for 8 s', key: 'O', col: '#ff9a3c' },
   { k: 'grenade', icon: '💣', name: 'GRENADE', info: 'hold, then throw', key: 'G', col: '#8dff6b' },
   { k: 'sscope', icon: '🎯', name: 'TELESCOPE', info: 'Kar98 uses it by itself', key: '', col: '#7fe0ff' },
-  { k: 'vest', icon: '🛡', name: 'BODY ARMOR', info: 'takes 30% of every hit', key: 'V', col: '#9ad0ff' },
-  { k: 'helmet', icon: '⛑', name: 'HELMET', info: 'takes 15% of every hit', key: 'H', col: '#b0b8c0' },
+  { k: 'vest', icon: '🛡', name: 'BODY ARMOR', info: 'takes 30 / 40 / 55% of body hits (Lv 1 / 2 / 3)', key: 'V', col: '#9ad0ff' },
+  { k: 'helmet', icon: '⛑', name: 'HELMET', info: 'takes 30 / 40 / 55% of headshots (Lv 1 / 2 / 3)', key: 'H', col: '#b0b8c0' },
   { k: 'jet', icon: '🚀', name: 'JETPACK', info: 'fly roof to roof: press J / tap JET', key: 'J', col: '#ff9a2e' },
   { k: 'jfuel', icon: '⛽', name: 'JET FUEL', info: 'tap: refill the jetpack tank', key: '', col: '#35b6ff' },
   { k: 'gas', icon: '🧯', name: 'GAS CYLINDER', info: 'tap: place it, shoot it = BOOM', key: '', col: '#ff4d3a' },
@@ -72,7 +72,7 @@ export class Inventory {
       row.innerHTML = e[0] ? '<i>' + pic(cs, e[0], '🔫') + '</i><div><b>' + (GUN_NAME[e[0]] || String(e[0]).toUpperCase()) + '</b><small>' + (e[1] | 0) + ' / ' + (e[2] | 0) + (CAL[e[0]] ? ' \u00b7 ' + CAL[e[0]] : ' ammo') + (e[0] === wp ? '  -  IN HIS HANDS' : '') + '</small></div>' : '<i>🔫</i><div><b>GUN SLOT ' + (i + 1) + '</b><small>empty</small></div>'; hands.appendChild(row); }
     const N = { grenade: +v[3] | 0, molotov: +v[4] | 0, smoke: +v[5] | 0, med: +v[6] | 0, pills: +v[7] | 0, inject: +v[8] | 0, scope: +v[9] | 0, sscope: +v[10] | 0, vest: +v[1] | 0, helmet: +v[2] | 0 }; let used = 0;
     for (const it of ITEMS) { if (!(it.k in N)) continue; const n = N[it.k]; if (!n) continue; used += it.k === 'vest' || it.k === 'helmet' ? 1 : n; const row = document.createElement('div'); row.className = 'iv-row item'; row.style.setProperty('--c', it.col);
-      row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + (it.k === 'vest' || it.k === 'helmet' ? 'condition ' + n : it.info) + '</small></div><em>' + (it.k === 'vest' || it.k === 'helmet' ? '' : 'x' + n) + '</em>'; items.appendChild(row); }
+      row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + ((it.k === 'vest' || it.k === 'helmet') ? ' LV' + (((cs.R && cs.R.wallet && cs.R.wallet.cb) ? (it.k === 'vest' ? cs.R.wallet.cb.vestLv : cs.R.wallet.cb.helmLv) : 0) || 2) : '') + '</b><small>' + (it.k === 'vest' || it.k === 'helmet' ? 'condition ' + n : it.info) + '</small></div><em>' + (it.k === 'vest' || it.k === 'helmet' ? '' : 'x' + n) + '</em>'; items.appendChild(row); }
     if (!items.children.length) items.innerHTML = '<div class="iv-row empty"><div><b>NO ITEMS</b><small>his backpack is empty</small></div></div>';
     this.el.querySelector('.iv-cap').textContent = 'HP ' + (+v[0] || 0);
   }
