@@ -1031,12 +1031,13 @@ class Race {
         gas += (touch.gas ? 1 : 0) - (touch.brk ? 1 : 0); }
       if (touch.x || touch.y) { // phone: left-screen joystick like a steering wheel + pedal: up = gas, down = brake / reverse, left / right = steer (works while accelerating)
         // a steady thumb pushing UP to accelerate always wanders a little sideways: a dead zone that grows with the push, then a soft curve (small movements = gentle steering, the edge = full lock)
-        const ty = Math.abs(touch.y) < 0.12 ? 0 : touch.y, dz = 0.2 + 0.16 * Math.min(1, Math.abs(touch.y) * 1.3), ax = Math.abs(touch.x);
-        const sv = ax <= dz ? 0 : Math.pow(Math.min(1, (ax - dz) / (0.95 - dz)), 1.5);
+        const ty = Math.abs(touch.y) < 0.12 ? 0 : touch.y, PBt = !!this.jang, dz = PBt ? 0.13 + 0.1 * Math.min(1, Math.abs(touch.y) * 1.3) : 0.2 + 0.16 * Math.min(1, Math.abs(touch.y) * 1.3), ax = Math.abs(touch.x);   // v704: Jang: smaller dead zone, full lock at 80% of the stick, nearly linear (was 95% and a x^1.5 curve)
+        const sv = ax <= dz ? 0 : Math.pow(Math.min(1, (ax - dz) / ((PBt ? 0.8 : 0.95) - dz)), PBt ? 1.15 : 1.5);
         gas += ty; steer += Math.sign(touch.x) * sv;
       }
     }
     const others = this.cars.filter((q) => q !== c).map((q) => q.st); if (this.info.trafficList) for (const q of this.info.trafficList) others.push(q); others.push(...this.extraCars());
+    st.pubg = !!this.jang;   /* v704: PUBG-style sharp steering in Jang (see cityveh.js) */
     let ev = ''; const inp = { gas: clamp(gas, -1, 1), steer: clamp(steer, -1, 1) }; if (touch.hb || (canMove && keys.has('Space'))) inp.hb = true; if (this.mission && (this.mission.hold || this.mission.spectating)) { inp.gas = 0; inp.steer = 0; inp.hb = true; }   // mission countdown: held on the start line
     if (this.jang) this.jangBoxes(st);   // v223: the jeep YOU drive bumps into the island's walls, trees and props (this was only done for a jeep rolling after you got out)
     for (let i = 0; i < 2; i++) ev = stepCar(st, dt / 2, inp, this.info.track, others, Math.max(0, this.levelTime)) || ev;
@@ -3391,7 +3392,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v703'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v704'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

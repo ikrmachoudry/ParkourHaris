@@ -74,9 +74,10 @@ function stepOnce(c, dt, inp, track, others, spec, geo, m, L, a, b, h, Iz, onRoa
   const mu = spec.mu * (onRd || spec.glb || c.jang ? 1 : 0.85) * (c.slick > 0 ? 0.3 : 1);   // v609: the GLB dirt bike has knobby off-road tyres (no off-road grip loss)
   // ---- driver inputs
   const gasIn = inp.gas;
-  c.steer += (inp.steer - c.steer) * Math.min(1, dt * (Math.abs(inp.steer) < 0.01 ? 12 : 16));
+  const PB = !!c.pubg;   /* v704: PUBG-style handling (Jang): the wheel answers at once, the lock stays wide with speed, the tyres hold a lot more sideways, so every car and bike turns SHARP (before: ~0.7 rad/s at 70 km/h = a 28 m circle, 2.2 s for a quarter turn) */
+  c.steer += (inp.steer - c.steer) * Math.min(1, dt * (PB ? 30 : Math.abs(inp.steer) < 0.01 ? 12 : 16));
   const au = Math.abs(u);
-  const dMax = Math.min(spec.dLock || 0.6, (spec.dK || 70) / Math.max(1, au * au));                 // lock available shrinks with speed (a real car, not a go-kart)
+  const dMax = PB ? Math.min((spec.dLock || 0.6) * (spec.dLock ? 1.3 : 1), (spec.dK || 70) * 2.6 / Math.max(1, au * au)) : Math.min(spec.dLock || 0.6, (spec.dK || 70) / Math.max(1, au * au));                 // lock available shrinks with speed (a real car, not a go-kart)
   const delta = -c.steer * dMax;                                          // left-positive road-wheel angle
   let throttle = 0, brake = 0;
   const dead = c.hp !== undefined && c.hp <= 0;
@@ -108,7 +109,7 @@ function stepOnce(c, dt, inp, track, others, spec, geo, m, L, a, b, h, Iz, onRoa
   const rearShare = spec.drive === 'rwd' ? clamp(Math.abs(Fx) / Math.max(1, mu * Nr), 0, 0.95) : 0;
   const brakeShareF = clamp(brake * 0.6, 0, 0.9), brakeShareR = clamp(brake * 0.4 + (inp.hb ? 0.7 : 0), 0, 0.97);
   const fcF = Math.sqrt(Math.max(0.08, 1 - Math.max(frontShare, brakeShareF) ** 2)), fcR = Math.sqrt(Math.max(0.05, 1 - Math.max(rearShare, brakeShareR) ** 2));
-  const LG = 1.45;   // arcade lateral grip: the car follows the wheel instead of skating
+  const LG = PB ? 2.8 : 1.45;   // arcade lateral grip: the car follows the wheel instead of skating
   const muNf = mu * LG * Nf * fcF, muNr = mu * LG * Nr * fcR * (inp.hb ? 0.5 : 1);
   const Ca = 17;                                                          // stiffness: reaches the grip limit at ~5 deg
   let Ff = -muNf * Math.tanh(Ca * slipF), Fr = -muNr * Math.tanh(Ca * slipR);
@@ -125,7 +126,7 @@ function stepOnce(c, dt, inp, track, others, spec, geo, m, L, a, b, h, Iz, onRoa
   if (!air && !inp.hb && u > 3) yawAcc -= Math.sign(c.yr) * Math.max(0, Math.abs(slipRe) - 0.12) * 5 * (Math.abs(inp.steer) > 0.05 ? 0.6 : 1.2) * (c.yr * slipRe > 0 ? 1 : 0.2);
   c.yr += yawAcc * dt; c.yr *= Math.exp(-0.5 * dt);
   // steering assist: the car turns at the rate the wheels ask for (limited by what the tyres can hold), so it answers the wheel at once on any surface
-  if (!air && Math.abs(u) > 1.2) { const lim = mu * G * (spec.latG || 1.35) / Math.abs(u), yrT = clamp(u * Math.tan(delta) / L, -lim, lim); c.yr += (yrT - c.yr) * Math.min(1, dt * (onRd ? 7 : 5.5)); }                         // a hint of yaw damping from the suspension
+  if (!air && Math.abs(u) > 1.2) { const lim = PB ? Math.min(2.3, mu * G * (spec.latG ? 2.6 : 2.6) * (inp.hb ? 1.25 : 1) / Math.abs(u)) : mu * G * (spec.latG || 1.35) / Math.abs(u), yrT = clamp(u * Math.tan(delta) / L, -lim, lim); c.yr += (yrT - c.yr) * Math.min(1, dt * (PB ? 14 : onRd ? 7 : 5.5)); }                         // a hint of yaw damping from the suspension
   let du = axTotal + vl * c.yr, dvl = ay - u * c.yr;
   if (air) { du = -Fdrag / m; dvl = 0; }
   u += du * dt; const vl2 = vl + dvl * dt;
