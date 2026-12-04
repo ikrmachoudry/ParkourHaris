@@ -1,5 +1,6 @@
 // HCHAR: a realistic-proportion human built entirely in code (no downloads).  One SkinnedMesh (~8-10k triangles) with a real
 // skeleton, so legs / arms bend smoothly.  Faces +z; character RIGHT hand is at -x.  Metres.
+import { canModel } from './jerrycan.js';
 import * as THREE from 'three';
 import { gunMesh, throwModel, holdModel } from './weaponmodels.js';
 import { MOCAP, MOCAP_BONES } from './mocapdata.js';   // real recorded human movement (CMU mocap) baked onto this skeleton: tools/mocap_bake.mjs
@@ -292,23 +293,24 @@ export function buildHeroChar(opts = {}) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.04, 8), gm2); cap.position.set(0, 0.095, 0.07); gr.add(cap);
     const lev = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.075, 0.03), gm2); lev.position.set(0.034, 0.085, 0.07); lev.rotation.z = -0.5; gr.add(lev); }
   { const old = [...gr.children], nm = throwModel('grenade', null, () => { for (const c of old) gr.remove(c); }); nm.position.set(0, 0.04, 0.07); gr.add(nm); }   // v392: the real M67 grenade in the hand (the code-built ball stays only until the model is in)
-  const hSy = new THREE.Group(), hPi = new THREE.Group(), hMe = new THREE.Group();   // v393: heal items in the hand: empty groups, the GLBs load the first time somebody heals (GTA never loads them)
-  bat.visible = ak.visible = sn.visible = gr.visible = hSy.visible = hPi.visible = hMe.visible = false;
-  for (const o of [bat, ak, sn, gr, hSy, hPi, hMe]) o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0)));
+  const hSy = new THREE.Group(), hPi = new THREE.Group(), hMe = new THREE.Group(), hOil = new THREE.Group();   // v393: heal items in the hand: empty groups, the GLBs load the first time somebody heals (GTA never loads them)
+  bat.visible = ak.visible = sn.visible = gr.visible = hSy.visible = hPi.visible = hMe.visible = hOil.visible = false;
+  for (const o of [bat, ak, sn, gr, hSy, hPi, hMe, hOil]) o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0)));
   // the real guns (Quaternius pack): the code-built pistol / AK / sniper are replaced, four more guns are added (they use the same hand frame)
   const basis = () => new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0)), extra = {};
   for (const [k, grp] of [['pistol', gp], ['ak', ak], ['sniper', sn]]) { const q = gunMesh(k); if (q) { grp.clear(); grp.add(q); } }
   for (const k of ['revolver', 'smg', 'm4', 'ak49', 'shotgun']) { const q = gunMesh(k); if (!q) continue; const grp = new THREE.Group(); grp.add(q); grp.quaternion.setFromRotationMatrix(basis()); grp.visible = false; extra[k] = grp; gun.add(grp); }
-  gun.add(bat, ak, sn, gr, hSy, hPi, hMe);
+  gun.add(bat, ak, sn, gr, hSy, hPi, hMe, hOil);
   gun.add(gp); gun.position.set(0.026, -0.052, 0); gun.visible = false; bn['hand.R'].add(gun);
   let tris = geom.index.count / 3;
-  const ch = { group, mesh, bones: bn, rest, gun, wmesh: { pistol: gp, bat, ak, sniper: sn, grenade: gr, hinj: hSy, hpil: hPi, hmed: hMe, ...extra }, tris: Math.round(tris), outfit: o };
+  const ch = { group, mesh, bones: bn, rest, gun, wmesh: { pistol: gp, bat, ak, sniper: sn, grenade: gr, hinj: hSy, hpil: hPi, hmed: hMe, hoil: hOil, ...extra }, tris: Math.round(tris), outfit: o };
   ch.pose = (name, t = 0, k = 1) => poseChar(ch, name, t, k);
   return ch;
 }
 
 // ---------------------------------------------------------------- procedural animation
 const R = (b, x = 0, y = 0, z = 0) => b.rotation.set(x, y, z);
+export const POUR = { ur: [-0.35, 0.2, 0.15], fr: [-1.0, 0, 0.3], hr: [0, 0, 0], tip: 0, ul: [-0.45, -0.25, -0.15], fl: [-1.2, 0, -0.3], hl: [0.1, 0, 0] };   // v706 pour pose angles (tuned by looking at it)
 const PALM = -1.5708;   // v230: raised hands (wave, hi, salute, cheer) turn 90 degrees so the open palm faces the camera (checked at -90 / +90 / 180 degrees: -90 shows the whole spread hand)
 // plays a baked mocap clip: walk/run loop (t = the same gait phase the procedural walk uses), jump (t = vertical speed / 7), punch/kick (t = progress 0..1)
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
@@ -452,6 +454,16 @@ export function poseChar(ch, name, t = 0, k = 1) {
   } else if (name === 'clap') {   // clapping
     const c = (Math.sin(t * 9) + 1) * 0.5;
     R(b.chest, 0.05, 0, 0); R(b['upperarm.R'], -1.15, 0, -0.35); R(b['upperarm.L'], -1.15, 0, 0.35); R(b['forearm.R'], 0, 0, -1.0 - c * 0.5); R(b['forearm.L'], 0, 0, 1.0 + c * 0.5); curl('R', 0.2); curl('L', 0.2);
+  } else if (name === 'pourIdle' || name === 'pourWalk') {   // v706 POURING PETROL (like PUBG's gas can): the gun is put away, the right hand holds the can by its handle out in front of the hip and tips it, the left hand steadies its base; standing still or walking (the legs keep walking while the arms hold the pour)
+    const walk = name === 'pourWalk';
+    if (walk && MOCAP.walk && ch.mocap !== false) mocapPose(ch, 'walk', t);
+    else if (walk) { const ph = t * 6, s = Math.sin(ph), c = Math.cos(ph); R(b['upperleg.L'], -0.52 * s, 0, 0.03); R(b['upperleg.R'], 0.52 * s, 0, -0.03); R(b['lowerleg.L'], 0.1 + 0.85 * Math.max(0, -c * 0.9 + 0.1) * (s < 0 ? 0.35 : 1), 0, 0); R(b['lowerleg.R'], 0.1 + 0.85 * Math.max(0, c * 0.9 + 0.1) * (s > 0 ? 0.35 : 1), 0, 0); b.hips.position.y = rest.hips.y - 0.025 + Math.abs(c) * 0.03; }
+    else { R(b['upperleg.L'], -0.02, 0, 0.05); R(b['upperleg.R'], 0.03, 0, -0.05); }
+    const tip = Math.min(1, ch._pourK === undefined ? 1 : ch._pourK), br = Math.sin(t * 1.6) * 0.01, wob = Math.sin(t * 7) * 0.03;
+    R(b.spine, 0.1 + br, 0, 0); R(b.chest, 0.1 + br, 0, 0); R(b.head, 0.22, 0, 0);
+    R(b['upperarm.R'], POUR.ur[0], POUR.ur[1], POUR.ur[2]); R(b['forearm.R'], POUR.fr[0], POUR.fr[1], POUR.fr[2]); R(b['hand.R'], POUR.hr[0] + (0.0 + wob) * tip, POUR.hr[1], POUR.hr[2] + POUR.tip * tip); curl('R', 1.0);
+    R(b['upperarm.L'], POUR.ul[0], POUR.ul[1], POUR.ul[2]); R(b['forearm.L'], POUR.fl[0], POUR.fl[1], POUR.fl[2]); R(b['hand.L'], POUR.hl[0], POUR.hl[1], POUR.hl[2]); curl('L', 0.6);
+    ch.gun.visible = true;
   } else if (name === 'healPil') {   // v393 pills: the bottle tips up to the mouth, head back for a swallow, then the hand lowers a little
     const c = 0.5 + 0.5 * Math.sin(t * 2.4 - 1.2), br = Math.sin(t * 1.6) * 0.01;
     R(b.chest, 0.02 + br, 0, 0); R(b.head, -0.05 - 0.3 * c, 0, 0); R(b['upperleg.L'], -0.02, 0, 0.05); R(b['upperleg.R'], 0.03, 0, -0.05);
@@ -562,6 +574,14 @@ export function ensureHeal(ch) {
   for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.03, 14, 1, true), gz); r.rotation.x = Math.PI / 2; r.position.set(0, -0.01, -0.05 - i * 0.03); r.visible = false; bd.add(r); rings.push(r); }
   W.hmed.add(bd); ch._bd = { strip, rings, roll };
 }
+// v706: the PETROL CAN in the right hand (pouring): the can hangs from its handle in the grip; its spout marker lets the game start the stream of drops there
+export function ensurePour(ch) {
+  if (ch._pourOk) return; ch._pourOk = true; const c = canModel(); c.scale.setScalar(0.72); ch.wmesh.hoil.add(c); ch._can = c; placeCan(c);
+}
+const _hv = new THREE.Vector3(), _he = new THREE.Euler();
+function placeCan(c) { const q = POUR_CAN; c.rotation.set(q.rx, q.ry, q.rz); _he.set(q.rx, q.ry, q.rz); _hv.set(-0.07, 0.545, 0).multiplyScalar(0.72).applyEuler(_he); c.position.set(q.x - _hv.x, q.y - _hv.y, q.z - _hv.z); }   // the can's HANDLE sits in the palm (the hand frame origin), whatever the tilt
+export const POUR_CAN = { x: 0.0, y: 0.0, z: 0.0, rx: 0, ry: 0, rz: -1.7 };
+
 // drives the bandage every frame from the heal timer (loops every 3.5 s: rings appear one by one, then all unwind)
 export function animBandage(ch, t) {
   const B = ch._bd; if (!B) return;

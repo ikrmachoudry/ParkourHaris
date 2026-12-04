@@ -4,26 +4,10 @@
 import * as THREE from 'three';
 import { CMB, cmbH, cmbG } from './combat.js';
 
-export const OIL = { MAX_OWN: 3, MAX_ALL: 9, STEP: 0.9, MAXPTS: 32, POUR_T: 9, SPEED: 7, FUSE: 0.35, FIRE_R: 1.5, FIRE_T: 6 };
+export const OIL = { MAX_OWN: 3, MAX_ALL: 9, STEP: 0.9, MAXPTS: 26, POUR_T: 7, SPEED: 7, FUSE: 0.35, FIRE_R: 1.5, FIRE_T: 6 };
+import { canModel } from './jerrycan.js';
+export { canModel };
 const _C = {}; const G = (id, f) => _C[id] || (_C[id] = f());
-
-/* the can: a yellow jerry can (slab body with the stamped X, a dark cap and a handle on top, spout on the +x top corner); about 0.5 m high */
-export function canModel() {
-  const g = new THREE.Group(), yel = G('my', () => new THREE.MeshStandardMaterial({ color: '#e2b72a', roughness: 0.55, metalness: 0.1 })), dk = G('md', () => new THREE.MeshStandardMaterial({ color: '#23262a', roughness: 0.7 })), red = G('mr', () => new THREE.MeshStandardMaterial({ color: '#b3261e', roughness: 0.6 }));
-  const add = (geo, mat, x, y, z, rz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); return m; };
-  add(G('b', () => new THREE.BoxGeometry(0.4, 0.46, 0.17)), yel, 0, 0.25, 0);
-  add(G('s', () => new THREE.BoxGeometry(0.41, 0.03, 0.175)), dk, 0, 0.1, 0);
-  add(G('s2', () => new THREE.BoxGeometry(0.41, 0.03, 0.175)), dk, 0, 0.4, 0);
-  add(G('x1', () => new THREE.BoxGeometry(0.46, 0.022, 0.012)), dk, 0, 0.25, 0.0905, 0.8);
-  add(G('x1', () => new THREE.BoxGeometry(0.46, 0.022, 0.012)), dk, 0, 0.25, 0.0905, -0.8);
-  add(G('x1', () => new THREE.BoxGeometry(0.46, 0.022, 0.012)), dk, 0, 0.25, -0.0905, 0.8);
-  add(G('x1', () => new THREE.BoxGeometry(0.46, 0.022, 0.012)), dk, 0, 0.25, -0.0905, -0.8);
-  add(G('h', () => new THREE.BoxGeometry(0.15, 0.1, 0.045)), yel, -0.07, 0.53, 0);
-  add(G('hh', () => new THREE.BoxGeometry(0.07, 0.05, 0.05)), dk, -0.07, 0.545, 0);
-  add(G('sp', () => new THREE.CylinderGeometry(0.035, 0.045, 0.12, 10)), yel, 0.15, 0.53, 0);
-  add(G('cp', () => new THREE.CylinderGeometry(0.05, 0.05, 0.035, 10)), red, 0.15, 0.6, 0);
-  return g;
-}
 const puddleTex = () => G('pt', () => {   /* v683: one strip of SMALL brown oil drops (a dotted line), not a big blob: 5 drops of different sizes along the strip + a few specks; strip = 0.95 x 0.4 m */
   const c = document.createElement('canvas'); c.width = 128; c.height = 54; const x = c.getContext('2d');
   const drop = (cx, cy, rx, ry, rot) => { x.save(); x.translate(cx, cy); x.rotate(rot); const g = x.createRadialGradient(-rx * 0.25, -ry * 0.3, 0.5, 0, 0, Math.max(rx, ry)); g.addColorStop(0, '#9a6a2c'); g.addColorStop(0.35, '#6e4516'); g.addColorStop(1, '#3d2408'); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, 6.2832); x.fill(); x.lineWidth = 1.2; x.strokeStyle = 'rgba(30,16,4,0.85)'; x.stroke(); x.fillStyle = 'rgba(255,224,160,0.55)'; x.beginPath(); x.ellipse(-rx * 0.3, -ry * 0.35, rx * 0.22, ry * 0.18, 0, 0, 6.2832); x.fill(); x.restore(); };
@@ -63,7 +47,7 @@ export class OilField {
     if (this.ownCount() >= OIL.MAX_OWN) { R.toast && R.toast('You already have ' + OIL.MAX_OWN + ' oil lines on the ground - set one on fire first', 3); return false; }
     if (this.m.size >= OIL.MAX_ALL) { R.toast && R.toast('Too many oil lines around here already', 2.5); return false; }
     const id = ((T && T.myId) | 0) * 1000 + (++this.n), t = this.newTrail(id, true); if (!t) return false;
-    this.pr = { t, el: 0, sent: 0, send: 0, lx: b.x, lz: b.z }; this.pourPt(true); this.makeHeld(); R.toast && R.toast('POURING PETROL - walk to lay a line', 2.5); return true;
+    this.pr = { t, el: 0, sent: 0, send: 0, lx: b.x, lz: b.z }; this.pourPt(true); R.toast && R.toast('POURING PETROL - walk to lay a line', 2.5); return true;
   }
   pourPt(first) {
     const cs = this.cs, b = cs.R.me.body, p = this.pr, t = p.t; const x = b.x - Math.sin(b.yaw) * (first ? -0.7 : 0.5), z = b.z - Math.cos(b.yaw) * (first ? -0.7 : 0.5);
