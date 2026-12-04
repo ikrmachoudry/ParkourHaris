@@ -27,8 +27,8 @@ const SITES = [   // rectangles nothing else may stand in [x0, z0, x1, z1]
 
 // ---------------------------------------------------------------- roads (same format as gojra.js: { w, pts, dirt })
 export const VIL_ROADS = [
-  { w: 8, pts: [[-215, ZC], [-289, ZC]] },                       // Tehsil Office Road goes on to the west
-  { w: 5, pts: [[MX, ZC - 4], [MX, ZE]] },                       // the small road: a 90 degree turn to the north
+  { w: 8, dirt: true, pts: [[-215, ZC], [-289, ZC]] },           // Tehsil Office Road goes on to the west (v714: a DIRT road now, like the village lanes, not asphalt)
+  { w: 5, dirt: true, pts: [[MX, ZC - 4], [MX, ZE]] },           // v714: dirt too                       // the small road: a 90 degree turn to the north
   { w: 4.6, dirt: true, pts: [[MX, ZE], [MX, ZN]] },             // the village main lane
   { w: 4.2, dirt: true, pts: [[XA, L1], [XB, L1]] },
   { w: 4.2, dirt: true, pts: [[XA, L2], [XB, L2]] },

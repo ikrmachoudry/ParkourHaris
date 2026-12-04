@@ -141,7 +141,7 @@ function leaveTeam(room, p) {
 }
 function lobbyMsg(room) {
   return {
-    t: 'lobby', diff: room.diff || 'medium', map: mapOf(room), code: room.code, hostId: room.hostId, level: room.level, phase: room.phase, combat: !!room.combat, teams: teamsOf(room),
+    t: 'lobby', diff: room.diff || 'medium', map: mapOf(room), code: room.code, hostId: room.hostId, level: room.level, phase: room.phase, combat: !!room.combat, friendly: !!room.friendly, teams: teamsOf(room),
     players: [...room.players.values()].map((p) => ({ id: p.id, name: p.name, char: p.char, skin: p.skin, zom: !!p.zom })),
   };
 }
@@ -217,7 +217,7 @@ function prepTeams(room, ws) {
 }
 const goMsg = (room, meta) => ({
   t: 'go', t0: room.t0, level: room.level, limit: meta.limit, seed: room.seed, order: [...room.players.values()].map((p) => p.id),
-  ...(room.combat ? { teamOf: Object.fromEntries([...room.players.values()].map((p) => [p.id, Math.max(0, (room.teams || []).findIndex((t) => t.id === p.team))])), teamNames: (room.teams || []).map((t) => t.name) } : null),
+  ...(room.combat ? { teamOf: Object.fromEntries([...room.players.values()].map((p) => [p.id, Math.max(0, (room.teams || []).findIndex((t) => t.id === p.team))])), teamNames: (room.teams || []).map((t) => t.name), friendly: !!room.friendly && (room.teams || []).length >= 2 } : null),
 });
 
 function addDroids(room) { if (room.chost) (room.teams || []).forEach((t, di) => { if (t.droid && t.ids.size === 1) room.chost.addDroid(di); }); }   // v507: one INTELLIDROID for every team that asked for one (it takes the empty seat of a 1-player team); v560: one place, also used when the host's bot count rebuilds the match
@@ -475,6 +475,11 @@ wss.on('connection', (ws, req) => {
         else if (m.t === 'tleave') leaveTeam(room, p);
         else { const t = room.teams.find((q) => q.id === p.team); if (!t || t.leader !== p.id) return; t.fill = !!m.on; }
         bcast(room, lobbyMsg(room));
+        break;
+      }
+      case 'tfriendly': {   // v714 FRIENDLY MODE (team up, 2+ teams): ON = every player has 2 lives, OFF = one chance. Only the room host switches it, only while the room is in the lobby.
+        if (!room || !room.combat || (room.phase !== 'lobby' && room.phase !== 'results') || room.hostId !== p.id) return;
+        room.friendly = !!m.on; bcast(room, lobbyMsg(room));
         break;
       }
       case 'tsolo': {   // v511: ONE TAP: "my own team + INTELLIDROID" (leaves the current team, makes a team named after me, switches the droid on)
