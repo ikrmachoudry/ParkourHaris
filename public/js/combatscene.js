@@ -18,7 +18,7 @@ import { silencerModel, setGunSil } from './silencer.js';   // v687
 import * as A from './audio.js';
 import { WEAPONS } from './economy.js';
 const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
-import { AMMO_OF, AMMO_GUNS, AMMO_CAL, AMMO_KINDS, SIL_CLASS, SIL_KIND, SIL_KINDS, CombatSim, CMB, COMBAT_MS, TW, botCount, layout, surfaceAt, inBld, cmbH, cmbG, supportY, hitsSolid, setFlat, addSolids, removeSolids, distRoad, rayWalls, shotClear, groundBlocks, ballOK, underRoof, gunDamage, zoneOf, GUNS, los, FRAG_REACH, fragDmg } from './combat.js';
+import { hotAt, AMMO_OF, AMMO_GUNS, AMMO_CAL, AMMO_KINDS, SIL_CLASS, SIL_KIND, SIL_KINDS, CombatSim, CMB, COMBAT_MS, TW, botCount, layout, surfaceAt, inBld, cmbH, cmbG, supportY, hitsSolid, setFlat, addSolids, removeSolids, distRoad, rayWalls, shotClear, groundBlocks, ballOK, underRoof, gunDamage, zoneOf, GUNS, los, FRAG_REACH, fragDmg } from './combat.js';
 import { buildHall } from './trainhall.js';
 import { Inventory, CAP } from './inventory.js';
 import { Jet, jetModel, JET, RemoteJet } from './jetpack.js';
@@ -46,7 +46,7 @@ const LOOT_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 
 const newCb = () => ({ owned: {}, mag: {}, ammo: {}, nades: 0, inv: { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0, vest: 0, helmet: 0, skin: 0, jet: 0, jfuel: 0, gas: 0, oil: 0, silp: 0, silr: 0, sils: 0, comp: 0, extm: 0, grip: 0, stock: 0, sc4: 0 }, attOn: { comp: false, ext: false, grip: false, stock: false, sc4: false }, silOn: { p: false, r: false, s: false }, spareA: {}, vestHp: 0, helmHp: 0 });
 /* v709 PUBG ARMOR LEVELS: Level 1 / 2 / 3 vest and helmet. Share of a hit they absorb and their points (vest 30/40/55 % and 200/220/250, helmet 30/40/55 % and 80/150/230). The level of an item lying on the ground comes from a hash of its place, so every phone sees the same level without any extra network data. */
 const ARMOR = { 1: { n: 'LV1', p: 0.30, vh: 200, hh: 80, col: '#e6e9ee', tint: '#cfd5dc' }, 2: { n: 'LV2', p: 0.40, vh: 220, hh: 150, col: '#4aa3ff', tint: '#4a8fe0' }, 3: { n: 'LV3', p: 0.55, vh: 250, hh: 230, col: '#b36bff', tint: '#9a55e0' } };
-const armorLv = (it) => { if (it.lv) return it.lv; let h = Math.imul(Math.round(it.x * 7), 73856093) ^ Math.imul(Math.round(it.z * 7), 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); const r = ((h ^ (h >>> 16)) >>> 0) % 100; return r < 50 ? 1 : r < 85 ? 2 : 3; };
+const armorLv = (it) => { if (it.lv) return it.lv; let h = Math.imul(Math.round(it.x * 7), 73856093) ^ Math.imul(Math.round(it.z * 7), 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); let r = ((h ^ (h >>> 16)) >>> 0) % 100; if (hotAt(it.x, it.z)) r = Math.min(99, r + 20); return r < 50 ? 1 : r < 85 ? 2 : 3; };   /* v713: the risky places lean to Lv2 / Lv3 */
 const isArm = (k) => k === 'vest' || k === 'helmet';
 const iname = (it) => (LOOT_NAME[it.k] || String(it.k).toUpperCase()) + (isArm(it.k) ? ' ' + ARMOR[armorLv(it)].n : '');
 const ITEM_K = ['med', 'inject', 'pills', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas', 'oil', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4'];

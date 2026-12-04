@@ -1084,6 +1084,11 @@ export const SIL_KINDS = ['silp', 'silr', 'sils'];
 const posH = (x, z, salt) => (Math.imul(Math.round(x * 10) ^ salt, 2654435761) ^ Math.imul(Math.round(z * 10) + 29, 40503)) >>> 0;
 export const ammoByPos = (x, z) => { const h = posH(x, z, 0x1f3a9c7d) % 100; return h < 30 ? 'am9' : h < 63 ? 'am762' : h < 81 ? 'am556' : h < 92 ? 'am12' : 'am300'; };   // the usual mix; a position hash, so no random number is drawn
 const silByPos = (x, z) => { const h = posH(x, z, 0x2b6e1a53) % 100; return h < 40 ? 'silp' : h < 80 ? 'silr' : 'sils'; };
+/* v713 LOOT TIERS BY AREA (Gojra with the village only): the two risky places, the town in the MIDDLE and the VILLAGE (north-west corner), hold better loot (about 7 in 10 ordinary items become a strong one, armor leans to Lv2 / Lv3) and more bots start there. Everything is picked from positions (no random number is drawn), so the rest of the map is unchanged. */
+export const HOT = (GOJRA && VILLAGE_ON) ? [{ x: 0, z: 0, r: 95 }, { x: -286, z: -263, r: 85 }] : [];
+export const hotAt = (x, z) => { for (const h of HOT) if ((x - h.x) * (x - h.x) + (z - h.z) * (z - h.z) < h.r * h.r) return true; return false; };
+const HOT_UP = ['m4', 'ak49', 'sniper', 'vest', 'helmet', 'helmet', 'vest', 'sscope', 'sc4', 'extm', 'comp', 'grip', 'stock', 'ak', 'smg', 'm4'];
+const HOT_COMMON = new Set(['am9', 'am762', 'am556', 'am12', 'am300', 'ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'pistol', 'revolver']);
 export const LOOT_COUNT = 220, LOOT_RESPAWN = 22;   /* v629: twice the items (was 110) and every building gets some: see seedLoot() */
 const LOOT_FAR = { vest: 45, helmet: 45, sniper: 70, ak49: 45, sscope: 35, scope: 35, molotov: 35 };   /* v629: the same RARE item is never closer than this (m) to another one of its kind; everything else keeps at least 12 m from its own kind */
 
@@ -1127,7 +1132,7 @@ export class CombatSim {
   }
   pick(arr) { return arr[Math.floor(this.R() * arr.length)]; }
   nearSpawn(b) { const c = this.L.spawns.filter((s) => Math.hypot(s.x - b.x, s.z - b.z) < 170 && Math.hypot(s.x - b.x, s.z - b.z) > 30); return c.length ? this.pick(c) : this.pick(this.L.spawns); }
-  spawnPoint(avoid) { const L = this.L; let best = null, bd = -1; for (let i = 0; i < 6; i++) { const p = this.pick(L.spawns); const d = avoid ? Math.hypot(p.x - avoid.x, p.z - avoid.z) : 99; if (d > bd) { bd = d; best = p; } } return best; }
+  spawnPoint(avoid) { const L = this.L; let best = null, bd = -1; for (let i = 0; i < 6; i++) { const p = this.pick(L.spawns); const d = avoid ? Math.hypot(p.x - avoid.x, p.z - avoid.z) : (HOT.length && hotAt(p.x, p.z) ? 100 : 99); if (d > bd) { bd = d; best = p; } } return best; }   /* v713: with nobody to avoid, a spawn inside a risky place wins over the first pick (same six random draws as before) */
   newBot(i) { const p = this.spawnPoint(null), w = this.R() < 0.45 ? 'pistol' : 'ak'; return { id: i, x: p.x, z: p.z, yaw: this.R() * 6.28, hp: 100, alive: true, respawn: 0, weapon: w, path: null, pi: 0, think: 0, cool: 1, react: 0, seen: false, speed: 0, walk: false, strafe: 1, strafeT: 0, flash: 0, dieT: 0, alert: 0, y: null, cl: null, bld: null, stk: 0, unst: 0, mvT: 0, mvD: 0, rsT: 0, stn: 0, stT: 0, gr: 0, mo: 0, thw: this.diff === 'hard' || (this.diff === 'medium' && i < 5), nadeCd: 6 + this.R() * 10, hurtT: 0, hide: 0, peek: 0, coolHide: 0, cov: null, lk: null, pendN: null, thr: 0 }; }
   /* v302: a bot comes back like in PUBG: never in front of anybody. A random point INSIDE the safe circle (a different one every time, away from the last few), at least 70 m from every living player and out of every player's line of sight; if no such place exists yet it waits a second and tries again (after ~15 s it takes the best one) */
   respawnPoint(PL, zn, b) {
@@ -1153,7 +1158,7 @@ export class CombatSim {
   }
   /* v637 JETPACK: a roof spot (a building with a stair up to its roof) may hold a JETPACK instead of what the table gave: about 2 roof spots in 3 (a fixed pick from the spot's own position, so it draws NO random number and every other item stays exactly where it was), never closer than 70 m to another jetpack, at most 6 on the map. */
   lootKind(s, near) {
-    const k0 = this.lootKind0(s, near), k = k0 === 'ammo' ? ammoByPos(s.x, s.z) : k0; if (s.w) return k;   /* weapon spots keep their guns (v694: a generic ammo box becomes one caliber, picked from the spot's position) */
+    const k0 = this.lootKind0(s, near), k = k0 === 'ammo' ? ammoByPos(s.x, s.z) : k0; if (s.w) return (HOT.length && (k === 'pistol' || k === 'revolver' || k === 'shotgun') && hotAt(s.x, s.z) && posH(s.x, s.z, 0x35c8a1d9) % 100 < 60) ? ['m4', 'ak', 'smg', 'm4', 'ak49', 'sniper'][posH(s.x, s.z, 0x1e6b4f27) % 6] : k;   /* v713: a weak gun in a risky place becomes a rifle (about 6 in 10) */   /* weapon spots keep their guns (v694: a generic ammo box becomes one caliber, picked from the spot's position) */
     /* v642: MORE JETPACKS (every roof spot, plus 6 in 100 ordinary spots on the ground, never closer than 40 m to another one, at most 14) and JET FUEL cans (9 in 100 spots, never closer than 35 m to another can). Both pick from the spot's own position (no random number is drawn), so every other item stays where it was. */
     const hh = (salt) => (Math.imul(Math.round(s.x * 10) ^ salt, 2654435761) ^ Math.imul(Math.round(s.z * 10) + 17, 40503)) >>> 0;
     const jetOk = s.roof || hh(0x7f4a7c15) % 100 < (GOJRA ? 12 : 6) * this.lootF;   /* v695: more players, more jetpacks (ground spots x lootF, cap x lootF) */   /* v646: Gojra has 25% fewer buildings (fewer roofs): 12 in 100 ground spots hold a jetpack there, about 9% more jetpacks than before the thinning (6.4 -> 7.0 per match); the default map keeps 6 */
@@ -1167,6 +1172,7 @@ export class CombatSim {
     if (hh(0x3d7e6b19) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'grip' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'grip'; }   /* v712: VERTICAL GRIP (position hash) */
     if (hh(0x62a9d4f3) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'stock' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'stock'; }   /* v712: TACTICAL STOCK (position hash) */
     if (hh(0x1b58c7a1) % 100 < 5) { let close = false; for (const o of near) if (o.alive && o.k === 'sc4' && Math.hypot(o.x - s.x, o.z - s.z) < 55) { close = true; break; } if (!close) return 'sc4'; }   /* v712: 4X SCOPE (rarer, 55 m apart) */
+    if (HOT.length && hotAt(s.x, s.z) && HOT_COMMON.has(k) && hh(0x4e1f09d3) % 100 < 70) return HOT_UP[hh(0x2d6a91c7) % HOT_UP.length];   /* v713: a strong item in the risky places */
     return k;
   }
   lootKind0(s, near) {
