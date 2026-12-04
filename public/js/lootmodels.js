@@ -80,3 +80,34 @@ export function extMagModel(icon) {
   if (icon) wrap.rotation.set(0, 0.6, 0.15); else { wrap.rotation.z = Math.PI / 2; wrap.position.y = 0.06; }
   return wrap;
 }
+
+// v712 MORE ATTACHMENTS: VERTICAL GRIP (an upright ribbed handle on a rail clamp, orange ring), TACTICAL STOCK (a buttstock with a cheek pad and a rubber butt plate, green band), 4X SCOPE (a fat tube with a big lens at each end, rail mounts and a red "4x" band).
+export function gripModel(icon) {
+  const g = new THREE.Group(), blk = mat('#202428', 0.6, 0.2), steel = mat('#8b939c', 0.4, 0.8), ring = flat('#ff8a2a');
+  const rail = new THREE.Mesh(geo('gb', () => new THREE.BoxGeometry(1, 1, 1)), steel); rail.scale.set(0.15, 0.02, 0.06); rail.position.y = 0.2; g.add(rail);
+  const clamp = new THREE.Mesh(geo('gb', () => new THREE.BoxGeometry(1, 1, 1)), blk); clamp.scale.set(0.07, 0.04, 0.07); clamp.position.y = 0.17; g.add(clamp);
+  const h = new THREE.Mesh(geo('gc', () => new THREE.CylinderGeometry(1, 0.88, 1, 14)), blk); h.scale.set(0.034, 0.17, 0.034); h.position.y = 0.075; g.add(h);
+  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(geo('gt', () => new THREE.TorusGeometry(1, 0.12, 6, 14)), blk); r.scale.setScalar(0.037); r.rotation.x = Math.PI / 2; r.position.y = 0.02 + i * 0.04; g.add(r); }
+  const o = new THREE.Mesh(geo('gt', () => new THREE.TorusGeometry(1, 0.14, 6, 14)), ring); o.scale.setScalar(0.04); o.rotation.x = Math.PI / 2; o.position.y = 0.155; g.add(o);
+  g.scale.setScalar(icon ? 2.6 : 2.0); if (icon) g.rotation.set(0.2, 0.5, 0.3); else g.position.y = 0.0;
+  return g;
+}
+export function stockModel(icon) {
+  const g = new THREE.Group(), blk = mat('#262a2e', 0.6, 0.2), tan = mat('#a08a5a', 0.65), rub = mat('#111315', 0.9), band = flat('#4ee05a');
+  const body = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), blk); body.scale.set(0.26, 0.07, 0.05); body.position.set(0, 0.08, 0); body.rotation.z = -0.1; g.add(body);
+  const cheek = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), tan); cheek.scale.set(0.12, 0.025, 0.052); cheek.position.set(-0.01, 0.125, 0); cheek.rotation.z = -0.1; g.add(cheek);
+  const butt = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), rub); butt.scale.set(0.025, 0.13, 0.06); butt.position.set(-0.145, 0.06, 0); butt.rotation.z = -0.1; g.add(butt);
+  const tube = new THREE.Mesh(geo('sc', () => new THREE.CylinderGeometry(1, 1, 1, 12)), mat('#8b939c', 0.4, 0.8)); tube.scale.set(0.022, 0.07, 0.022); tube.rotation.z = Math.PI / 2; tube.position.set(0.14, 0.09, 0); g.add(tube);
+  const bd = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), band); bd.scale.set(0.03, 0.074, 0.054); bd.position.set(0.05, 0.08, 0); bd.rotation.z = -0.1; g.add(bd);
+  g.scale.setScalar(icon ? 2.5 : 1.9); if (icon) g.rotation.set(0.25, -0.6, 0);
+  return g;
+}
+export function sc4Model(icon) {
+  const g = new THREE.Group(), blk = mat('#23272b', 0.45, 0.5), steel = mat('#8b939c', 0.4, 0.8), lens = new THREE.MeshStandardMaterial({ color: '#58aaff', roughness: 0.08, metalness: 0.6, emissive: '#1a4a8a', emissiveIntensity: 0.6 }), band = flat('#ff3b3b');
+  const tube = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), blk); tube.scale.set(0.034, 0.2, 0.034); tube.rotation.z = Math.PI / 2; tube.position.y = 0.075; g.add(tube);
+  for (const sx of [-1, 1]) { const flare = new THREE.Mesh(geo('cf', () => new THREE.CylinderGeometry(1.35, 1, 1, 18)), blk); flare.scale.set(0.034, 0.045, 0.034); flare.rotation.z = sx * -Math.PI / 2; flare.position.set(sx * 0.12, 0.075, 0); g.add(flare); const ln = new THREE.Mesh(geo('cl', () => new THREE.CircleGeometry(1, 18)), lens); ln.scale.setScalar(0.04); ln.rotation.y = sx * Math.PI / 2; ln.position.set(sx * 0.1455, 0.075, 0); g.add(ln); }
+  const bd = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), band); bd.scale.set(0.0365, 0.022, 0.0365); bd.rotation.z = Math.PI / 2; bd.position.set(0.0, 0.075, 0); g.add(bd);
+  for (const sx of [-0.05, 0.05]) { const m = new THREE.Mesh(geo('gb', () => new THREE.BoxGeometry(1, 1, 1)), steel); m.scale.set(0.02, 0.04, 0.05); m.position.set(sx, 0.025, 0); g.add(m); }
+  g.scale.setScalar(icon ? 2.6 : 2.0); if (icon) g.rotation.set(0, 0.5, 0.25);
+  return g;
+}

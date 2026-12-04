@@ -2,7 +2,7 @@
 // Tap an item (or its green USE button) to use it (heal / throw / zoom), tap a gun (or its USE button) to hold it; ONLY the red DROP button (kept well apart from USE, v677) leaves it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
 import { WEAPONS } from './economy.js';
 
-export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3, gas: 3, oil: 3, silp: 1, silr: 1, sils: 1, comp: 1, extm: 1 };
+export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3, gas: 3, oil: 3, silp: 1, silr: 1, sils: 1, comp: 1, extm: 1, grip: 1, stock: 1, sc4: 1 };
 const ITEMS = [
   { k: 'med', icon: '✚', name: 'FIRST AID', info: 'up to 75 health, 4 s', key: 'F', col: '#ff5c5c' },
   { k: 'pills', icon: '💊', name: 'PAIN PILLS', info: '+60 boost, 5 s', key: 'P', col: '#ffa94d' },
@@ -18,6 +18,9 @@ const ITEMS = [
   { k: 'gas', icon: '🧯', name: 'GAS CYLINDER', info: 'tap: place it, shoot it = BOOM', key: '', col: '#ff4d3a' },
   { k: 'oil', icon: '🛢', name: 'PETROL CAN', info: 'tap: pour a line, fire it = BOOM', key: '', col: '#f2c230' },
   { k: 'comp', icon: '🔧', name: 'COMPENSATOR', info: 'tap: fit / take off - about 15% less recoil', key: '', col: '#2fd8ff' },
+  { k: 'grip', icon: '✊', name: 'VERTICAL GRIP', info: 'tap: fit / take off - about 15% less kick-up', key: '', col: '#ff8a2a' },
+  { k: 'stock', icon: '🔩', name: 'TACTICAL STOCK', info: 'tap: fit / take off - about 8% less recoil', key: '', col: '#4ee05a' },
+  { k: 'sc4', icon: '🔭', name: '4X SCOPE', info: 'tap: fit / take off - rifles zoom 4x when aiming', key: '', col: '#ff4d4d' },
   { k: 'extm', icon: '📦', name: 'EXTENDED MAG', info: 'tap: fit / take off - +10 rounds (rifles, SMG), +6 pistol', key: '', col: '#ffd23a' },
   { k: 'silp', icon: '🔇', name: 'PISTOL / SMG SILENCER', info: 'tap: fit / take off (pistol, revolver, SMG)', key: '', col: '#9aa4b0' },
   { k: 'silr', icon: '🔇', name: 'RIFLE SILENCER', info: 'tap: fit / take off (AK-47, AK-49, M4)', key: '', col: '#a8b4c0' },
@@ -25,7 +28,7 @@ const ITEMS = [
   { k: 'skin', icon: '🪖', name: 'MILITARY SKIN', info: 'tap to wear / take off', key: '', col: '#8fbf5a' },
   { k: 'scope', icon: '🔭', name: 'BINOCULARS', info: 'tap to look far, again to put away', key: 'B', col: '#b48cff' },
 ];
-const ATT = { comp: 'comp', extm: 'ext' };
+const ATT = { comp: 'comp', extm: 'ext', grip: 'grip', stock: 'stock', sc4: 'sc4' };
 const SILC = { silp: 'p', silr: 'r', sils: 's' };
 const CAL = { pistol: '9mm', smg: '9mm', revolver: '7.62', ak: '7.62', ak49: '7.62', m4: '5.56', shotgun: '12 ga', sniper: '.300' };   // v694: the caliber each gun shoots
 const GUN_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 RIFLE', shotgun: 'SHOTGUN', ak: 'AK-47', ak49: 'AK-49', sniper: 'SNIPER RIFLE' };

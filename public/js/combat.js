@@ -1164,6 +1164,9 @@ export class CombatSim {
     if (hh(0x6d2b79f5) % 100 < 14) { let close = false; for (const o of near) if (o.alive && SIL_KINDS.includes(o.k) && Math.hypot(o.x - s.x, o.z - s.z) < 45) { close = true; break; } if (!close) return silByPos(s.x, s.z); }   /* v694: the class (pistol/SMG, rifle, sniper) comes from the spot's position */   /* v687: SUPPRESSOR (about 14 in 100 ordinary spots, never closer than 45 m to another one; position-hash, no random number is drawn) */
     if (hh(0x7a3c19e5) % 100 < 8) { let close = false; for (const o of near) if (o.alive && o.k === 'comp' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'comp'; }   /* v711: COMPENSATOR (about 8 in 100 ordinary spots, never closer than 40 m to another; position-hash, no random number) */
     if (hh(0x5c1d8a47) % 100 < 8) { let close = false; for (const o of near) if (o.alive && o.k === 'extm' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'extm'; }   /* v711: EXTENDED MAGAZINE (same rule) */
+    if (hh(0x3d7e6b19) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'grip' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'grip'; }   /* v712: VERTICAL GRIP (position hash) */
+    if (hh(0x62a9d4f3) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'stock' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'stock'; }   /* v712: TACTICAL STOCK (position hash) */
+    if (hh(0x1b58c7a1) % 100 < 5) { let close = false; for (const o of near) if (o.alive && o.k === 'sc4' && Math.hypot(o.x - s.x, o.z - s.z) < 55) { close = true; break; } if (!close) return 'sc4'; }   /* v712: 4X SCOPE (rarer, 55 m apart) */
     return k;
   }
   lootKind0(s, near) {
