@@ -17,9 +17,33 @@ export function makeZone(seed) {
   /* v355 PUBG: the circles can end ANYWHERE on dry, playable ground (the hill, the east fields, the river banks), not always near the middle: the FIRST circle may sit well off-centre (it may even overlap the mountain rim a little), every next one is inside the one before, and the end circle must be on land (not in the river, not on the mountain rim, not too steep): up to 12 tries from the same seed, so every phone gets the same circles */
   const okEnd = (q) => { const h = rawH(q.x, q.z); return h > 1.2 && h < 48 && Math.abs(q.x - riverX(q.z)) > 34 && Math.max(Math.abs(q.x), Math.abs(q.z)) < CMB.half - 70 && Math.abs(rawH(q.x + 12, q.z) - rawH(q.x - 12, q.z)) < 14 && Math.abs(rawH(q.x, q.z + 12) - rawH(q.x, q.z - 12)) < 14; };
   let P = null;
-  for (let tr = 0; tr < 12; tr++) {
-    P = [{ x: 0, z: 0, r: R0 }];   // circle 0 = the whole island; every next circle lies INSIDE the one before
-    for (const [, , r0] of STEPS) { const r = r0 * K, p = P[P.length - 1], a = rnd() * 6.2832, first = P.length === 1, d = Math.sqrt(rnd()) * Math.max(0, first ? Math.min(CMB.half - r - 4, p.r - r * 0.6) : p.r - r) * (first ? 1 : 1);   /* v440: the first circle stays near the middle (max 70 m off-centre): a gentle first closing */ P.push({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r }); }
+  /* v705 PLAN: the LAST circle can be ANYWHERE: the four map corners, the four edges, the village, the middle, or a random open spot, and every next closing is built BACKWARDS from it.
+     (Before, circle 1 sat within ~64 m of the map centre and every next circle lay inside it, so the final circle was always near the middle: corners, edges and the village could never be the end.)
+     1) pick the final spot F from a list of anchors (valid dry ground only); 2) build circle 4, 3, 2, 1 back from F: each one CONTAINS the next and is almost TANGENT to it (the offset is 70-100% of the slack), pointing mostly toward the map centre, so
+     the blue wall stays put on the side of F and closes in from the other sides (three sides for a corner) instead of shrinking equally from all around; 3) circle 1 may sit up to 0.62 x half off-centre. */
+  const cd = CMB.half - 92, A = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) A.push({ x: sx * cd, z: sz * cd, j: 26 });   // the four corners
+  for (const [x, z] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) A.push({ x: x * cd, z: z * cd, j: 40 });   // the four edges
+  if (CMB.half > 340) A.push({ x: -286, z: -263, j: 14 }, { x: -286, z: -263, j: 14 });   // the village (Gojra): twice the weight, it used to be unreachable
+  A.push({ x: 0, z: 0, j: 40 });   // the middle
+  for (let i = 0; i < 6; i++) A.push({ x: (rnd() * 2 - 1) * cd, z: (rnd() * 2 - 1) * cd, j: 20 });   // random open ground
+  const rr = STEPS.map(([, , r0]) => r0 * K), maxC1 = Math.min(R0 - rr[0] - 4, CMB.half * 0.62);
+  let F = null; const a0 = Math.floor(rnd() * A.length);
+  for (let tr = 0; tr < 40 && !F; tr++) { const q = A[(a0 + Math.floor(tr / 4)) % A.length], c = { x: q.x + (tr % 4 ? (rnd() * 2 - 1) * q.j : 0), z: q.z + (tr % 4 ? (rnd() * 2 - 1) * q.j : 0) }; if (okEnd(c)) F = c; }
+  if (F) {
+    for (let at = 0; at < 30 && !P; at++) {
+      const C = [null, null, null, null, null, F]; let cur = F, bad = false;
+      for (let i = 4; i >= 1; i--) {
+        const slack = rr[i - 1] - rr[i], toC = Math.atan2(-cur.z, -cur.x), far = Math.hypot(cur.x, cur.z) > 40, ang = far && at < 24 ? toC + (rnd() * 2 - 1) * (at < 12 ? 1.0 : 0.5) : at < 29 ? rnd() * 6.2832 : toC, d = slack * (at === 29 ? 1 : 0.7 + 0.3 * rnd());
+        cur = { x: cur.x + Math.cos(ang) * d, z: cur.z + Math.sin(ang) * d }; C[i] = cur;
+      }
+      if (Math.hypot(C[1].x, C[1].z) > maxC1 || bad) continue;
+      P = [{ x: 0, z: 0, r: R0 }]; for (let i = 1; i <= 5; i++) P.push({ x: C[i].x, z: C[i].z, r: rr[i - 1] });
+    }
+  }
+  if (!P) for (let tr = 0; tr < 12; tr++) {   // fallback (no valid anchor): the old nearly-central chain
+    P = [{ x: 0, z: 0, r: R0 }];
+    for (const [, , r0] of STEPS) { const r = r0 * K, p = P[P.length - 1], a = rnd() * 6.2832, first = P.length === 1, d = Math.sqrt(rnd()) * Math.max(0, first ? Math.min(CMB.half - r - 4, p.r - r * 0.6) : p.r - r); P.push({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r }); }
     if (okEnd(P[P.length - 1])) break;
   }
   const T = []; let t = 0; for (const [w, sh, , dps] of STEPS) { T.push({ t0: t + w, t1: t + w + sh, dps }); t += w + sh; }
@@ -31,7 +55,7 @@ export function makeZone(seed) {
 export function bombAt(Z, t) { for (const b of Z.B) if (t >= b.t0 - 12 && t < b.t1) return { ...b, warn: t < b.t0, left: b.t1 - t, tl: b.t0 - t }; return null; }
 export function bombSpot(Z, b, k) { let h = ((k + 1) * 2654435761 + Math.round(b.t0) * 40503) >>> 0; const r1 = ((h = Math.imul(h ^ (h >>> 15), 2246822519)) >>> 0) / 4294967296, r2 = ((h = Math.imul(h ^ (h >>> 13), 3266489917)) >>> 0) / 4294967296; const a = r1 * 6.2832, d = Math.sqrt(r2) * b.r; return { x: b.x + Math.cos(a) * d, z: b.z + Math.sin(a) * d }; }
 // where airdrop n lands: a random point inside the blue circle at the time it is dropped
-export function airPoint(Z, n) { const q = Z.AD[n], z = zoneAt(Z, q.t0 + 20), a = q.a, d = Math.sqrt(q.k) * Math.min(z.r, CMB.half - 6) * 0.7; return { x: z.x + Math.cos(a) * d, z: z.z + Math.sin(a) * d, hd: [Math.sin(q.a + 1.3), Math.cos(q.a + 1.3)] }; }
+export function airPoint(Z, n) { const q = Z.AD[n], z = zoneAt(Z, q.t0 + 20), a = q.a, d = Math.sqrt(q.k) * Math.min(z.r, CMB.half - 6) * 0.7; const lim = CMB.half - 28; return { x: Math.max(-lim, Math.min(lim, z.x + Math.cos(a) * d)), z: Math.max(-lim, Math.min(lim, z.z + Math.sin(a) * d)), hd: [Math.sin(q.a + 1.3), Math.cos(q.a + 1.3)] }; }
 // where the circle is at match time t: the one you stand in now (x, z, r) and the next one (nx, nz, nr), seconds to the next event, the damage per second outside
 export function zoneAt(Z, t) {
   let i = 0; while (i < Z.T.length && t >= Z.T[i].t1) i++;
