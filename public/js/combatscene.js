@@ -4,6 +4,7 @@ const NOOP_UMW = () => {};
 export const SLOT_COL = ['#e3a02c', '#e8672b', '#2d9bd6', '#34b36a', '#8e6ad8'];
 // COMBAT MISSION on the client: drops the player onto the hidden battle map, draws the bots and the loot, runs the 5 minute match (combat.js has the brain),
 // shows the HUD (time, kills, health) and turns the player's bullets, fists and grenades into hits on the bots.
+import { ammoBox, AMMO_STYLE } from './lootmodels.js';
 import * as THREE from 'three';
 import { makeHero, makeSkin } from './glbactor.js';
 import { buildCabin } from './planecabin.js';
@@ -432,12 +433,13 @@ export class CombatScene {
   }
   lootModel(k, icon) {   // v263: ONE place builds every item's 3D model from the real GLB files (ground loot and the icons use the same thing)
     const AMC = { am9: '#ffd24a', am762: '#ff8a2a', am556: '#7ae05a', am12: '#ff5a5a', am300: '#b878ff' }, G = { ammo: 'ammo', am9: 'ammo', am762: 'ammo', am556: 'ammo', am12: 'ammo', am300: 'ammo', med: 'medkit', pills: 'pills', inject: 'syringe', grenade: 'grenade', smoke: 'grenade', molotov: 'molotov', sscope: 'scope', scope: 'smgscope', vest: 'vest', helmet: 'helmet', skin: 'vest' }[k], wrap = new THREE.Group();
+    if (AMMO_STYLE[k]) { wrap.add(ammoBox(k, icon)); return wrap; }   /* v708: PUBG-style ammo box per caliber (colour + big bullet on the lid + the real rounds) */
     if (G && hasProp(G)) {
-      const m = propModel(G, k === 'smoke' ? '#9aa6ae' : k === 'skin' ? '#5d7a34' : AMC[k] || null); if (k === 'smoke') m.scale.multiplyScalar(1.25); if (k === 'molotov') m.scale.multiplyScalar(1.6); if (!icon && (k === 'sscope' || k === 'scope')) m.scale.multiplyScalar(0.5); wrap.add(m);   /* v300: a scope lying on the floor is half as big */
+      const m = propModel(G, k === 'smoke' ? '#9aa6ae' : k === 'skin' ? '#5d7a34' : AMC[k] || null); if (k === 'smoke') m.scale.multiplyScalar(icon ? 1.25 : 1.9); if (k === 'molotov') m.scale.multiplyScalar(icon ? 1.6 : 2.2); if (!icon && (k === 'pills' || k === 'inject')) m.scale.multiplyScalar(2.1); if (!icon && k === 'med') m.scale.multiplyScalar(1.3); if (!icon && k === 'scope') m.scale.multiplyScalar(0.5); if (!icon && k === 'sscope') m.scale.multiplyScalar(1.1); wrap.add(m);   /* v300: a scope lying on the floor is half as big */
       if (!icon) { if (k === 'inject') wrap.rotation.z = Math.PI / 2; else if (k === 'med' || k === 'vest' || k === 'skin') wrap.rotation.x = -Math.PI / 2; } else if (k === 'inject') wrap.rotation.z = Math.PI / 2;
       return wrap;
     }
-    if (isGunK(k) || k === 'grenade' || k === 'bat') { const mdl = makeWeaponModel(k); mdl.scale.setScalar(k === 'grenade' ? 2.2 : k === 'bat' ? 1.5 : k === 'pistol' || k === 'revolver' ? 2.4 : 1.5); if (k === 'bat') mdl.rotation.z = Math.PI / 2; else mdl.rotation.y = Math.PI / 2; return mdl; }
+    if (isGunK(k) || k === 'grenade' || k === 'bat') { const mdl = makeWeaponModel(k); mdl.scale.setScalar(k === 'grenade' ? (icon ? 2.2 : 3.4) : k === 'bat' ? 1.5 : k === 'pistol' || k === 'revolver' ? 2.4 : 1.5); if (k === 'bat') mdl.rotation.z = Math.PI / 2; else mdl.rotation.y = Math.PI / 2; return mdl; }
     if (SIL_KINDS.includes(k)) { const m = silencerModel(k === 'silp' ? 'smg' : k === 'sils' ? 'sniper' : 'm4'); m.scale.setScalar(icon ? 3.4 : 2.2); if (icon) { m.rotation.y = Math.PI / 2; m.rotation.z = 0.5; m.position.x = 0.2; } else m.position.z = -0.25; wrap.add(m); return wrap; }   /* v687: a suppressor lying on the floor */
     if (k === 'oil') { const m = canModel(); m.scale.setScalar(icon ? 1.5 : 1.0); wrap.add(m); return wrap; }
     if (k === 'gas') { const m = gasModel(); m.scale.setScalar(icon ? 1.0 : 0.62); wrap.add(m); return wrap; }
