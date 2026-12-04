@@ -9,6 +9,11 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { LEVEL_META, CHARACTERS, SKINS, MAX_PLAYERS } from './levelmeta.js';
 const GESTURES = ['relaxed', 'pocket', 'thumbs', 'phone'];
+/* v703: lobby DANCE and SAD buttons: they play Haris's Mixamo clips (the victory-page dances, the defeat-page sad moves); the clip file loads on the first use */
+const EMOTE_DUR = { dance0: 10, dance1: 10, dance2: 10, dance3: 10, dance4: 8, sad0: 6.3, sad1: 4.8, sad3: 4.2 };
+const emoteLen = (g) => EMOTE_DUR[g] || 4;
+const emoteClip = (g) => (/^dance/.test(g) ? loadDance() : /^sad/.test(g) ? loadSad() : Promise.resolve());
+const emotePick = (g) => (g === 'dance' ? 'dance' + Math.floor(Math.random() * 5) : g === 'sad' ? ['sad0', 'sad1', 'sad3'][Math.floor(Math.random() * 3)] : g);
 import { buildLevel, buildEmptyLevel } from './levels.js';
 import { newBody, stepBody, knock, respawn } from './physics.js';
 import { P } from './world.js';
@@ -16,7 +21,7 @@ import { Character, makeNameTag } from './characters.js';
 import { HeroActor } from './actor.js';
 import { AMMO_OF as CMB_AMMO_OF, AMMO_CAL as CMB_AMMO_CAL, botCount as cmbBotCount, layout as cmbLayout, CMB, TW, BRIDGE, onDeck as cmbOnDeck, vaultSpot, cmbH as cmbHt, setShutter, hitsSolid as cmbHitsSolid, bulletK, underRoof, surfaceAt as cmbSurface } from './combat.js';
 const CAMK = new Set(['wall', 'roof', 'floor', 'cliff', 'ruin', 'crate', 'sandbag', 'container', 'tower']);   // v305: solids the third-person camera must not enter
-import { isJangSet, makeHero, makeSkin, setJangSet } from './glbactor.js';
+import { isJangSet, makeHero, makeSkin, setJangSet, loadDance, loadSad } from './glbactor.js';
 import { cityVeh, STYLE_GEO } from './cityveh.js';
 import { setCityCamera, charCar, restoreCar, CULL } from './cityvis.js';
 import { flashPolice } from './hcar.js';
@@ -2765,7 +2770,7 @@ async function ensureNet() {
   net.on('cpin', (m) => { if (race && race.jang && race.jangTeam && race.onPin) race.onPin(m); });
   net.on('jf', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onMateShot) cs.onMateShot(m); });
   net.on('jt', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onMate) cs.onMate(m); });
-  net.on('emote', (m) => { stage.emotes = stage.emotes || {}; const e = { g: m.g, until: stage.t + 4 }; if (m.id === undefined) { stage.emotes[m.char | 0] = e; return; } const who = (stage.lobby || []).find((q) => q.id === m.id); if (!who) return; stage.emotes[who.char | 0] = e; stage.emotesId = stage.emotesId || {}; stage.emotesId[m.id] = e; });   /* v672: by player id too, so two players in the same soldier skin each gesture on their own */
+  net.on('emote', (m) => { emoteClip(m.g).catch(() => {}).then(() => { stage.emotes = stage.emotes || {}; const e = { g: m.g, until: stage.t + emoteLen(m.g) }; if (m.id === undefined) { stage.emotes[m.char | 0] = e; return; } const who = (stage.lobby || []).find((q) => q.id === m.id); if (!who) return; stage.emotes[who.char | 0] = e; stage.emotesId = stage.emotesId || {}; stage.emotesId[m.id] = e; }); });   /* v672: by player id too, so two players in the same soldier skin each gesture on their own */
   net.on('lchat', (m) => lobbyChatAdd(m));
   net.on('lobby', onLobby);
   net.on('vc', (m) => { if (voice) voice.onSignal(m); });
@@ -3335,7 +3340,7 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   $('b-create').onclick = () => { A.sfx.click(); mpAction('create'); };
   $('b-join').onclick = () => { A.sfx.click(); mpAction('join'); };
   $('b-leave').onclick = () => { A.sfx.back(); leaveToTitle(); };
-  { const box = $('lobby-emotes'); if (box && !box.dataset.ok) { box.dataset.ok = 1; [['wave', 'WAVE'], ['hi', 'SAY HI'], ['salute', 'SALUTE'], ['cheer', 'CHEER']].forEach(([g, l]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-b'; b.textContent = l; b.onclick = () => { A.initAudio(); A.sfx.click(); stage.emotes = stage.emotes || {}; stage.emotes[app.char] = { g, until: stage.t + 4 }; stage.emotesId = stage.emotesId || {}; stage.emotesId[app.myId] = { g, until: stage.t + 4 }; if (app.net && app.net.connected) app.net.send({ t: 'emote', g }); }; box.appendChild(b); }); } }
+  { const box = $('lobby-emotes'); if (box && !box.dataset.ok) { box.dataset.ok = 1; [['wave', 'WAVE'], ['hi', 'SAY HI'], ['salute', 'SALUTE'], ['cheer', 'CHEER'], ['dance', 'DANCE'], ['sad', 'SAD']].forEach(([g0, l]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-b'; b.textContent = l; b.onclick = () => { A.initAudio(); A.sfx.click(); const g = emotePick(g0); emoteClip(g).catch(() => {}).then(() => { const e = { g, until: stage.t + emoteLen(g) }; stage.emotes = stage.emotes || {}; stage.emotes[app.char] = e; stage.emotesId = stage.emotesId || {}; stage.emotesId[app.myId] = e; if (app.net && app.net.connected) app.net.send({ t: 'emote', g }); }); }; box.appendChild(b); }); } }
   $('b-shuffle').onclick = () => { if (app.room && app.room.hostId === app.myId) { A.sfx.click(); app.net.send({ t: 'tshuffle' }); } };
   $('b-start').onclick = () => { if (app.room && app.room.hostId === app.myId) { if (app.room.combat && $('lobby-tbar') && $('lobby-tbar').style.display !== 'none' && !(app.room.teams || []).some((t) => t.ids.includes(app.myId))) { A.sfx.back && A.sfx.back(); needField($('lobby-tname'), 'Create your team first: type a team name, then tap CREATE TEAM'); return; } A.sfx.click(); app.net.send({ t: 'start' }); } };
   $('b-copy').onclick = async () => {
@@ -3386,7 +3391,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v702'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v703'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

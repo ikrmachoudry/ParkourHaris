@@ -435,7 +435,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'emote': {   // v227: a lobby gesture (wave, salute...) is shown to everybody in the room
-        if (!room || room.phase !== 'lobby' || !['wave', 'hi', 'salute', 'cheer'].includes(m.g)) return;
+        if (!room || room.phase !== 'lobby' || !['wave', 'hi', 'salute', 'cheer', 'dance0', 'dance1', 'dance2', 'dance3', 'dance4', 'sad0', 'sad1', 'sad3'].includes(m.g)) return;
         bcast(room, { t: 'emote', char: p.char | 0, id: p.id, g: m.g }); break;   // v672: also the player id (two players can wear the same soldier: the gesture belongs to the PLAYER)
       }
       case 'lchat': {   // v672: MAIN LOBBY text chat: everybody in the room (any team or none) reads it; only while the room is in the lobby, never during a match
