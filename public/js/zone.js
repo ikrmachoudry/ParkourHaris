@@ -21,15 +21,16 @@ export function makeZone(seed) {
      (Before, circle 1 sat within ~64 m of the map centre and every next circle lay inside it, so the final circle was always near the middle: corners, edges and the village could never be the end.)
      1) pick the final spot F from a list of anchors (valid dry ground only); 2) build circle 4, 3, 2, 1 back from F: each one CONTAINS the next and is almost TANGENT to it (the offset is 70-100% of the slack), pointing mostly toward the map centre, so
      the blue wall stays put on the side of F and closes in from the other sides (three sides for a corner) instead of shrinking equally from all around; 3) circle 1 may sit up to 0.62 x half off-centre. */
-  const cd = CMB.half - 92, A = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) A.push({ x: sx * cd, z: sz * cd, j: 26 });   // the four corners
-  for (const [x, z] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) A.push({ x: x * cd, z: z * cd, j: 40 });   // the four edges
-  if (CMB.half > 340) A.push({ x: -286, z: -263, j: 14 }, { x: -286, z: -263, j: 14 });   // the village (Gojra): twice the weight, it used to be unreachable
-  A.push({ x: 0, z: 0, j: 40 });   // the middle
-  for (let i = 0; i < 6; i++) A.push({ x: (rnd() * 2 - 1) * cd, z: (rnd() * 2 - 1) * cd, j: 20 });   // random open ground
+  /* v706 WEIGHTS (set by Dr. Ikrma): the last circle is the MIDDLE 35 %, OPEN ground 25 %, the VILLAGE 20 %, an EDGE 10 %, a CORNER 10 % (on a map without a village its 20 % goes to open ground). Every pick is jittered and checked with okEnd; if the spot is invalid the next kind in the list is tried. */
+  const cd = CMB.half - 92, VIL_ON = CMB.half > 340, VP = { x: -286, z: -263 };
+  const openSpot = () => { for (let i = 0; i < 24; i++) { const q = { x: (rnd() * 2 - 1) * (cd - 60), z: (rnd() * 2 - 1) * (cd - 60) }; if (Math.hypot(q.x, q.z) > 110 && (!VIL_ON || Math.hypot(q.x - VP.x, q.z - VP.z) > 120)) return q; } return { x: 120, z: 150 }; };
+  const kinds = [['middle', 35, () => ({ x: 0, z: 0 }), 40], ['open', VIL_ON ? 25 : 45, openSpot, 0], ['village', VIL_ON ? 20 : 0, () => VP, 14],
+    ['edge', 10, () => { const e = [[0, -1], [0, 1], [-1, 0], [1, 0]][Math.floor(rnd() * 4)]; return { x: e[0] * cd, z: e[1] * cd }; }, 40],
+    ['corner', 10, () => { let c; do { c = [Math.floor(rnd() * 2) * 2 - 1, Math.floor(rnd() * 2) * 2 - 1]; } while (VIL_ON && c[0] < 0 && c[1] < 0); return { x: c[0] * cd, z: c[1] * cd }; }, 26]].filter((k) => k[1] > 0);
+  const totW = kinds.reduce((u, k) => u + k[1], 0); let pw = rnd() * totW, k0 = 0; while (k0 < kinds.length - 1 && pw >= kinds[k0][1]) pw -= kinds[k0++][1];
   const rr = STEPS.map(([, , r0]) => r0 * K), maxC1 = Math.min(R0 - rr[0] - 4, CMB.half * 0.62);
-  let F = null; const a0 = Math.floor(rnd() * A.length);
-  for (let tr = 0; tr < 40 && !F; tr++) { const q = A[(a0 + Math.floor(tr / 4)) % A.length], c = { x: q.x + (tr % 4 ? (rnd() * 2 - 1) * q.j : 0), z: q.z + (tr % 4 ? (rnd() * 2 - 1) * q.j : 0) }; if (okEnd(c)) F = c; }
+  let F = null;
+  for (let tr = 0; tr < 48 && !F; tr++) { const K2 = kinds[(k0 + Math.floor(tr / 6)) % kinds.length], q = K2[2](), j = K2[3], c = { x: q.x + (tr % 6 ? (rnd() * 2 - 1) * j : 0), z: q.z + (tr % 6 ? (rnd() * 2 - 1) * j : 0) }; if (okEnd(c)) F = c; }
   if (F) {
     for (let at = 0; at < 30 && !P; at++) {
       const C = [null, null, null, null, null, F]; let cur = F, bad = false;
