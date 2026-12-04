@@ -85,7 +85,9 @@ class Batches {
       const gs = a.gs.map((g) => { const h = g.clone(); for (const k of Object.keys(h.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) h.deleteAttribute(k); return h; });
       const geo = mergeGeometries(gs, false); if (!geo) continue; const m = new THREE.Mesh(geo, this.mats[a.mat].m); m.castShadow = shadows && !this.mats[a.mat].noCast; m.receiveShadow = true; m.userData.chunk = [(a.cx + 0.5) * CH - H, (a.cz + 0.5) * CH - H]; m.matrixAutoUpdate = false; group.add(m); out.push(m);
       for (const g of gs) g.dispose();
+      for (const g of a.gs) g.dispose(); a.gs.length = 0;   /* v702: the unmerged copies (toNonIndexed) stayed alive in this.map for the whole match = tens of MB for nothing on a phone */
     }
+    this.map.clear();
     return out;
   }
 }

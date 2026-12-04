@@ -1,4 +1,5 @@
 // Parkour Haris - main: renderer, menus, lobby, race session, HUD, input, networking glue.
+import { initCrashLog } from './crashlog.js';
 import './keybinds.js';   // v632: rebindable keys (capture-phase layer in front of the game's key handlers)
 import { FireSmokeFX } from './fire.js';
 import { potatoize } from './potato.js';
@@ -2004,7 +2005,9 @@ class Race {
     let ey = sy; if (aimP) { const ah = Math.max(1, Math.hypot(aimP.x - sx, aimP.z - sz)); ey = sy + (aimP.y - sy) / ah * hd; } ey = Math.max(this.world && this.world.terrain ? this.world.terrain(ex, ez) + 0.05 : 0.05, Math.min(sy + 40, ey));
     const tl = Math.max(0.5, Math.hypot(ex - sx, ey - sy, ez - sz)), q = this.tracers.find((t) => t.t <= 0) || this.tracers[0];
     if (q) { q.t = 0.07; q.m.visible = true; q.m.rotation.order = 'YXZ'; q.m.position.set((sx + ex) / 2, (sy + ey) / 2, (sz + ez) / 2); q.m.rotation.set(-Math.atan2(ey - sy, hd), Math.atan2(ex - sx, ez - sz), 0); q.m.scale.set(1, 1, Math.min(tl, 60)); }
-    { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.glassShot) cs.glassShot(sx, sy, sz, ex, ey, ez); if (cs && cs.on && cs.hall && cs.trainShot) cs.trainShot(ex, ey, ez); }   /* v688: the training hall counts my hits on the target signs */   /* v351: JANG: my bullet shatters the windows it crosses */
+    { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.glassShot) {   /* v702: a window right in front of you did not break: the glass line started at the BARREL, which can already be past the pane (arms forward, 0.7 m ahead of the body), so the pane was never crossed; far panes were. The line now starts at the body (same bullet line, extended back) and runs 0.35 m past the stop point (a wall hit ends the bullet at the frame, just before the glass plane) */
+          const gdx = ex - sx, gdz = ez - sz, gl2 = gdx * gdx + gdz * gdz || 1, bx0 = b.x + lnx, bz0 = b.z + lnz, tb = Math.min(0, ((bx0 - sx) * gdx + (bz0 - sz) * gdz) / gl2), gl = Math.sqrt(gl2), te = 0.35 / gl;
+          cs.glassShot(sx + gdx * tb, sy + (ey - sy) * tb, sz + gdz * tb, sx + gdx * (1 + te), ey + (ey - sy) * te, sz + gdz * (1 + te)); } if (cs && cs.on && cs.hall && cs.trainShot) cs.trainShot(ex, ey, ez); }   /* v688: the training hall counts my hits on the target signs */   /* v351: JANG: my bullet shatters the windows it crosses */
     { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.impactFx && hcode < 0) {   /* v624 JANG: dust where MY bullet lands: on the ground where the line goes down into it, on a wall / solid where it stopped (not on a bot or a car) */
         const gE = cmbHt(ex - CMB.x, ez - CMB.z), rawEy = aimP ? sy + (aimP.y - sy) / Math.max(1, Math.hypot(aimP.x - sx, aimP.z - sz)) * hd : sy;
         if (rawEy < gE - 0.05 && sy > gE) { const t = Math.max(0.02, Math.min(1, (sy - gE) / (sy - rawEy))); cs.impactFx(sx + (ex - sx) * t, cmbHt(sx + (ex - sx) * t - CMB.x, sz + (ez - sz) * t - CMB.z) + 0.05, sz + (ez - sz) * t, 0); }
@@ -3383,6 +3386,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v702'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
