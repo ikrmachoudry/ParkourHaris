@@ -321,7 +321,7 @@ class Stage {
     if (this.pods) for (const pd of this.pods) pd.visible = this.mode !== 'lobby' && !pvOn;
     if (this.floorM) { const lob = this.mode === 'lobby'; this.floorM.visible = this.ringM.visible = this.decalM.visible = !pvOn && !lob; this.sky.visible = this.water.visible = !pvOn && !lob; this.lbg.visible = lob; this.pdisc.visible = pvOn; this.ambient.points.visible = !pvOn; this.scene.background = pvOn ? PV_BG : lob ? (app.combat ? this.lobbyBg.jang : this.lobbyBg.gta) : this.bgNormal; }
     if (pvOn) { this.updatePreview(dt, cam); return; }
-    if (this.mode === 'lobby') { cam.position.set(Math.sin(this.t * 0.3) * 0.5, 1.4, 5.3); cam.lookAt(0, window.innerHeight < 460 ? 1.15 : 0.8, 0); }   // v200: the lobby: everybody stands close and BIG, no podium
+    if (this.mode === 'lobby') { cam.position.set(Math.sin(this.t * 0.3) * 0.5, 1.4, 5.3); cam.lookAt(0, window.innerHeight < 460 ? 0.95 : 0.8, 0); }   /* v724: a phone in landscape: the soldiers stand higher on the screen (they were 1.15 m up = pushed down behind the bottom panels) */   // v200: the lobby: everybody stands close and BIG, no podium
     else {    cam.position.set(Math.sin(this.t * 0.25) * 1.8 + this.camX, 2.9 + Math.sin(this.t * 0.4) * 0.15, 10.5); cam.lookAt(this.camX, 1.9, 0);}
     this.sky.position.copy(cam.position);
     this.water.material.uniforms.time.value = this.t;
@@ -2786,8 +2786,8 @@ async function ensureNet() {
   net.on('lobby', onLobby);
   net.on('vc', (m) => { if (voice) voice.onSignal(m); });
   net.on('err', (m) => {
-    $('mp-status').textContent = m.msg;
-    stopJoin(); if (m.live) { askSpectate(); return; } gtoast(m.msg);   /* v716: a running match: offer SPECTATE ONLY */   // no auto-retry: you can only join a room that already exists
+    { const st = $('mp-status'); st.textContent = m.exists ? '' : m.msg; st.classList.toggle('warn', !m.exists && !!m.msg); }
+    stopJoin(); if (m.exists) { askRoomExists(m); return; } if (m.live) { askSpectate(); return; } gtoast(m.msg);   /* v716: a running match: offer SPECTATE ONLY */   // no auto-retry: you can only join a room that already exists
   });
   net.on('rooms', (m) => setJoinAvail(m.n | 0, m.l));
   net.on('go', onGo);
@@ -2846,11 +2846,22 @@ function askSpectate() {
   const close = () => { try { o.remove(); } catch (e) { /* noop */ } };
   o.querySelector('#spec-ask-n').onclick = close; o.querySelector('#spec-ask-y').onclick = () => { close(); A.sfx.click(); mpAction(app.lastMp || 'join', true); };
 }
+/* v724 ROOM NAME TAKEN: somebody already created a room with the name the player typed: a clear card (large text, light background) with two choices - JOIN that room or CREATE a new one with another name (the server no longer joins silently) */
+function askRoomExists(m) {
+  const esc = (t) => String(t == null ? '' : t).replace(/[<>&"']/g, ''); let o = document.getElementById('room-ask'); if (o) o.remove();
+  o = document.createElement('div'); o.id = 'room-ask';
+  o.innerHTML = '<div class="ra-card" role="alertdialog" aria-modal="true"><div class="ra-ic">!</div><h3>ROOM NAME ALREADY TAKEN</h3><p>A room called <b>' + esc(m.room) + '</b> already exists' + (m.n ? ' (' + (m.n | 0) + (m.cap ? '/' + (m.cap | 0) : '') + ' player' + (m.n === 1 ? '' : 's') + (m.host ? ', host ' + esc(m.host) : '') + ')' : '') + '.<br>Join that room, or create a new room with a different name.</p><div class="ra-btns"><button id="ra-join" class="ra-b ra-j" type="button">JOIN THIS ROOM</button><button id="ra-new" class="ra-b ra-n" type="button">CREATE NEW ROOM</button></div></div>';
+  document.body.appendChild(o);
+  const close = () => { try { o.remove(); } catch (e) { /* noop */ } };
+  o.querySelector('#ra-join').onclick = () => { close(); A.sfx.click(); mpAction('join'); };
+  o.querySelector('#ra-new').onclick = () => { close(); A.sfx.click(); const inp = $('mp-room'); if (inp) { const base = String(m.room || inp.value || '').replace(/[-_ ]?\d+$/, ''); inp.value = (base + '2').slice(0, 20); needField(inp, 'Type a different room name, then tap CREATE ROOM'); try { inp.select(); } catch (e) { /* noop */ } } };
+  try { o.querySelector('#ra-join').focus(); } catch (e) { /* noop */ }
+}
 let joinTimer = null;
 function stopJoin() { if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; } }
 async function mpAction(kind, spec) {
   A.initAudio(); app.lastMp = kind; if (!($('mp-room').value || '').trim()) { needField($('mp-room'), 'Enter a room name (the same name for everybody)'); return; } stopJoin();
-  const st = $('mp-status'); st.textContent = 'Connecting...';
+  const st = $('mp-status'); st.textContent = 'Connecting...'; st.classList.remove('warn');
   try {
     const net = await ensureNet();
     if (kind === 'create') net.send({ t: 'create', name: app.name, char: app.char, skin: app.skin, zom: app.zom, room: roomName(), combat: !!app.combat, map: MAPID, spec: spec ? 1 : 0 });
@@ -3435,7 +3446,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v723'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v724'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

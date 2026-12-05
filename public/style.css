@@ -2010,3 +2010,42 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 @media (max-height: 430px) { #ui #s-cmb .hl .dsel button small { display: none; } #ui #s-cmb .hl-mode small { display: none; } #ui #s-cmb .hl-start small { display: none; } #ui #s-cmb .hl-map img { height: clamp(28px, 8.5vh, 40px); } }
 @media (max-height: 340px) { #ui #s-cmb .hl-head h2 { display: none; } #ui #s-cmb .hl-head { justify-content: flex-end; } }
 #ui #s-cmb .hl-modes > .hl-mode { grid-column: auto !important; }
+
+/* ===== v724: bigger CHANGE chips in the home lobby; warnings are larger, light and easy to read (no dark red) ===== */
+#ui #s-cmb .hl-who em, #ui #s-cmb .hl-map em { padding: clamp(4px, .9vh, 7px) clamp(9px, 1.7vh, 14px) !important; font: 900 clamp(11px, 2.1vh, 15px)/1.15 var(--ui, system-ui, sans-serif) !important; letter-spacing: .07em; border-radius: 4px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+#ui #s-cmb .hl-who { font-size: clamp(11px, 2.1vh, 15px) !important; }
+.need-msg { display: block; box-sizing: border-box; color: #3b1d00 !important; background: #fff3c4; border: 1px solid #ffc83d; border-left: 6px solid #ff8a00; border-radius: 10px; padding: 8px 12px; margin: 6px 0 8px; font: 800 clamp(15px, 2.4vh, 18px)/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif !important; letter-spacing: .1px !important; text-align: left; box-shadow: 0 3px 10px rgba(0,0,0,.28); }
+.need-msg::before { content: '\26A0\FE0F\00a0'; }
+.need { outline: 3px solid #ff9f1c !important; border-color: #ff9f1c !important; }
+#toast-global { background: #fff3c4 !important; color: #3b1d00 !important; border: 2px solid #ffb81c !important; border-left: 8px solid #ff8a00 !important; font-weight: 800 !important; font-size: clamp(18px, 1.7vw + 10px, 28px) !important; padding: 12px 22px !important; box-shadow: 0 8px 26px rgba(0,0,0,.45) !important; }
+.status.warn { display: block; margin: 6px auto; padding: 9px 14px; max-width: 94%; color: #3b1d00; background: #fff3c4; border: 1px solid #ffc83d; border-left: 6px solid #ff8a00; border-radius: 10px; font: 800 clamp(15px, 2.4vh, 19px)/1.3 system-ui, sans-serif; text-align: left; }
+#room-ask { position: fixed; inset: 0; z-index: 100002; display: grid; place-items: center; background: rgba(5,8,14,.66); padding: 14px; box-sizing: border-box; }
+#room-ask .ra-card { width: min(460px, 100%); max-height: 94vh; overflow: auto; box-sizing: border-box; background: #fff8e1; color: #2b1800; border: 2px solid #ffb81c; border-radius: 16px; padding: clamp(14px, 3vh, 22px) clamp(16px, 3vh, 24px); text-align: center; box-shadow: 0 14px 44px rgba(0,0,0,.6); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+#room-ask .ra-ic { width: 46px; height: 46px; margin: 0 auto 8px; border-radius: 50%; background: #ff9f1c; color: #fff; font: 900 30px/46px system-ui; box-shadow: 0 3px 0 #c76d00; }
+#room-ask h3 { text-shadow: none !important; -webkit-text-stroke: 0 !important; text-align: center; margin: 0 0 8px; font: 900 clamp(18px, 3.2vh, 23px)/1.2 system-ui, sans-serif; letter-spacing: .5px; color: #7a3a00; }
+#room-ask p { margin: 0 0 14px; font: 600 clamp(15px, 2.6vh, 18px)/1.45 system-ui, sans-serif; color: #2b1800; }
+#room-ask p b { color: #b34700; }
+#room-ask .ra-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+#room-ask .ra-b { flex: 1 1 170px; min-height: 46px; padding: 10px 14px; border: 0; border-radius: 10px; font: 900 clamp(14px, 2.4vh, 17px)/1.1 system-ui, sans-serif; letter-spacing: 1px; cursor: pointer; }
+#room-ask .ra-j { background: #1f6feb; color: #fff; box-shadow: 0 3px 0 #123f8a; }
+#room-ask .ra-n { background: #fff; color: #7a3a00; border: 2px solid #ff9f1c; }
+@media (max-height: 380px) { #room-ask .ra-ic { display: none; } #room-ask .ra-card { padding: 10px 16px; } #room-ask p { margin-bottom: 8px; } #room-ask .ra-b { min-height: 40px; } }
+
+/* v724: MAIN LOBBY on a phone (landscape): the three panels at the bottom are lower and smaller, so the soldiers standing on the stage are seen in full (the Players panel + the Start panel used to climb to the middle of the screen) */
+@media (max-height: 460px) {
+  #ui #s-lobby .lobby-bottom { gap: 5px !important; }
+  #ui #s-lobby .lobby-block { padding: 3px 7px 5px !important; border-radius: 12px !important; }
+  #ui #s-lobby .lobby-block h3 { margin: 0 0 2px !important; font-size: 9px !important; line-height: 1.2 !important; letter-spacing: .14em !important; }
+  #ui #s-lobby .lobby-block h3 em { font-size: 11px !important; line-height: 1.1 !important; }
+  #ui #s-lobby #lobby-players .slot { padding: 1px 7px !important; font-size: 11px !important; line-height: 1.2 !important; min-height: 0 !important; }
+  #ui #s-lobby #lobby-tbar { padding: 2px 0 0 !important; gap: 5px !important; }
+  #ui #s-lobby #lobby-tbar #lobby-tname { height: 30px !important; padding: 2px 10px !important; font-size: 16px !important; }
+  #ui #s-lobby #lobby-tbar #b-tcreate { height: 30px !important; padding: 2px 8px !important; font-size: 9px !important; }
+  #ui #s-lobby #b-tdroid { margin: 3px 0 0 !important; padding: 3px 6px !important; font-size: 9px !important; line-height: 1.2 !important; }
+  #ui #s-lobby #lobby-emotes button.pv-b { padding: 4px 8px !important; }
+  #ui #s-lobby .lobby-block.start { gap: 4px !important; }
+  #ui #s-lobby .lobby-block.start .dsel button { padding: 3px 4px !important; }
+  #ui #s-lobby .lobby-block.start #lobby-hint { display: none !important; }
+  #ui #s-lobby .lobby-block.start .btn.big { padding: 5px 10px !important; }
+}
+#s-mp .need-msg { grid-column: 1 / -1; }

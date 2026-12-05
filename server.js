@@ -238,6 +238,7 @@ function startRound(room) {
   room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
   dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra', room.players.size) : new CombatHost(room.seed, bc, st, room.diff, room.botN, room.players.size)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
   for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716: nobody spectates at the start of a match
+  for (const q of room.players.values()) { q.jx = q.jy = q.jz = undefined; q.jal = 0; q.jdn = 0; q.jrd = 0; q.jsp = 0; q.jst = 0; }   /* v724: the last position / 'landed and alive' of the PREVIOUS match is wiped: it stayed on the server, so in the next match (before anybody had even jumped) the INTELLIDROID was put beside that old landing spot, outside the circle, and the storm / bots hurt it while its human was still in the plane */
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
   room.mTeams = new Set(room.combat ? [...room.players.values()].map((q) => q.jtm & 3) : []);   /* v720: the teams that STARTED this match: a team whose players all left (a crashed phone, a dropped line) still counts as a team that is out, so the last team standing wins */
   addDroids(room);
@@ -329,6 +330,7 @@ wss.on('connection', (ws, req) => {
           if (ex.combat && m.combat && mapOf(ex) !== mapReq(m)) return send(ws, { t: 'err', msg: mapMsg(ex) });
           if (matchLive(ex) && !m.spec) return send(ws, { t: 'err', msg: liveMsg, live: 1 });   // v716: the client offers SPECTATE ONLY
           if (!!ex.combat !== !!m.combat || ex.players.size >= capOf(ex)) return send(ws, { t: 'err', msg: ex.players.size >= capOf(ex) ? `Room ${want} is full.` : `A room named ${want} already exists. Choose another name.` });
+          if (!m.force) { const hp = ex.players.get(ex.hostId); return send(ws, { t: 'err', msg: `A room named ${want} already exists. Join it, or create a new room with a different name.`, exists: 1, room: want, n: ex.players.size, cap: capOf(ex), host: hp ? cleanName(hp.name) : '' }); }   /* v724: the name is taken: NOTHING happens silently any more - the player is told and chooses JOIN that room or CREATE a new one (the client asks; JOIN sends 'join', a new name sends a new 'create') */
           if (room) removePlayer(p);
           p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; p.spec = !!(m.spec && matchLive(ex)); joinRoom(p, ex); break;
         }
