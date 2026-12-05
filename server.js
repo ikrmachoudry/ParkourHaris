@@ -109,10 +109,11 @@ function buildRes(room, rd) {
   for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716
   room.phase = 'results'; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
 }
+function curRd(room) { for (const q of room.players.values()) if (Number.isFinite(q.jx)) return q.jrn | 0; return 0; }   // v720: the round number the players report (a match where nobody has sent a result yet)
 function evalWin(room, rd, timeUp) {
   if (room.cresDone === rd) return;
   const inM = [...room.players.values()].filter((q) => q.jtm !== undefined || (q.cs && q.cs.rd === rd));
-  const alive = new Set(), all = new Set(); for (const q of inM) { const t = q.cs && q.cs.rd === rd ? q.cs.tm : q.jtm & 3; all.add(t); if (!(q.cs && q.cs.rd === rd && q.cs.out)) alive.add(t); }
+  const alive = new Set(), all = new Set(room.mTeams || []); for (const q of inM) { const t = q.cs && q.cs.rd === rd ? q.cs.tm : q.jtm & 3; all.add(t); if (!(q.cs && q.cs.rd === rd && q.cs.out)) alive.add(t); }
   const botsLive = !!(room.chost && room.chost.sim && room.chost.sim.bots && room.chost.sim.bots.some((q) => q.alive && !q.droid));   // v596: the last team standing wins only when every bot is dead too (it passed the mission with 12 bots still alive)
   if (all.size >= 2 && alive.size <= 1 && !botsLive) { if (room.cwinRd !== rd) { room.cwinRd = rd; bcast(room, { t: 'cwin', rd }); clearTimeout(room.cresT); room.cresT = setTimeout(() => buildRes(room, rd), 2500); } }
   if (inM.every((q) => q.cs && q.cs.rd === rd && q.cs.fin)) buildRes(room, rd);
@@ -238,6 +239,7 @@ function startRound(room) {
   dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra', room.players.size) : new CombatHost(room.seed, bc, st, room.diff, room.botN, room.players.size)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
   for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716: nobody spectates at the start of a match
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
+  room.mTeams = new Set(room.combat ? [...room.players.values()].map((q) => q.jtm & 3) : []);   /* v720: the teams that STARTED this match: a team whose players all left (a crashed phone, a dropped line) still counts as a team that is out, so the last team standing wins */
   addDroids(room);
   bcast(room, goMsg(room, meta));
   clearTimers(room);
@@ -262,7 +264,7 @@ function removePlayer(p) {
   if (room.hostId === p.id) room.hostId = room.players.values().next().value.id;
   bcast(room, { t: 'left', id: p.id });
   bcast(room, lobbyMsg(room)); sendBusy(room);
-  if (room.combat && room.phase === 'race') { const q0 = [...room.players.values()].find((q) => q.cs || q.csSnap); if (q0) { try { evalWin(room, (q0.cs || q0.csSnap).rd, false); } catch (e) { console.error('evalWin', e); } } }   // v667: someone left a running Jang match: maybe the others are all finished now / one team is left
+  if (room.combat && room.phase === 'race') { const q0 = [...room.players.values()].find((q) => q.cs || q.csSnap); try { evalWin(room, q0 ? (q0.cs || q0.csSnap).rd : curRd(room), false); } catch (e) { console.error('evalWin', e); } }   // v667: someone left a running Jang match: maybe the others are all finished now / one team is left
   if (room.phase === 'race' || room.phase === 'countdown') {
     const all = [...room.players.values()];
     if (all.every((q) => q.finished)) endRound(room, 'finish');
@@ -362,6 +364,11 @@ wss.on('connection', (ws, req) => {
         joinRoom(p, r);
         break;
       }
+      case 'dbgkill': {   // test-only (PH_DEBUG=1 on a local server, never set in production): kill every bot / one team's droid
+        if (process.env.PH_DEBUG !== '1' || !room || !room.chost || !room.chost.sim || !room.chost.sim.bots) return;
+        for (const b of room.chost.sim.bots) { if (m.what === 'bots' ? !b.droid : (b.droid && b.dtm === (m.tm | 0))) { b.alive = false; b.hp = 0; b.respawn = 1e9; b.dieT = 0; } }
+        break;
+      }
       case 'spectate': {   // v716: a player who is out of the running match (or never played in it) asks to watch it from the lobby
         if (!room || !room.combat || !matchLive(room)) return;
         if (!(p.jtm === undefined || (p.cs && p.cs.out) || p.csSnap)) return;   // somebody still playing cannot scout for his team
@@ -381,7 +388,7 @@ wss.on('connection', (ws, req) => {
         if (!room || !room.combat || (room.phase !== 'race' && room.phase !== 'countdown')) return;
         const t = Date.now(); if (t - (p.lastJt || 0) < 60) return; p.lastJt = t;
         if (!num(m.x, -2000, 2000) || !num(m.y, -300, 600) || !num(m.z, -2000, 2000) || !num(m.r, -1e4, 1e4)) return;
-        p.jx = m.x; p.jy = m.y; p.jz = m.z; p.jal = (m.ph | 0) >= 4 && m.al ? 1 : 0; p.jtm = m.tm & 3; p.jsp = num(m.sp, 0, 100) ? m.sp : 0; p.jst = (m.st | 0) & 3; p.jdn = (m.ph | 0) === 7 && !m.dd ? 1 : 0; p.jrd = m.rd ? 1 : 0;   /* v568: I am DOWN (the droid may revive me) / I came down on a respawn parachute (the droid never teleports to me) */   // v245: where I am and whether the bots may shoot me
+        p.jx = m.x; p.jy = m.y; p.jz = m.z; p.jal = (m.ph | 0) >= 4 && m.al ? 1 : 0; p.jtm = m.tm & 3; p.jrn = (m.rn | 0) & 1023; p.jsp = num(m.sp, 0, 100) ? m.sp : 0; p.jst = (m.st | 0) & 3; p.jdn = (m.ph | 0) === 7 && !m.dd ? 1 : 0; p.jrd = m.rd ? 1 : 0;   /* v568: I am DOWN (the droid may revive me) / I came down on a respawn parachute (the droid never teleports to me) */   // v245: where I am and whether the bots may shoot me
         bcast(room, { t: 'jt', id: p.id, ph: m.ph & 7, x: m.x, y: m.y, z: m.z, r: m.r, sp: num(m.sp, 0, 100) ? m.sp : 0, c: p.char | 0, sk: (p.skin | 0) & 15, nm: p.name, tm: m.tm & 3, vi: (m.vi | 0) & 15, ps: m.ps & 3, wp: typeof m.wp === 'string' && m.wp.length < 12 ? m.wp : '', ai: m.ai ? 1 : 0, hn: m.hn ? 1 : 0, rv: m.rv ? 1 : 0, jp: (m.jp | 0) & 3, al: m.al ? 1 : 0, dd: m.dd ? 1 : 0, hp: num(m.hp, 0, 100) ? m.hp | 0 : 100, st: (m.st | 0) & 32767, sl: (m.sl | 0) & 7, lv: num(m.lv, -1, 1) ? m.lv : 0, rl: num(m.rl, 0, 1) ? m.rl : 0, cp: num(m.cp, -2, 2) ? m.cp : 0, nt: (m.nt | 0) & 3, vy: num(m.vy, -60, 60) ? m.vy : 0, pg: (m.pg | 0) & 7, uk: (m.uk | 0) & 3, up: num(m.up, 0, 100) ? m.up | 0 : 0, uz: m.uz ? 1 : 0, dl: num(m.dl, 0, 60) ? m.dl : 0, bv: m.bv ? 1 : 0, fg: num(m.fg, 0, 1500) ? m.fg | 0 : 0, iv: typeof m.iv === 'string' && m.iv.length < 160 && /^[\w,]*$/.test(m.iv) ? m.iv : undefined }, p.id); break;
       }
       case 'jr': {   // v244: a teammate revives me (relay only)
@@ -425,6 +432,7 @@ wss.on('connection', (ws, req) => {
         const clean = (o) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 14)) if (k.length < 14 && num(o[k], 0, 999)) r[k] = o[k] | 0; return r; };
         if (m.snap) { p.csSnap = { rd: m.rd | 0, name: String(p.name || '').slice(0, 24), tm: p.jtm & 3, ch: p.char | 0, sk: (p.skin | 0) & 15, k: num(m.k, 0, 999) ? m.k | 0 : 0, d: num(m.d, 0, 999) ? m.d | 0 : 0, bots: clean(m.bots), ply: clean(m.ply), dby: clean(m.dby), out: 1, fin: 0 }; break; }   // v456: a player who is out reports once, so the table still lists him if he leaves before the end
         p.cs = { rd: m.rd | 0, name: String(p.name || '').slice(0, 24), tm: p.jtm & 3, ch: p.char | 0, sk: (p.skin | 0) & 15, k: num(m.k, 0, 999) ? m.k | 0 : 0, d: num(m.d, 0, 999) ? m.d | 0 : 0, bots: clean(m.bots), ply: clean(m.ply), dby: clean(m.dby), out: m.out ? 1 : 0, fin: m.fin ? 1 : 0 };
+        if (p.cs.out && room.chost && room.chost.dropDroid) { try { room.chost.dropDroid(p.cs.tm); } catch (e) { console.error('dropDroid', e); } }   /* v720: a team that is out loses its droid too */
         evalWin(room, p.cs.rd, !!m.tu); break;
       }
       case 'cpv': case 'cpk': {   // v246: PvP (relay only, checked): a shot at a player of the OTHER team / the kill credit for the shooter
@@ -686,7 +694,7 @@ setInterval(() => {
     const h = room.chost; if (!h || room.phase !== 'race') continue;
     const pl = []; for (const q of room.players.values()) if (Number.isFinite(q.jx)) pl.push({ id: q.id, tm: q.jtm & 3, x: q.jx, y: q.jy, z: q.jz, al: q.jal, mv: q.jsp || 0, stn: q.jst === 2 ? 2 : q.jst === 1 ? 1 : 0, dn: q.jdn ? 1 : 0, rd: q.jrd ? 1 : 0 });
     try { h.tick(0.05, pl); } catch (e) { console.error('combat tick', e); }
-    if (!room._bd && h.sim && h.sim.bots && h.sim.bots.length && !h.sim.bots.some((q) => q.alive && !q.droid)) { room._bd = 1; const q0 = [...room.players.values()].find((q) => q.cs); if (q0) { try { evalWin(room, q0.cs.rd, false); } catch (e) { console.error('evalWin', e); } } }   // v596: the last bot fell: if the other teams are already out the survivors win now
+    if (!room._bd && h.sim && h.sim.bots && h.sim.bots.length && !h.sim.bots.some((q) => q.alive && !q.droid)) { room._bd = 1; const q0 = [...room.players.values()].find((q) => q.cs); try { evalWin(room, q0 ? q0.cs.rd : curRd(room), false); } catch (e) { console.error('evalWin', e); } }   // v596: the last bot fell: if the other teams are already out the survivors win now
   }
 }, 50);
 

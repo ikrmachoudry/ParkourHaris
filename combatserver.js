@@ -7,7 +7,8 @@ export class CombatHost {
   constructor(seed, bcast, sendTo, diff, n, users) { this.sim = new CombatSim(seed | 0, n || botCount(diff), users);   /* v695: users = real players in the room: the loot grows with them */ this.sim.noRespawn = true; this.sim.setDiff(diff);   /* v378: easy 5 / medium 8 / hard 12 bots, and a dead bot stays dead (PUBG) */ this.bcast = bcast; this.sendTo = sendTo; this.tk = 0; this.cid = new Map(); }
   botsMsg() { return { t: 'cb', st: q2(this.sim.t), b: this.sim.bots.map((b) => [q2(b.x), q2(b.z), q2(b.yaw), Math.max(0, b.hp | 0), b.alive ? 1 : 0, +(b.speed || 0).toFixed(1), b.walk ? 1 : 0, b.weapon === 'ak' ? 1 : 0, b.y == null ? null : q2(b.y), b.stn | 0, +(b.thr || 0).toFixed(2), b.droid ? b.dtm + 1 : 0]), ...(this.sim.animals.length ? { an: this.sim.animals.map((a) => [q2(a.x), q2(a.z), q2(a.yaw), Math.max(0, a.hp | 0), a.alive ? 1 : 0, a.st | 0, a.fl ? 1 : 0, q2(a.ph || 0)]) } : null) }; }   /* v696: + the village animals [x, z, yaw, hp, alive, state, burning, oxen phase] */
   lootItem(it) { return [it.id, it.k, q2(it.x), q2(it.z), it.spot, it.am && typeof it.am === 'object' ? [it.am.mag | 0, it.am.res | 0] : 0, it.alive ? 1 : 0, it.gold | 0, it.y === undefined ? null : q2(it.y)]; }
-  addDroid(tm) { this.sim.addDroid(tm); }   // v457: INTELLIDROID
+  addDroid(tm) { this.sim.addDroid(tm); }
+  dropDroid(tm) { for (const b of this.sim.bots) if (b.droid && b.dtm === (tm | 0) && b.alive) { b.alive = false; b.hp = 0; b.respawn = 1e9; b.dieT = 0; } }   // v720: the team is out: its INTELLIDROID goes with it   // v457: INTELLIDROID
   init(id) { this.sendTo(id, { ...this.botsMsg(), t: 'cinit', l: this.sim.loot.filter((it) => it.alive).map((it) => this.lootItem(it)) }); }
   tick(dt, players) {   // players: [{id, x, z, al}] in world coordinates
     const PL = players.map((p) => ({ id: p.id, x: p.x - CMB.x, y: p.y, z: p.z - CMB.z, hp: p.al ? 100 : 0, alive: !!p.al, mv: p.mv, stn: p.stn, tm: p.tm, dn: !!p.dn, rd: !!p.rd }));

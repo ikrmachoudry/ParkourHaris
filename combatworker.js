@@ -11,6 +11,7 @@ parentPort.on('message', (m) => {
     switch (m.c) {
       case 'init': host.init(m.id); break;
       case 'droid': host.addDroid(m.tm); break;
+      case 'dd': host.dropDroid(m.tm); break;
       case 'tick': host.tick(m.dt, m.pl); post({ c: 'bots', a: host.sim.bots.map((b) => (b.alive ? 1 : 0) | (b.droid ? 2 : 0)) }); break;
       case 'call': if (typeof host[m.f] === 'function' && ['shoot', 'melee', 'ram', 'blast', 'take', 'drop', 'smoke', 'fire', 'drev'].includes(m.f)) host[m.f](m.p, m.m); break;
       default: break;
