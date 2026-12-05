@@ -2513,6 +2513,7 @@ function show(name) {
   for (const s of screens) { const el = $('s-' + s); el.classList.toggle('active', s === name); el.classList.remove('hidden'); }
   if (name === 'title') homeMode('home');
   { const was = app.screen; if (name === 'lobby' && was !== 'lobby') { try { A.blockMenuMusic(true); } catch (e) { /* noop */ } if (window.phGuide) window.phGuide.voiceHint(); } else if (was === 'lobby' && name !== 'lobby') { try { A.blockMenuMusic(false); } catch (e) { /* noop */ } } }   /* v429: no menu music in the lobby: it would leak into the voice chat */
+  if (name === 'cmb') { try { window.__hlPaint && window.__hlPaint(); } catch (e) { /* noop */ } }
   if (name === 'cmb' && stage) { try { stage.setTitle(app.char); stage.setPreview(app.char, app.skin); } catch (e) { /* stage not ready */ } }   /* v574: the combat menu shows YOUR player on the left, the buttons on the right (like the choose-player page) */
   app.screen = name; document.body.classList.toggle('in-lobby', name === 'lobby'); try { voiceUI(); } catch (e) { /* voice not ready yet */ }
   try { musicBtn(name); } catch (e) { /* noop */ }
@@ -3345,7 +3346,7 @@ $('b-go-jang').onclick = jangNext;   /* v640: PUBG order - pick the MODE first (
 try { const am = sessionStorage.getItem('ph_after_map'); if (am) { sessionStorage.removeItem('ph_after_map'); setTimeout(() => { try { if (am !== '1' && window.__runMode) { openJangMenu(); window.__runMode(am); } else jangNext(); } catch (e) { /* stay on the title screen */ } }, 500); } } catch (e) { /* no storage */ }
 if (IS_ANDROID || IS_IOS) setTimeout(() => packQuietUpdate(() => !!race), 6000);
 if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { const sm = $('b-go-jang').querySelector('small'); if (sm) sm.textContent = 'Tap to DOWNLOAD (once)'; }
-  $('b-combat').onclick = () => { A.initAudio(); A.startMusic(99); A.sfx.click(); openProfile('combat'); };
+  $('b-combat').onclick = () => { A.initAudio(); A.startMusic(99); A.sfx.click(); if (String(app.name || '').trim()) { app.mode = 'combat'; if (app.skin < 4) { app.skin = app.skin === 2 ? 8 : 4 + (app.skin % 4); app.char = app.skin % 4; } try { $('inp-name').value = app.name; } catch (e) { /* noop */ } show('cmb'); } else openProfile('combat'); };   /* v723: a player who already chose a name + soldier goes straight to the home lobby (first time: choose player) */
   /* v640: each mode runs through RUN[mode]. SOLO / SOLO+DROID / TEAM UP ask for the map first; training + guide are default-map only (a Gojra page switches itself back to the default map and then starts). */
   const RUN = {
     solo: () => { A.sfx.go(); app.combat = false; loadScreen.show('JANG', 'LOADING...'); startLater(() => startJang()); },
@@ -3356,9 +3357,26 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   };
   window.__runMode = (m) => { if (RUN[m]) RUN[m](); };
   const LABEL = { solo: 'PLAY SOLO', sdroid: 'SOLO + INTELLIDROID', team: 'TEAM UP' };
-  for (const m of ['solo', 'sdroid', 'team']) $('b-cmb-' + m).onclick = () => { A.sfx.click(); mapAsk(RUN[m], m, LABEL[m]); };
+  /* v723 HOME LOBBY (PUBG order): the map, the mode and START are all on ONE screen. The three mode buttons only SELECT a mode (remembered); START runs it. The map is changed with the map card (the page reloads once if it is the other map and opens this lobby again). Training and How to play sit in the small row under START. */
+  const HLM = ['solo', 'sdroid', 'team'], DIFFN = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD' };
+  const HLD = { solo: 'Drop in alone against the bots. Last one standing wins.', sdroid: 'You + a hard AI teammate (the dark maroon soldier). It flies, lands and fights with you.', team: 'Create or join a room with friends (up to 4 per team). The host picks the bot level in the lobby.' };
+  let hlMode = (() => { try { const m = localStorage.getItem('ph_hlmode'); return HLM.includes(m) ? m : 'solo'; } catch (e) { return 'solo'; } })();
+  const hlPaint = window.__hlPaint = () => {
+    try { $('hl-mname').textContent = GOJRA ? 'GOJRA MAP' : 'DEFAULT MAP'; const pic = $('hl-pic'); if (pic.dataset.m !== MAPID) { pic.dataset.m = MAPID; pic.style.display = ''; pic.onerror = () => { pic.style.display = 'none'; }; pic.src = 'img/map-' + MAPID + '.jpg'; }
+      $('hl-name').textContent = String(app.name || 'PLAYER').toUpperCase();
+      for (const m of HLM) { const b = $('b-cmb-' + m); b.classList.toggle('on', m === hlMode); b.setAttribute('aria-selected', m === hlMode ? 'true' : 'false'); }
+      $('solo-dsel').classList.toggle('off', hlMode === 'team'); $('hl-desc').textContent = HLD[hlMode];
+      $('hl-start-t').textContent = hlMode === 'team' ? 'TEAM UP' : 'START';
+      $('hl-start-s').textContent = hlMode === 'team' ? 'CREATE OR JOIN A ROOM NEXT' : (GOJRA ? 'GOJRA' : 'DEFAULT') + ' MAP \u00b7 ' + DIFFN[OPT.diff || 'medium'] + ' BOTS' + (hlMode === 'sdroid' ? ' \u00b7 + INTELLIDROID' : ''); } catch (e) { /* menu not built yet */ }
+  };
+  for (const m of HLM) $('b-cmb-' + m).onclick = () => { A.sfx.click(); hlMode = m; try { localStorage.setItem('ph_hlmode', m); } catch (e) { /* private mode */ } hlPaint(); };
+  $('b-cmb-start').onclick = () => { RUN[hlMode](); };
+  $('hl-map').onclick = () => { A.sfx.click(); mapAsk(null, '1', 'CHOOSE YOUR MAP'); };
+  $('hl-who').onclick = () => { A.sfx.click(); openProfile('combat'); };
+  $('solo-dsel').addEventListener('click', () => setTimeout(hlPaint, 0));
+  hlPaint();
   for (const m of ['train', 'guide']) $('b-cmb-' + m).onclick = () => { if (!GOJRA) { RUN[m](); return; } A.sfx.click(); setMap('default'); try { sessionStorage.setItem('ph_after_map', m); } catch (e) { /* private mode */ } loadScreen.show('JANG', 'SWITCHING TO THE DEFAULT MAP...'); setTimeout(() => location.reload(), 150); };
-  $('b-cmb-back').onclick = () => { A.sfx.back(); openProfile('combat'); };
+  $('b-cmb-back').onclick = () => { A.sfx.back(); stage.setTitle(); show('title'); };   /* v723: BACK leaves the lobby (the player is chosen once; CHANGE PLAYER is in the lobby) */
   $('b-profile-next').onclick = () => { if (!$('inp-name').value.trim().replace(/[<>&"']/g, '')) { A.sfx.back && A.sfx.back(); needField($('inp-name'), 'Enter your player name to continue'); return; } readName(); A.sfx.click(); if (app.mode === 'single') { A.sfx.go(); loadScreen.show('PUNJABI GTA', 'LOADING...'); requestAnimationFrame(() => setTimeout(() => startSingle(0), 40)); } else if (app.mode === 'combat') show('cmb'); else openMp(); };
   $('b-levels-back').onclick = () => { A.sfx.back(); openProfile('single'); };
   $('b-mp-back').onclick = () => { A.sfx.back(); stopJoin(); if (app.combat) show('cmb'); else openProfile('multi'); };
@@ -3417,7 +3435,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v722'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v723'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

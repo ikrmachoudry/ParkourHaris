@@ -1732,7 +1732,7 @@ body.touch #mm-btn { padding: clamp(6px, 1.4vh, 9px) 12px !important; font-size:
 #mm-btn.off { background: linear-gradient(180deg, #d34a3f, #a3221a) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 3px 0 0 #fff !important; }
 @media (max-height: 470px) and (min-width: 560px) {
   #s-cmb .panel { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 8px; row-gap: 5px; max-height: 96vh; overflow: visible; }
-  #s-cmb .panel > h2, #s-cmb .panel > .note, #s-cmb .panel > .dsel, #s-cmb .panel > .row.end, #s-cmb #b-cmb-team { grid-column: 1 / -1; }
+  #s-cmb .panel > h2, #s-cmb .panel > .note, #s-cmb .panel > .dsel, #s-cmb .panel > .row.end { grid-column: 1 / -1; }
   #s-cmb .panel > .note { margin: 0 !important; }
   #s-cmb .panel .btn { margin: 0 !important; }
   #s-cmb .btn.big small { display: none; }
@@ -1972,3 +1972,41 @@ body.in-lobby #lobby-dock #vc-msg { top: calc(100% + 6px); left: auto; right: 0;
 
 /* v690: a spectator (dead, watching a teammate) still gets the backpack button: it opens the watched teammate's backpack (read only) */
 body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
+
+/* ===== v723 HOME LOBBY (PUBG style): your player on the left, ONE column on the right: player chip, map card, mode tabs, bot difficulty, START, practice row. Every size follows the screen HEIGHT (clamp + vh) so nothing overlaps from a 330 px phone to a 1080 px monitor; the panel never scrolls. ===== */
+#ui #s-cmb .panel.hl { display: flex !important; flex-direction: column !important; gap: clamp(4px, 1.3vh, 10px) !important; width: min(520px, 56vw) !important; max-height: calc(100vh - 56px) !important; padding: clamp(7px, 1.8vh, 16px) clamp(10px, 1.8vw, 20px) !important; box-sizing: border-box !important; overflow: hidden !important; }
+#ui #s-cmb .hl > * { margin: 0 !important; flex: none; min-width: 0; }
+#ui #s-cmb .hl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ui #s-cmb .hl-head h2 { margin: 0 !important; font-size: clamp(14px, 3.4vh, 22px) !important; letter-spacing: .16em; white-space: nowrap; }
+#ui #s-cmb .hl-who { display: flex; align-items: center; gap: 8px; max-width: 62%; padding: clamp(3px, .8vh, 6px) 10px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.07); color: #fff; font: 800 clamp(10px, 1.9vh, 13px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .08em; cursor: pointer; }
+#ui #s-cmb .hl-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#ui #s-cmb .hl-who em, #ui #s-cmb .hl-map em { font-style: normal; flex: none; padding: 2px 7px; background: #f5b301; color: #1b1400; font: 900 clamp(8px, 1.5vh, 10px)/1.2 var(--ui, system-ui, sans-serif); letter-spacing: .08em; white-space: nowrap; }
+#ui #s-cmb .hl-map { display: flex; align-items: center; gap: clamp(8px, 1.6vh, 14px); width: 100%; padding: clamp(4px, 1vh, 8px); border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #fff; text-align: left; cursor: pointer; box-sizing: border-box; }
+#ui #s-cmb .hl-map img { flex: none; height: clamp(34px, 9.5vh, 76px); aspect-ratio: 3 / 2; width: auto; object-fit: cover; background: #44523a; display: block; }
+#ui #s-cmb .hl-mt { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+#ui #s-cmb .hl-mt small { font: 800 clamp(8px, 1.5vh, 10px) var(--ui, system-ui, sans-serif); letter-spacing: .16em; color: #f5b301; }
+#ui #s-cmb .hl-mt b { font: 900 clamp(13px, 3vh, 20px)/1.15 var(--ui, system-ui, sans-serif); letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ui #s-cmb .hl-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(4px, .9vh, 7px); }
+#ui #s-cmb .hl-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: clamp(4px, 1.1vh, 9px) 4px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #dfe5ee; cursor: pointer; min-width: 0; }
+#ui #s-cmb .hl-mode b { font: 900 clamp(10px, 2.2vh, 14px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .08em; white-space: nowrap; }
+#ui #s-cmb .hl-mode small { font: 700 clamp(8px, 1.6vh, 10px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .04em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#ui #s-cmb .hl-mode.on { background: linear-gradient(180deg, #ffd24a, #f5b301); border-color: #ffd24a; color: #1b1400; box-shadow: 0 0 12px rgba(245,179,1,.35); }
+#ui #s-cmb .hl-mode.on small { opacity: .85; }
+#ui #s-cmb .hl .dsel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(4px, .9vh, 6px); }
+#ui #s-cmb .hl .dsel.off { display: none; }
+#ui #s-cmb .hl .dsel span { font-size: clamp(8px, 1.5vh, 11px); }
+#ui #s-cmb .hl .dsel button { padding: clamp(3px, .9vh, 8px) 3px !important; font-size: clamp(9px, 1.8vh, 12px) !important; border-radius: 0; }
+#ui #s-cmb .hl-desc { font: 600 clamp(10px, 1.9vh, 13px)/1.35 var(--ui, system-ui, sans-serif); color: #c9d2de; min-height: 2.7em; }
+#ui #s-cmb .hl-start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; padding: clamp(6px, 1.7vh, 14px) 10px; border: 0; background: linear-gradient(180deg, #ffd24a, #f5b301 60%, #d99a00); color: #1b1400; cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow: 0 0 18px rgba(245,179,1,.28); }
+#ui #s-cmb .hl-start b { font: 900 clamp(15px, 3.8vh, 26px)/1 var(--ui, system-ui, sans-serif); letter-spacing: .22em; }
+#ui #s-cmb .hl-start small { font: 800 clamp(8px, 1.6vh, 11px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .1em; opacity: .8; }
+#ui #s-cmb .hl-start:active, #ui #s-cmb .hl-mode:active, #ui #s-cmb .hl-map:active { transform: translateY(1px); }
+#ui #s-cmb .hl-sec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(4px, .9vh, 7px); }
+#ui #s-cmb .hl-sec button { padding: clamp(4px, 1.1vh, 9px) 6px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #dfe5ee; font: 800 clamp(9px, 1.8vh, 12px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .1em; cursor: pointer; white-space: nowrap; }
+#ui #s-cmb .hl-who:hover, #ui #s-cmb .hl-map:hover, #ui #s-cmb .hl-mode:hover:not(.on), #ui #s-cmb .hl-sec button:hover { background: rgba(245,179,1,.18); border-color: rgba(245,179,1,.7); }
+#ui #s-cmb .hl button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* short screens (phones sideways): drop the long sentence and the small print, keep every control */
+@media (max-height: 520px) { #ui #s-cmb .hl-desc { display: none; } #ui #s-cmb .hl .dsel span { display: none; } }
+@media (max-height: 430px) { #ui #s-cmb .hl .dsel button small { display: none; } #ui #s-cmb .hl-mode small { display: none; } #ui #s-cmb .hl-start small { display: none; } #ui #s-cmb .hl-map img { height: clamp(28px, 8.5vh, 40px); } }
+@media (max-height: 340px) { #ui #s-cmb .hl-head h2 { display: none; } #ui #s-cmb .hl-head { justify-content: flex-end; } }
+#ui #s-cmb .hl-modes > .hl-mode { grid-column: auto !important; }

@@ -12,8 +12,8 @@ export class Voice {
     this.net = net; this.me = 0; this.peers = new Map(); this.names = new Map(); this.mic = false; this.spk = true; this.stream = null;
     this.ice = STUN; this.iceLoaded = false; this.ctx = null; this.ana = null; this.level = new Map(); this.speaking = new Set(); this.timer = 0;
     this.want = false; this.vol = 1; this.muted = new Set(); this.onChange = null; this.holdMode = false; this.err = '';
-    let sv = null; try { sv = localStorage.getItem('ph_ptt'); } catch { /* ignore */ }
-    this.aec = null; this.ptt = sv === null ? !AEC_OK : sv === '1'; this.held = false;   // v386 (PUBG style): phones default to PUSH TO TALK; v400: a laptop with the echo canceller defaults to the voice-activated mic
+    let sv = null; try { sv = localStorage.getItem('ph_ptt2'); } catch { /* ignore */ }
+    this.aec = null; this.ptt = sv === null ? true : sv === '1'; this.held = false;   /* v723 PUBG WAY: PUSH TO TALK is the default on laptop AND phone (a new key, so everybody starts there once); the microphone itself is only open while you talk (see setHeld / idleClose) */   // v386 (PUBG style): phones default to PUSH TO TALK; v400: a laptop with the echo canceller defaults to the voice-activated mic
   }
   // ---- room membership: call with everybody in the room (including me) whenever the lobby changes
   setRoom(myId, players, on) {
@@ -115,11 +115,12 @@ export class Voice {
   }
   // v386: ONE place decides if the mic line carries sound: not in the background, and (push-to-talk) only while the talk key / button is held, and (open mic) not while a teammate is talking
   applyEn(far) { const t = this.tx(); if (!t) return; if (this.aec) far = false; const en = !document.hidden && (this.ptt ? this.held : !far); if (t.enabled !== en) t.enabled = en; }
-  setPtt(on, save = true) { this.ptt = !!on; this.held = false; if (save) try { localStorage.setItem('ph_ptt', on ? '1' : '0'); } catch { /* ignore */ } this.applyEn(false); this.gateMsg(); this.changed(); }
-  setHeld(h) { if (this.held === !!h) return; this.held = !!h; this.applyEn(false); this.changed(true); }
+  setPtt(on, save = true) { this.ptt = !!on; this.held = false; if (save) try { localStorage.setItem('ph_ptt2', on ? '1' : '0'); } catch { /* ignore */ } clearTimeout(this._relT); if (on && this.want) this._relT = setTimeout(() => this.idleClose(), 1500); this.applyEn(false); this.gateMsg(); this.changed(); }
+  setHeld(h) { if (this.held === !!h) return; this.held = !!h; clearTimeout(this._relT); if (!h) this._relT = setTimeout(() => this.idleClose(), 2500); this.applyEn(false); this.changed(true); }   // v723: letting go starts a 2.5 s timer; if you do not talk again the microphone is CLOSED for real (the browser / iPhone mic light goes off), pressing again reopens it
+  idleClose() { if (this.ptt && !this.held && this.want) this.setMic(false); }
   reopenSoon() { clearTimeout(this._ro); this._ro = setTimeout(() => { if (this.want && !(this.stream && this.stream.getAudioTracks().some((t) => t.readyState === 'live'))) this.openMic().then((ok) => { if (!ok && this.want) this.reopenSoon(); }); }, 800); }
   // app in the background: the mic track is paused (silent) but the button stays on; coming back resumes it
-  visibility(hidden) { if (hidden) this.held = false; this.applyEn(false); if (!hidden && this.want) this.reopenSoon(); }
+  visibility(hidden) { if (hidden) { this.held = false; if (this.ptt && this.want) { clearTimeout(this._relT); this._relT = setTimeout(() => this.idleClose(), 800); } } this.applyEn(false); if (!hidden && this.want) this.reopenSoon(); }
   releaseMic() {   // v381: close the mic for REAL (iPhone kept sending): the sender lines are emptied, every stream ever opened is stopped, pending re-opens are cancelled, and the phone's audio session goes back to normal playback
     this.epoch = (this.epoch || 0) + 1; clearTimeout(this._ro);
     for (const o of this.peers.values()) { this.setTrack(o, null); try { for (const sn of o.pc.getSenders()) if (sn.track) { sn.track.enabled = false; sn.track.stop(); } } catch { /* ignore */ } }
@@ -135,7 +136,7 @@ export class Voice {
   resumeAudio() { this._needTap = false; for (const o of this.peers.values()) if (o.audio && o.audio.paused && o.audio.srcObject) o.audio.play().catch(() => {}); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); }
   // v400 LAPTOP ECHO CANCELLER: mic -> [aec worklet: subtract what the speakers play, then a voice gate] -> the track sent to the others. The speakers' signal is tapped (not re-routed) from the remote streams.
   async buildAec(st, ep) {
-    this.closeAec(); if (!AEC_OK) return false;
+    this.closeAec(); if (!AEC_OK || this.ptt) return false;   // v723: push to talk needs no echo canceller (and no slow re-build on every press)
     try {
       const C = window.AudioContext || window.webkitAudioContext, ctx = new C({ sampleRate: 16000, latencyHint: 'interactive' });
       await Promise.race([ctx.audioWorklet.addModule(av('js/aec-worklet.js')), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))]);
