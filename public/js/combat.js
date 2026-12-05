@@ -1254,9 +1254,9 @@ export class CombatSim {
     let M = null; for (const q of PL) if (q.dn && q.tm === b.dtm) { M = q; break; }
     const nearM = !!M && (M.x - b.x) ** 2 + (M.z - b.z) ** 2 < 16;   /* v718: beside him the droid keeps kneeling even when it is hit (it used to stand up and run for 8 s every time a bullet touched it, so a downed player bled out in the middle of every fight) */
     if (!M || b.y != null || b.cl || b.pendN || (!nearM && b.hp < 120 && (b.retT > 0 || b.hurtT > 0)) || (nearM && b.hp < 70)) { b.rvP = 0; b.rv = 0; b.rvT = 0; return false; }
-    const kn = (b.rvP || 0) > 0.5, rHard = kn ? 7 : 11, rAl = kn ? 14 : 26;   /* v718: only an enemy that is really close, or one that is ALERT (shooting / hunting) within 26 m, keeps the droid from you; a bot standing still behind a wall 20 m away used to block the revive for the whole 40 s bleed-out */
-    for (const q of PL) if (q.tm !== b.dtm && q.alive && (q.x - b.x) ** 2 + (q.z - b.z) ** 2 < (kn ? 10 : 16) ** 2) { b.rvP = 0; b.rv = 0; return false; }
-    for (const e of this.bots) if (e !== b && !e.droid && e.alive) { const d2 = (e.x - b.x) ** 2 + (e.z - b.z) ** 2; if (d2 < rHard * rHard || (d2 < rAl * rAl && e.alert > 0)) { b.rvP = 0; b.rv = 0; return false; } }
+    const kn = (b.rvP || 0) > 0.5, rAl = kn ? 5 : 9, rQ = kn ? 3 : 5;   /* v719: the droid only stops for an enemy that is right on top of it (9 m if he is alert / 5 m if he is not; 5 m / 3 m while kneeling) - fights 15-25 m away no longer keep it from you (in the town map it spent the whole 40 s bleed-out shooting bots) */
+    for (const q of PL) if (q.tm !== b.dtm && q.alive && (q.x - b.x) ** 2 + (q.z - b.z) ** 2 < (kn ? 7 : 12) ** 2) { b.rvP = 0; b.rv = 0; return false; }
+    for (const e of this.bots) if (e !== b && !e.droid && e.alive) { const d2 = (e.x - b.x) ** 2 + (e.z - b.z) ** 2; if (d2 < rQ * rQ || (d2 < rAl * rAl && e.alert > 0)) { b.rvP = 0; b.rv = 0; return false; } }
     const L = this.L, dx = M.x - b.x, dz = M.z - b.z, d = Math.hypot(dx, dz) || 1;
     if (b.rvCd > 0) { b.speed = 0; b.stn = 1; return true; }
     if (d > 1.6) {
