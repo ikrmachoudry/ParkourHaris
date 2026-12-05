@@ -2775,6 +2775,7 @@ async function ensureNet() {
   net.on('cpv', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.hurtPv) cs.hurtPv(m); });
   net.on('cres', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onRes) cs.onRes(m); });
   net.on('cwin', () => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onWin) cs.onWin(); });
+  net.on('kf', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onKf) cs.onKf(m); });   /* v726: the PUBG kill feed line of a player's death */
   net.on('cpk', () => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onKillCredit) cs.onKillCredit(); });
   net.on('spwb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onWatchers) cs.onWatchers(m); });   // v716: who is watching me
   net.on('jr', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onRevive) cs.onRevive(m); });
@@ -3446,7 +3447,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v725'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v726'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

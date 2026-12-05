@@ -2049,3 +2049,17 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
   #ui #s-lobby .lobby-block.start .btn.big { padding: 5px 10px !important; }
 }
 #s-mp .need-msg { grid-column: 1 / -1; }
+
+/* ===== v726: PUBG kill feed (top right): KILLER - weapon picture - VICTIM ===== */
+#kfeed { position: fixed; right: calc(86px + env(safe-area-inset-right, 0px)); top: calc(max(58px, 8vh) + 34px); z-index: 31; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font: 800 clamp(11px, 1.55vh, 14px)/1.1 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .02em; text-shadow: 0 1px 2px #000; }
+#kfeed .kfr { display: flex; align-items: center; gap: 7px; max-width: min(360px, 52vw); padding: 3px 9px; background: rgba(10,12,14,.64); border-radius: 4px; border-right: 3px solid #8a8f98; transition: opacity .55s; animation: kfin .22s ease-out; }
+#kfeed .kfr.me { border-right-color: #ffd23f; background: rgba(66,50,0,.74); }
+#kfeed .kfr.dead { border-right-color: #ff3b30; background: rgba(74,12,12,.74); }
+#kfeed .kfk, #kfeed .kfv { min-width: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#kfeed .kfk { color: #fff; } #kfeed .kfr.me .kfk { color: #ffd23f; }
+#kfeed .kfv { color: #ff8a80; } #kfeed .kfr.dead .kfv { color: #ff5a4f; }
+#kfeed .kfi { flex: none; height: clamp(14px, 2.3vh, 20px); max-width: 64px; object-fit: contain; filter: brightness(0) invert(1); opacity: .95; }
+#kfeed .kfs { flex: none; height: clamp(11px, 1.8vh, 15px); width: auto; } #kfeed .kfe { flex: none; font-size: clamp(12px, 2vh, 16px); } #kfeed .kft { flex: none; color: #cfd5dc; font-weight: 700; font-size: .85em; }
+#kfeed .kfh { flex: none; display: inline-flex; width: clamp(11px, 1.8vh, 15px); height: clamp(11px, 1.8vh, 15px); } #kfeed .kfh svg { width: 100%; height: 100%; }
+@keyframes kfin { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@media (max-height: 460px) { #kfeed { right: calc(70px + env(safe-area-inset-right, 0px)); top: 44px; gap: 2px; } #kfeed .kfr { padding: 2px 7px; gap: 5px; } #kfeed .kfk, #kfeed .kfv { max-width: 84px; } }

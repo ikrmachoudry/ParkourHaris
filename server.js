@@ -445,6 +445,13 @@ wss.on('connection', (ws, req) => {
         else send(q.ws, { t: 'cpk' });
         break;
       }
+      case 'kf': {   // v726 PUBG KILL FEED: a player died - his own screen knows who killed him (a player id or a label such as 'BOT 4' / 'INTELLIDROID' / 'BLUE ZONE') and with what: the room gets one line, the names are filled in HERE (checked, short, plain letters)
+        if (!room || !room.combat || room.phase !== 'race' || p.jtm === undefined) return;
+        const t = Date.now(); if (t - (p.lastKf || 0) < 1500) return; p.lastKf = t;
+        const kq = Number.isInteger(m.kp) && m.kp > 0 ? room.players.get(m.kp) : null, w = typeof m.w === 'string' && /^[a-z0-9]{1,12}$/.test(m.w) ? m.w : '';
+        const kn = kq ? cleanName(kq.name).toUpperCase().slice(0, 14) : (String(typeof m.kn === 'string' ? m.kn : '').toUpperCase().replace(/[^A-Z0-9 .\-]/g, '').trim().slice(0, 16) || 'BLUE ZONE');
+        bcast(room, { t: 'kf', v: cleanName(p.name).toUpperCase().slice(0, 14), vi: p.id, k: kn, ki: kq ? kq.id : 0, w }); break;
+      }
       case 'jf': {   // v241: Jang: somebody fired (position + gun type) so everybody nearby hears it from the right side
         if (!room || !room.combat || room.phase !== 'race') return;
         const t = Date.now(); if (t - (p.lastJf || 0) < 70) return; p.lastJf = t;
