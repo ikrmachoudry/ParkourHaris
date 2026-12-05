@@ -300,6 +300,7 @@ export function buildHeroChar(opts = {}) {
   const basis = () => new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0)), extra = {};
   for (const [k, grp] of [['pistol', gp], ['ak', ak], ['sniper', sn]]) { const q = gunMesh(k); if (q) { grp.clear(); grp.add(q); } }
   for (const k of ['revolver', 'smg', 'm4', 'ak49', 'shotgun']) { const q = gunMesh(k); if (!q) continue; const grp = new THREE.Group(); grp.add(q); grp.quaternion.setFromRotationMatrix(basis()); grp.visible = false; extra[k] = grp; gun.add(grp); }
+  { const grp = new THREE.Group(); grp.quaternion.setFromRotationMatrix(basis()); grp.visible = false; extra.hflare = grp; gun.add(grp); }   // v727: the FLARE GUN in the hand (filled the first time somebody fires one)
   gun.add(bat, ak, sn, gr, hSy, hPi, hMe, hOil);
   gun.add(gp); gun.position.set(0.026, -0.052, 0); gun.visible = false; bn['hand.R'].add(gun);
   let tris = geom.index.count / 3;
@@ -573,6 +574,10 @@ export function ensureHeal(ch) {
   const rings = [];
   for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.03, 14, 1, true), gz); r.rotation.x = Math.PI / 2; r.position.set(0, -0.01, -0.05 - i * 0.03); r.visible = false; bd.add(r); rings.push(r); }
   W.hmed.add(bd); ch._bd = { strip, rings, roll };
+}
+// v727: the FLARE GUN in the right hand: held like a pistol with the barrel tilted up at the sky (build = flareGunModel from flaregun.js)
+export function ensureFlare(ch, build) {
+  if (ch._flOk) return; const m = build(0.27, true); if (!m.children.length) return; ch._flOk = true; m.rotation.x = -0.95; ch.wmesh.hflare.add(m);
 }
 // v706: the PETROL CAN in the right hand (pouring): the can hangs from its handle in the grip; its spout marker lets the game start the stream of drops there
 export function ensurePour(ch) {

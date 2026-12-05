@@ -26,6 +26,7 @@ export class CombatHost {
       else if (e.k === 'airplane') out.push({ k: 'airplane', n: e.n, x: q2(e.x), z: q2(e.z), hd: [q2(e.hd[0]), q2(e.hd[1])] });
       else if (e.k === 'drev') { if (e.to !== undefined) this.sendTo(e.to, { t: 'jr', from: -777 }); }   /* v568: the INTELLIDROID revived him */
       else if (e.k === 'airland') out.push({ k: 'airland', n: e.n, x: q2(e.x), z: q2(e.z) });
+      else if (e.k === 'flare') out.push({ k: 'flare', x: q2(e.x), z: q2(e.z), by: Number.isInteger(e.by) ? e.by : -1 });   // v727: a flare was fired: every screen shows the red flare
     }
     if (out.length) this.bcast({ t: 'ce', e: out });
     { const H = this.hist || (this.hist = []); H.push({ t: this.sim.t, p: this.sim.bots.map((b) => [b.x, b.z, b.y]) }); while (H.length > 40 || (H.length > 2 && this.sim.t - H[0].t > 1.6)) H.shift(); }   // v516: where every bot was in the last 1.5 s (lag compensation)
@@ -53,6 +54,8 @@ export class CombatHost {
   drop(p, m) { if (typeof m.k !== 'string' || m.k.length > 12 || !Number.isFinite(m.x) || !Number.isFinite(m.z) || !this.near(p, m.x, m.z, 12)) return; const it = this.sim.dropLoot(m.k, m.x, m.z); if (Number.isFinite(m.y) && m.y > -10 && m.y < 200) it.y = m.y; it.am = m.am && typeof m.am === 'object' ? { mag: Math.max(0, Math.min(999, m.am.mag | 0)), res: Math.max(0, Math.min(999, m.am.res | 0)) } : 0; if (m.g) { it.gold = 1; it.exp = this.sim.t + 150; } if (Number.isFinite(m.cid)) this.cid.set(it.id, { c: m.cid | 0, s: m.sid | 0 }); }
   drev(p, m) { const T = p && Number.isFinite(p.jtm) ? p.jtm | 0 : -1, D = this.sim.bots.find((q) => q.droid && q.dtm === T && !q.alive && q.placed !== false); if (D && p.jal && this.near(p, D.x, D.z, 5)) this.sim.reviveDroid(D); }   // v653: a player of the droid's team knelt beside the dead INTELLIDROID for 7 s
   fire(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addFire(m.x, m.z, 3.4, 8, p.id); }
+  /* v727 FLARE GUN: the player fired it where he stands (within 30 m of his real place); the server decides (inside the blue circle, at most 2 a match) and answers only him with cfr */
+  flare(p, m) { const good = Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 30) && p.jal; const r = good ? this.sim.callFlare(m.x, m.z, p.id) : { ok: 0, why: 'YOU CANNOT FIRE A FLARE NOW' }; this.sendTo(p.id, { t: 'cfr', ok: r.ok ? 1 : 0, why: r.why || '' }); }
   smoke(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addSmoke(m.x, m.z, 6.5, 15); }
 }
 void LOOT_KINDS;

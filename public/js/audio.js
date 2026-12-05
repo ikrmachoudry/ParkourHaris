@@ -209,6 +209,7 @@ const animalSfx = {
   },
 };
 export const sfx = {
+  flare() { noise(0.1, 0.8, 'lowpass', 900, 200, 0, 0.9); tone('square', 210, 60, 0.12, 0.28); noise(2.3, 0.34, 'bandpass', 1500, 4200, 0.06, 0.7); tone('sawtooth', 380, 1500, 2.0, 0.07, 0.1); noise(1.4, 0.22, 'highpass', 3500, 6500, 1.9, 0.6); },   // v727: the FLARE GUN: a pop, then a rocket hiss that climbs and fades
   click() { play('ui_click', 0.7); },
   roar(big = 1) { play('boom1', 0.5, big ? 0.42 : 0.6, 0, 0, 700); },
   tame() { play('ui_ok2', 0.8); },

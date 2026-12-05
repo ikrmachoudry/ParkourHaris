@@ -55,5 +55,6 @@ export class NetSim extends CombatSim {
   blast(x, z, r, dmg) { super.blast(x, z, r, dmg); this.net.send({ t: 'cblast', x: +x.toFixed(2), z: +z.toFixed(2), r }); }
   addSmoke(x, z) { this.net.send({ t: 'csmoke', x: +x.toFixed(2), z: +z.toFixed(2) }); }
   reviveDroid(b) { if (!b || !b.droid || b.alive) return false; this.net.send({ t: 'cdrev' }); return true; }   // v653: the server revives the dead droid of my team
+  callFlare(x, z) { this.net.send({ t: 'cflare', x: +x.toFixed(2), z: +z.toFixed(2) }); return { ok: 2, why: '' }; }   // v727: the SERVER decides (circle, 2 a match) and answers cfr; ok 2 = asked, waiting
   addFire(x, z) { this.net.send({ t: 'cfire', x: +x.toFixed(2), z: +z.toFixed(2) }); }
 }

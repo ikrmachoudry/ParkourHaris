@@ -1,7 +1,8 @@
 // HeroActor: drop-in replacement for the cartoon Character in the city (same group / height / update / dispose API),
 // but it is the realistic procedural human from hchar.js.  Poses are blended so there are no pops.
 import * as THREE from 'three';
-import { buildHeroChar, poseChar, ensureHeal, ensurePour, animBandage } from './hchar.js';
+import { buildHeroChar, poseChar, ensureHeal, ensurePour, ensureFlare, animBandage } from './hchar.js';
+import { flareGunModel } from './flaregun.js';
 import { wcls } from './economy.js';
 
 // four player looks (character ids 0..3): each wears a cap in the player's own colour (matches the map dot) - no pedestrian wears one, so players stand out in a crowd, plus a cop and a few pedestrians for later
@@ -65,12 +66,13 @@ export class HeroActor {
     if (st.nade > 0 && !st.seated && !st.swim) { name = st.nadeToss === 4 ? 'nadeProne' : st.nadeToss === 3 ? 'nadeCrouch' : st.nadeToss === 2 ? 'nadeStand' : st.nadeToss ? 'nadeToss' : 'nadeThrow'; t = st.nade; }
     if (st.skydive) { name = st.skydive === 2 ? 'chute' : 'skydive'; t = this.t; if (st.skydive === 2 && w && (st.shooting || st.aiming) && (wc === 'ak' || wc === 'sniper' || wc === 'pistol')) { name = wc === 'pistol' ? 'jumpPistol' : 'jumpRifle'; t = -0.45; } }   /* v579: under the parachute with a gun: legs hang, the upper body holds the gun up and aimed (the jump-with-a-gun clip) while you aim / fire */
     if (st.jet && !st.skydive && !st.seated && !st.swim) { name = 'jet'; t = this.t; }   /* v637: the JETPACK: Haris's in-place Flying clip */
+    if (st.flare && !st.seated && !st.swim && !st.prone && !st.zpose && !(st.nade > 0) && !st.jet && !st.skydive && name !== 'jump' && name !== 'fall') name = sp > 0.25 && st.grounded !== false ? 'pistolWalk' : 'pistolAim';   // v727: firing the FLARE GUN: the arm up like a pistol, the flare gun in the hand
     if (st.zpose) { name = st.zpose; t = st.zp || 0; }
     if (st.punch > 0 && !st.seated && !st.zpose) { name = st.kick ? 'kick' : w === 'bat' ? 'batswing' : 'punch'; t = st.punch; }
     const DRV = { stairUp: 'walk', rifleStairs: 'aimLow', pistolStairs: 'aimLow', reloadRun: 'run', reloadWalk: 'walk', rifleRunShoot: 'run', pistolRunShoot: 'run', rifleWalkShoot: 'aimLow', pistolWalkShoot: 'aimLow', pistolAimWalk: 'aimLow', walkBack: 'walk', walkL: 'walk', walkR: 'walk', crawl: 'idle', downCrawl: 'idle', downIdle: 'idle', proneIdle: 'idle', reloadR: 'aimLow', rifleBack: 'aimLow', rifleStrafeL: 'aimLow', rifleStrafeR: 'aimLow', pistolBack: 'aimLow', pistolStrafeL: 'aimLow', pistolStrafeR: 'aimLow', runBack: 'run', runL: 'run', runR: 'run', dieF: 'idle', dieB: 'idle', dieR: 'idle', dieL: 'idle', skydive: 'jump', jet: 'jump', jumpRifle: 'jump', jumpPistol: 'jump', chute: 'idle', rifleCrouchIdle: 'aimLow', rifleCrouchAim: 'aimLow', rifleCrouchWalk: 'aimLow', zWalk: 'walk', zCrawl: 'walk', zDeath: 'idle', dReact: 'idle', dFly: 'idle', nadeThrow: 'nadeThrow', nadeToss: 'nadeThrow', nadeStand: 'nadeThrow', pistolIdle: 'aimLow', pistolWalk: 'aimLow', rifleIdle: 'aimLow', rifleWalk: 'aimLow', rifleAim: 'aim', pistolAim: 'aim' };
     if (name === 'ride') { const q = st.ride, r = this.ch.ride || (this.ch.ride = { s: 0, r: 0, a: 0, v: 0 }), k = Math.min(1, dt * 9); if (q) { r.s += (q.s - r.s) * k; r.r += (q.r - r.r) * k; r.a += (q.a - r.a) * Math.min(1, dt * 4); r.v += (q.v - r.v) * k; } else { r.s *= 1 - k; r.r *= 1 - k; r.a *= 1 - k; r.v *= 1 - k; } }   // v617: the rider moves with the bike
     poseChar(this.ch, DRV[name] || name, t, 1);
-    { const W = this.ch.wmesh; if (st.pour && !st.seated && !st.swim && !st.prone) { ensurePour(this.ch); this.ch.gun.visible = true; for (const k in W) W[k].visible = k === 'hoil'; } else if (st.heal && !st.seated) { ensureHeal(this.ch); if (st.heal === 1) animBandage(this.ch, st.healT || this.t); this.ch.gun.visible = true; const hk = HEALK[st.heal]; for (const k in W) W[k].visible = k === hk; } else if (w) { this.ch.gun.visible = true; for (const k in W) W[k].visible = k === w; } else for (const k in W) W[k].visible = k === 'pistol'; }
+    { const W = this.ch.wmesh; if (st.flare && !st.seated && !st.swim && !st.prone && !st.pour) { ensureFlare(this.ch, flareGunModel); this.ch.gun.visible = true; for (const k in W) W[k].visible = k === 'hflare'; } else if (st.pour && !st.seated && !st.swim && !st.prone) { ensurePour(this.ch); this.ch.gun.visible = true; for (const k in W) W[k].visible = k === 'hoil'; } else if (st.heal && !st.seated) { ensureHeal(this.ch); if (st.heal === 1) animBandage(this.ch, st.healT || this.t); this.ch.gun.visible = true; const hk = HEALK[st.heal]; for (const k in W) W[k].visible = k === hk; } else if (w) { this.ch.gun.visible = true; for (const k in W) W[k].visible = k === w; } else for (const k in W) W[k].visible = k === 'pistol'; }
     // blend from the previous frame's pose (fast, so it still looks crisp)
     const k = Math.min(1, dt * 16);
     for (const n in this.ch.bones) {

@@ -8,7 +8,7 @@ export const CMB = { x: 1500, z: 1500, half: GOJRA ? VIL_HALF : 300 };   /* v696
 export const COMBAT_MS = 900000;                        // a match lasts 15 minutes
 export const cmbInside = (x, z) => Math.abs(x - CMB.x) < CMB.half + 14 && Math.abs(z - CMB.z) < CMB.half + 14;
 const H = CMB.half;
-import { makeZone, zoneAt, airPoint, airLand } from './zone.js';
+import { makeZone, zoneAt, airPoint, airLand, AIR } from './zone.js';
 import { GOJRA } from './mapid.js';
 import { VILLAGE_ON, VIL_HALF, VIL, POND, pondDrop, inPond, buildVillageHouses, villageSolids, makeAnimals, stepAnimals, separateAnimals, ANIMAL } from './village.js';   /* v696: the village (own files: village.js + villagedraw.js + villageanimals.js) */
 import { GJ, makeStreet, makeRuins } from './gojra.js';   /* v633: the Gojra map's data (roads, park, trees, lots, signs); only used when GOJRA */
@@ -1128,7 +1128,7 @@ export class CombatSim {
     this.animals = makeAnimals(seed >>> 0 || 1); this.aRnd = seeded(((seed >>> 0) || 1) * 3 + 17); this.animalKills = 0;   /* v696: the village animals (empty list when the village is off / on another map) */
     for (const a of this.animals) { if (a.mode === 'circle') continue; const Kr = ANIMAL[a.k].r + 0.05; if (!hitsSolid(this.L, a.x, a.z, Kr)) continue;   /* v697: an animal that would start inside a wall / prop (it is bigger than the old collision circle) is moved to the nearest free spot */
       let done = false; for (let rr = 0.5; rr <= 9 && !done; rr += 0.5) for (let k = 0; k < 16 && !done; k++) { const an = k * 0.3927 + rr, x = a.x + Math.cos(an) * rr, z = a.z + Math.sin(an) * rr, b = a.b; if (x > b[0] && x < b[2] && z > b[1] && z < b[3] && !hitsSolid(this.L, x, z, Kr)) { a.x = a.hx = a.tx = a.px = x; a.z = a.hz = a.tz = a.pz = z; done = true; } } }
-    this.Z = makeZone(seed >>> 0 || 1); this.airN = 0; this.airSent = false;   // v251: the bots follow the blue circle, the airdrop plane flies on a schedule
+    this.Z = makeZone(seed >>> 0 || 1); this.airN = 0; this.airSent = false; this.flares = []; this.flareN = 0;   // v251: the bots follow the blue circle, the airdrop plane flies on a schedule
   }
   pick(arr) { return arr[Math.floor(this.R() * arr.length)]; }
   nearSpawn(b) { const c = this.L.spawns.filter((s) => Math.hypot(s.x - b.x, s.z - b.z) < 170 && Math.hypot(s.x - b.x, s.z - b.z) > 30); return c.length ? this.pick(c) : this.pick(this.L.spawns); }
@@ -1166,6 +1166,7 @@ export class CombatSim {
     if (hh(0x51ed270b) % 100 < 9) { let close = false; for (const o of near) if (o.alive && o.k === 'jfuel' && Math.hypot(o.x - s.x, o.z - s.z) < 35) { close = true; break; } if (!close) return 'jfuel'; }
     if (hh(0x3b9d4c61) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'gas' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'gas'; }   /* v680: GAS CYLINDER (about 7 in 100 ordinary spots, never closer than 40 m to another one; picked from the spot's own position, no random number is drawn) */
     if (hh(0x2c7e91b5) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'oil' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'oil'; }   /* v681: PETROL CAN (about 7 in 100 ordinary spots, never closer than 40 m to another one; position-hash, no random number) */
+    if (hh(0x4b7a21c9) % 100 < 3) { let n = 0, close = false; for (const o of near) if (o.alive && o.k === 'flare') { n++; if (Math.hypot(o.x - s.x, o.z - s.z) < 90) close = true; } if (!close && n < Math.max(2, Math.round(3 * this.lootF))) return 'flare'; }   /* v727: FLARE GUN (PUBG: rare, about 3 a match; 3 in 100 ordinary spots, never closer than 90 m to another, at most 3 x lootF; position hash, no random number) */
     if (hh(0x6d2b79f5) % 100 < 14) { let close = false; for (const o of near) if (o.alive && SIL_KINDS.includes(o.k) && Math.hypot(o.x - s.x, o.z - s.z) < 45) { close = true; break; } if (!close) return silByPos(s.x, s.z); }   /* v694: the class (pistol/SMG, rifle, sniper) comes from the spot's position */   /* v687: SUPPRESSOR (about 14 in 100 ordinary spots, never closer than 45 m to another one; position-hash, no random number is drawn) */
     if (hh(0x7a3c19e5) % 100 < 8) { let close = false; for (const o of near) if (o.alive && o.k === 'comp' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'comp'; }   /* v711: COMPENSATOR (about 8 in 100 ordinary spots, never closer than 40 m to another; position-hash, no random number) */
     if (hh(0x5c1d8a47) % 100 < 8) { let close = false; for (const o of near) if (o.alive && o.k === 'extm' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'extm'; }   /* v711: EXTENDED MAGAZINE (same rule) */
@@ -1218,6 +1219,16 @@ export class CombatSim {
     const it = { k: this.lootKind(s, this.loot), x: s.x, z: s.z, y: s.y, spot: best, alive: true, id: (this._id = (this._id || 0) + 1) }; this.loot.push(it); return it;
   }
   // v251: put an item on the ground anywhere (a dead bot's gold box, an airdrop): it vanishes after `life` seconds (0 = stays)
+  /* v727 FLARE GUN (PUBG): a flare fired inside the blue circle calls a plane with a care package to that spot. At most 2 per match (the whole match, every player together), never two on top of each other. Returns { ok, why }. */
+  callFlare(x, z, by) {
+    if (!this.Z || !Number.isFinite(x) || !Number.isFinite(z)) return { ok: 0, why: 'NO PLANE CAN COME HERE' };
+    if (this.flareN >= 2) return { ok: 0, why: 'THE PLANE HAS ALREADY BROUGHT 2 FLARE CARE PACKAGES THIS MATCH' };
+    const zn = this._zn || zoneAt(this.Z, this.t); if (Math.hypot(x - zn.x, z - zn.z) > zn.r - 4) return { ok: 0, why: 'OUTSIDE THE BLUE CIRCLE - the plane will not come. Fire it INSIDE the safe zone' };
+    for (const f of this.flares) if (Math.hypot(f.x - x, f.z - z) < 60) return { ok: 0, why: 'A FLARE PLANE IS ALREADY COMING TO THIS SPOT' };
+    const n = 100 + this.flareN++, h = (Math.imul(Math.round(x * 10) ^ n, 2654435761) ^ Math.imul(Math.round(z * 10) + 13, 40503)) >>> 0, a = (h % 6283) / 1000;
+    this.flares.push({ n, x, z, hd: [Math.sin(a), Math.cos(a)], t0: this.t + 4, sent: false, by });
+    this.events.push({ k: 'flare', x, z, by }); return { ok: 1, why: '' };
+  }
   addLootAt(k, x, z, o = {}) { if (k === 'ammo') k = ammoByPos(x, z); const it = { k, x, z, spot: -1, alive: true, id: (this._id = (this._id || 0) + 1), nt: this.t + (o.nt || 0), gold: o.gold || 0, am: o.am || 0 }; if (o.life) it.exp = this.t + o.life; this.loot.push(it); this.events.push({ k: 'lootnew', id: it.id }); return it; }
   // a spot inside the circle (cx, cz, r) the bots can walk to: any spawn point of the island that lies in it, else the middle
   zoneSpot(cx, cz, r, near) { const c = this.L.spawns.filter((s) => Math.hypot(s.x - cx, s.z - cz) < r * 0.9 && (!near || Math.hypot(s.x - near.x, s.z - near.z) < near.d)); if (c.length) return this.pick(c);
@@ -1339,6 +1350,15 @@ export class CombatSim {
       if (this.airSent && this.t >= airLand(q)) { const pt = airPoint(this.Z, n); this.airSent = false; this.airN++; const gun = ['m4', 'ak', 'sniper', 'ak49'][n % 4], ks = [gun, gun === 'sniper' ? 'sscope' : AMMO_OF[gun], AMMO_OF[gun], 'ammo', 'med', 'med', 'inject', 'grenade'];
         ks.forEach((k, i) => { const a = i * 0.785, ox = Math.cos(a) * 1.5, oz = Math.sin(a) * 1.5, ok = !hitsSolid(this.L, pt.x + ox, pt.z + oz, 0.2); this.addLootAt(k, pt.x + (ok ? ox : 0), pt.z + (ok ? oz : 0), { gold: 2, life: 400, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 90 } : k === 'ak49' ? { mag: 40, res: 120 } : k === 'sniper' ? { mag: 5, res: 20 } : 0 }); });
         this.events.push({ k: 'airland', n, x: pt.x, z: pt.z }); }
+    }
+    if (this.flares && this.flares.length) for (let i = this.flares.length - 1; i >= 0; i--) {   /* v727 FLARE GUN: a flare calls its own plane (n 100, 101): the plane comes 4 s after the shot, crosses the spot and the crate lands about 31 s after the shot; richer than the map's airdrops */
+      const f = this.flares[i];
+      if (!f.sent && this.t >= f.t0) { f.sent = true; this.events.push({ k: 'airplane', n: f.n, x: f.x, z: f.z, hd: f.hd, fl: 1 }); }
+      if (f.sent && this.t >= f.t0 + AIR.back / AIR.v + AIR.alt / AIR.fall) {
+        this.flares.splice(i, 1); const gun = ['sniper', 'm4', 'ak49', 'ak'][f.n % 4], am = AMMO_OF[gun], sil = gun === 'sniper' ? 'sils' : 'silr', ks = [gun, gun === 'sniper' ? 'sscope' : 'sc4', am, am, sil, 'vest', 'helmet', 'med', 'med', 'inject', 'pills', 'grenade', 'smoke', 'ammo'];
+        ks.forEach((k, j) => { const ring = j < 7 ? 0 : 1, m = ring ? 7 : 7, a = (ring ? j - 7 : j) * (6.2832 / m) + ring * 0.45, r = ring ? 2.9 : 1.4, ox = Math.cos(a) * r, oz = Math.sin(a) * r, ok = !hitsSolid(this.L, f.x + ox, f.z + oz, 0.2); this.addLootAt(k, f.x + (ok ? ox : 0), f.z + (ok ? oz : 0), { gold: 2, life: 420, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 120 } : k === 'ak49' ? { mag: 40, res: 160 } : k === 'sniper' ? { mag: 5, res: 30 } : 0 }); });
+        this.events.push({ k: 'airland', n: f.n, x: f.x, z: f.z });
+      }
     }
     if (this.pendF) for (let i = this.pendF.length - 1; i >= 0; i--) if (this.t >= this.pendF[i].t) { const sp = this.L.spots[this.pendF[i].k]; this.pendF.splice(i, 1); const it = { k: sp.force, x: sp.x, z: sp.z, y: sp.y, spot: this.L.spots.indexOf(sp), alive: true, id: (this._id = (this._id || 0) + 1) }; this.loot.push(it); this.events.push({ k: 'lootnew', id: it.id }); }
     if (this.pend) for (let i = this.pend.length - 1; i >= 0; i--) if (this.t >= this.pend[i]) { this.pend.splice(i, 1); const it = this.spawnLoot(P0); if (it) this.events.push({ k: 'lootnew', id: it.id }); }

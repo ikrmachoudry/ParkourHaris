@@ -32,6 +32,7 @@ import { Glass } from './glass.js';
 import { GasField, GAS, gasModel } from './gascyl.js';
 import { OilField, OIL, canModel } from './oilcan.js';
 import { jetCanModel } from './jetcan.js';
+import { flareGunModel } from './flaregun.js';
 import { LOBBY } from './gta.js';
 import { showVictory, startWinSong, cancelWinSong, prepareVictory } from './victory.js';
 import { OPT } from './opts.js';
@@ -43,14 +44,14 @@ const nhf = (mode) => ([0.64, 0.75, 0.643, 0.614, 0.545][mode | 0] || 0.64) * 0.
 const LOOT_COL = { pistol: '#7fd0ff', revolver: '#5fa8ff', smg: '#ffd23f', ak: '#ffb347', m4: '#ff8a47', ak49: '#ffd700', shotgun: '#ff6b6b', sniper: '#ff6bd6', bat: '#cfa36a', grenade: '#8dff6b', molotov: '#ff9a3c', ammo: '#ffe55c', am9: '#f0c040', am762: '#e8782a', am556: '#5fb04a', am12: '#e04a4a', am300: '#a45ae0', med: '#ff5c5c', inject: '#5ec8ff', pills: '#ffa94d', smoke: '#cfd6dc', scope: '#b48cff', sscope: '#7fe0ff', vest: '#9ad0ff', helmet: '#b0b8c0', skin: '#8fbf5a', jet: '#ff9a2e', jfuel: '#35b6ff', gas: '#ff4d3a', oil: '#f2c230', silp: '#9aa4b0', silr: '#a8b4c0', sils: '#8a96a8' };
 const fitPx = (c, t, px, maxW) => { c.font = '900 ' + px + 'px Impact, Arial Black, sans-serif'; const w = c.measureText(t).width; return Math.max(18, Math.floor(w > maxW ? px * maxW / w : px)); };   // v271: shrink a name to fit the canopy
 const LOOT_NAME = { pistol: 'PISTOL', revolver: 'REVOLVER', smg: 'SMG', m4: 'M4 RIFLE', shotgun: 'SHOTGUN', ak: 'AK-47', ak49: 'AK-49', sniper: 'SNIPER RIFLE', bat: 'BASEBALL BAT', grenade: 'GRENADE', ammo: 'AMMO', am9: '9MM AMMO', am762: '7.62 AMMO', am556: '5.56 AMMO', am12: '12-GAUGE SHELLS', am300: '.300 MAGNUM AMMO', med: 'FIRST AID', inject: 'ADRENALINE', pills: 'PAIN PILLS', smoke: 'SMOKE BOMB', molotov: 'MOLOTOV', scope: 'BINOCULARS', sscope: 'TELESCOPE (Kar98)', vest: 'BODY ARMOR', helmet: 'HELMET', skin: 'MILITARY SKIN', jet: 'JETPACK', jfuel: 'JET FUEL', gas: 'GAS CYLINDER', oil: 'PETROL CAN', silp: 'PISTOL / SMG SILENCER', silr: 'RIFLE SILENCER', sils: 'SNIPER SILENCER' };
-const newCb = () => ({ owned: {}, mag: {}, ammo: {}, nades: 0, inv: { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0, vest: 0, helmet: 0, skin: 0, jet: 0, jfuel: 0, gas: 0, oil: 0, silp: 0, silr: 0, sils: 0, comp: 0, extm: 0, grip: 0, stock: 0, sc4: 0 }, attOn: { comp: false, ext: false, grip: false, stock: false, sc4: false }, silOn: { p: false, r: false, s: false }, spareA: {}, vestHp: 0, helmHp: 0 });
+const newCb = () => ({ owned: {}, mag: {}, ammo: {}, nades: 0, inv: { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0, vest: 0, helmet: 0, skin: 0, jet: 0, jfuel: 0, gas: 0, oil: 0, flare: 0, silp: 0, silr: 0, sils: 0, comp: 0, extm: 0, grip: 0, stock: 0, sc4: 0 }, attOn: { comp: false, ext: false, grip: false, stock: false, sc4: false }, silOn: { p: false, r: false, s: false }, spareA: {}, vestHp: 0, helmHp: 0 });
 /* v709 PUBG ARMOR LEVELS: Level 1 / 2 / 3 vest and helmet. Share of a hit they absorb and their points (vest 30/40/55 % and 200/220/250, helmet 30/40/55 % and 80/150/230). The level of an item lying on the ground comes from a hash of its place, so every phone sees the same level without any extra network data. */
 const ARMOR = { 1: { n: 'LV1', p: 0.30, vh: 200, hh: 80, col: '#e6e9ee', tint: '#cfd5dc' }, 2: { n: 'LV2', p: 0.40, vh: 220, hh: 150, col: '#4aa3ff', tint: '#4a8fe0' }, 3: { n: 'LV3', p: 0.55, vh: 250, hh: 230, col: '#b36bff', tint: '#9a55e0' } };
 const armorLv = (it) => { if (it.lv) return it.lv; let h = Math.imul(Math.round(it.x * 7), 73856093) ^ Math.imul(Math.round(it.z * 7), 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); let r = ((h ^ (h >>> 16)) >>> 0) % 100; if (hotAt(it.x, it.z)) r = Math.min(99, r + 20); return r < 50 ? 1 : r < 85 ? 2 : 3; };   /* v713: the risky places lean to Lv2 / Lv3 */
 const isArm = (k) => k === 'vest' || k === 'helmet';
 const iname = (it) => (LOOT_NAME[it.k] || String(it.k).toUpperCase()) + (isArm(it.k) ? ' ' + ARMOR[armorLv(it)].n : '');
-const ITEM_K = ['med', 'inject', 'pills', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas', 'oil', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4'];
-Object.assign(LOOT_COL, { comp: '#2fd8ff', extm: '#ffd23a', grip: '#ff8a2a', stock: '#4ee05a', sc4: '#ff4d4d' }); Object.assign(LOOT_NAME, { comp: 'COMPENSATOR', extm: 'EXTENDED MAG', grip: 'VERTICAL GRIP', stock: 'TACTICAL STOCK', sc4: '4X SCOPE' });
+const ITEM_K = ['med', 'inject', 'pills', 'smoke', 'molotov', 'scope', 'sscope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas', 'oil', 'flare', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4'];
+Object.assign(LOOT_COL, { flare: '#ff3a2a', comp: '#2fd8ff', extm: '#ffd23a', grip: '#ff8a2a', stock: '#4ee05a', sc4: '#ff4d4d' }); Object.assign(LOOT_NAME, { flare: 'FLARE GUN', comp: 'COMPENSATOR', extm: 'EXTENDED MAG', grip: 'VERTICAL GRIP', stock: 'TACTICAL STOCK', sc4: '4X SCOPE' });
 const ATTK = { comp: 'comp', extm: 'ext', grip: 'grip', stock: 'stock', sc4: 'sc4' };   /* v711 */
 const EXT_ADD = { pistol: 6, smg: 10, ak: 10, ak49: 10, m4: 10 };   /* v711: extra rounds an extended magazine adds (rifles / SMG +10, pistol +6) */
 // v523: a small corner chip (red-zone warning: shows for about a second and fades out; same on laptop and phone)
@@ -91,6 +92,7 @@ const TRAIN_INFO = {   // v442: training yard text: [title, what it is / how to 
   vest: ['BODY ARMOR', 'PUBG vest, Level 1 / 2 / 3 (white / blue / purple): takes 30 / 40 / 55% of every body shot until its 200 / 220 / 250 points run out. Worn automatically.'],
   skin: ['MILITARY SKIN', 'A dead soldier can carry one. Open the BACKPACK and tap it to put the olive military uniform on (tap again to take it off). It is only yours for this match: you must find another one next match.'],
   jet: ['JETPACK', 'Found on the ROOFS. On the ground or on a roof press J (phone: tap JET): it lifts you about 12 m and flies you forward (about 5 seconds of flight; climbing burns the fuel faster than flying or hovering). The tank refills in 25 s, only while you stand on the ground. When the fuel ends a soft cushion keeps you from getting hurt. Everybody near sees your pack and the blue flame. Find JET FUEL cans to refill the tank.'],
+  flare: ['FLARE GUN', 'RARE (about 3 on the whole island). Open the BACKPACK and tap it, in the OPEN (no roof over you) and INSIDE the blue circle: the flare shoots 200 m up with red smoke and 30 s later a PLANE drops a gold CARE PACKAGE right where you stood - a strong gun, ammo, level armor, medkits. One round, one use. Only 2 flare drops can happen in a whole match, so use it well: everybody sees the red flare and will run to the red smoke!'],
   oil: ['PETROL CAN', 'A yellow petrol can. Open the BACKPACK and tap it: you pour a line of petrol on the ground behind you while you walk (about 7 s like the PUBG gas can, up to 23 m, as small brown drops; the can is held in your hand, the gun is put away) and the empty can is left at the end. Shoot the line (or throw a molotov / grenade next to it): the FIRE RUNS ALONG THE LINE and when it reaches the can, the CAN EXPLODES. Shoot the can itself and it blows up at once. You can carry 3. Keep away from the fire!'],
   gas: ['GAS CYLINDER', 'A red gas bottle. Open the BACKPACK and tap it: it is put on the ground 2-3 m in front of you. ANY bullet that hits it (yours, a bot\'s, a teammate\'s) makes it EXPLODE with a big blast and fire, even from far away; a grenade or a fire next to it sets it off too, and cylinders next to each other blow up in a chain. Keep 10 m away! You can carry 3.'],
   jfuel: ['JET FUEL', 'A BLUE jet-fuel drum. Open the BACKPACK and tap it (or just press J when the tank is empty) to refill the JETPACK tank to full, even in the air. You can carry 3.'],
@@ -221,6 +223,7 @@ export class CombatScene {
     for (const [, l] of this.loot) this.group.remove(l.g); this.loot.clear(); if (this.gas) this.gas.clear(); if (this.oil) this.oil.clear(); for (const [, sm] of this.dsm) this.group.remove(sm.g); this.dsm.clear(); for (const q of this.tr) this.group.remove(q); this.tr.length = 0;
     this.down = false; this.reviving = null; if (this.reviveBtn) this.reviveBtn.style.display = 'none'; this.spec = null; this.specHide();
     if (this.bw) { this.group.remove(this.bw); for (const q of this.bombs) this.group.remove(q.m); this.bw = null; this.bombs = null; } if (this.airs) { for (const a of this.airs) { this.group.remove(a.plane); this.group.remove(a.crate); } A.planeSound(null); this.airs = null; } this._bk = -1; this._bmsg = 0;
+    if (this.flFx) { for (const f of this.flFx) { this.group.remove(f.sm); this.group.remove(f.star); this.group.remove(f.halo); for (const q of f.tr) this.group.remove(q); } this.flFx = null; } this.flareHold = 0; this._flPend = 0; this._flT = 0;
     zoneFx(false); zoneNear(0, 0, false); if (this.zw) { this.group.remove(this.zw); this.zw = null; } if (this.zl) { this.group.remove(this.zl); this.zl = null; } this.Z = null; this.z = null; if (this.R.minimap) { this.R.minimap.zone = null; this.R.minimap.droidPin = null; this.R.minimap.bomb = null; this.R.minimap.air = null; }
     if (this._dnEl) { this._dnEl.style.display = 'none'; this._dnTx = ''; } if (this.R.minimap) this.R.minimap.downs = [];   /* v589: the red 'TEAMMATE IS DOWN' banner (+ map pin) must go when the match ends / you leave / a new game starts */
     this.endDrop(); this.sim = null; this.on = false; this.group.visible = false; if (this.R.world && this.R.world.group) this.R.world.group.visible = !this.R.jang; this.showHud(false); document.body.classList.remove('jang-fight', 'jang-spec'); this._spB = false; this._fight = null; if (this.slotEl) this.slotEl.style.display = 'none'; if (this.tipEl) { this.tipEl.style.display = 'none'; this._tipOn = false; } A.setCommentary(OPT.punjabi !== false);
@@ -443,7 +446,7 @@ export class CombatScene {
   endDrop(landed) { if (landed && this.practice && !this._pracPlaced && this.sim && !this.shared) this.placePracticeBots(); if (landed && window.phGuide && !this.train && this.practice) window.phGuide.maybeStart(this);   /* v443: the animated guide only from the HOW TO PLAY button, never in a normal solo / team match */ this.diveHint = false; if (window.phVoiceUI) window.phVoiceUI(); if (this.glideEl) this.glideEl.style.display = 'none'; if (this.diveBtn) { this.diveBtn.style.display = this.upBtn.style.display = 'none'; this.diveHold.dive = this.diveHold.up = false; } if (this.doorEl) this.doorEl.style.display = 'none'; { const jb = document.getElementById('a-jump'); if (jb) jb.classList.remove('ready'); } if (this.jumpBtn) this.jumpBtn.style.display = "none"; this.hasChute = !!this.ownChute; if (this.glider) this.glider.visible = false; if (this.plane && !landed) this.plane.visible = false; { const d0 = this.drop; if (landed && d0 && d0.v > 0 && this.plane && this.plane.visible) this._pf = { hd: d0.hd, v: d0.v, t: d0.t }; } this.dropping = false; this.dropPose = 0; const g = this.R.me && this.R.me.model && this.R.me.model.group; if (g) g.visible = true; this.drop = null; if (landed) { this.R.camInit = false; } }
   // ---------------------------------------------------------------- the world (bots, loot)
   icon(k) {   // v258: a picture of the real model (cached)
-    if (!this._icons) { if (!hasProp('syringe') || !hasProp('medkit')) return ''; this._icons = {}; try { const m = {}; for (const q of ['pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper', 'grenade', 'med', 'pills', 'inject', 'smoke', 'molotov', 'sscope', 'scope', 'ammo', 'vest', 'helmet', 'jet', 'jfuel', 'gas', 'oil', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4']) m[q] = this.lootModel(q, true); this._icons = renderIcons(m); } catch (e) { this._icons = {}; } }
+    if (!this._icons) { if (!hasProp('syringe') || !hasProp('medkit')) return ''; this._icons = {}; try { const m = {}; for (const q of ['pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper', 'grenade', 'med', 'pills', 'inject', 'smoke', 'molotov', 'sscope', 'scope', 'ammo', 'vest', 'helmet', 'jet', 'jfuel', 'gas', 'oil', 'flare', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4']) m[q] = this.lootModel(q, true); this._icons = renderIcons(m); } catch (e) { this._icons = {}; } }
     return this._icons[k] || '';
   }
   lootModel(k, icon, lv) {   // v263: ONE place builds every item's 3D model from the real GLB files (ground loot and the icons use the same thing)
@@ -461,6 +464,7 @@ export class CombatScene {
     if (k === 'stock') { wrap.add(stockModel(icon)); return wrap; }
     if (k === 'sc4') { wrap.add(sc4Model(icon)); return wrap; }
     if (SIL_KINDS.includes(k)) { const m = silencerModel(k === 'silp' ? 'smg' : k === 'sils' ? 'sniper' : 'm4'); m.scale.setScalar(icon ? 3.4 : 2.2); if (icon) { m.rotation.y = Math.PI / 2; m.rotation.z = 0.5; m.position.x = 0.2; } else m.position.z = -0.25; wrap.add(m); return wrap; }   /* v687: a suppressor lying on the floor */
+    if (k === 'flare') { wrap.add(flareGunModel(icon ? 1.0 : 0.46)); if (!icon) wrap.rotation.z = Math.PI / 2; else wrap.rotation.y = Math.PI / 2; return wrap; }   /* v727: the real flare gun (red, grip down); lying on its side on the ground */
     if (k === 'oil') { const m = canModel(); m.scale.setScalar(icon ? 1.5 : 1.0); wrap.add(m); return wrap; }
     if (k === 'gas') { const m = gasModel(); m.scale.setScalar(icon ? 1.0 : 0.62); wrap.add(m); return wrap; }
     if (k === 'jfuel') { const m = jetCanModel(); m.scale.setScalar(icon ? 1.25 : 1.0); wrap.add(m); return wrap; }   /* v682: the blue jet-fuel drum (was a red box that looked like the other cans) */
@@ -471,7 +475,7 @@ export class CombatScene {
     const sim = this.sim; if (!sim) return;
     for (const it of sim.loot) { if (!it.alive || this.loot.has(it.id)) continue; const g = new THREE.Group(), col = isArm(it.k) ? ARMOR[armorLv(it)].col : it.gold ? '#ffd23f' : LOOT_COL[it.k];
       const mdl = this.lootModel(it.k, false, isArm(it.k) ? armorLv(it) : 0);
-      const glbK = ['ammo', 'am9', 'am762', 'am556', 'am12', 'am300', 'med', 'pills', 'inject', 'grenade', 'smoke', 'molotov', 'sscope', 'scope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas', 'oil', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4'].includes(it.k), gunish = !glbK, lay = new THREE.Group(); lay.add(mdl); if (gunish) lay.rotation.x = Math.PI / 2; const pivot = new THREE.Group(); pivot.add(lay); pivot.rotation.y = (it.id * 2.399) % 6.28; pivot.position.y = gunish ? 0.11 : (it.k === 'med' || it.k === 'vest' || it.k === 'inject' || it.k === 'skin') ? 0.09 : 0.03; g.add(pivot); g.userData.pivot = pivot;
+      const glbK = ['ammo', 'am9', 'am762', 'am556', 'am12', 'am300', 'med', 'pills', 'inject', 'grenade', 'smoke', 'molotov', 'sscope', 'scope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas', 'oil', 'flare', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4'].includes(it.k), gunish = !glbK, lay = new THREE.Group(); lay.add(mdl); if (gunish) lay.rotation.x = Math.PI / 2; const pivot = new THREE.Group(); pivot.add(lay); pivot.rotation.y = (it.id * 2.399) % 6.28; pivot.position.y = gunish ? 0.11 : (it.k === 'med' || it.k === 'vest' || it.k === 'inject' || it.k === 'skin') ? 0.09 : 0.03; g.add(pivot); g.userData.pivot = pivot;
       if (it.gold === 1) { const gb = propModel('goldbox'), hh = (propDim('goldbox') || { y: 0.3 }).y; if (gb) g.add(gb); pivot.position.y += hh + 0.02; }   // v251/v263: a dead enemy's GOLD box (the real loot box model): everything he carried lies on it
       const ring = new THREE.Mesh(GEO('Ring',0.46, 0.52, 40), RM(col, 0.75)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.025; { const disc = new THREE.Mesh(GEO('Circle',0.46, 32), RM(col, 0.12)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; g.add(disc); } g.add(ring);
       if (it.gold === 1) {   // v264: a dead bot / player: a thin GREEN smoke column over his loot box (one column per box, however many items lie on it)
@@ -637,10 +641,10 @@ export class CombatScene {
     const p = best.plane.position, prev = this._pd == null ? d : this._pd; this._pd = d; this._pv = (this._pv || 0) * 0.92 + Math.max(-90, Math.min(90, (prev - d) / Math.max(dt, 0.008))) * 0.08; this._paOn = true;
     A.planeSound(Math.pow(1 - d / 520, 1.7), this.panOf(p.x, p.z), 1 + this._pv / 340, d);
   }
-  airCrate() {   // v263: the real PUBG airdrop box + the real parachute models
+  airCrate(red) {   // v263: the real PUBG airdrop box + the real parachute models (v727: a FLARE care package has RED smoke)
     const THR = THREE, g = new THR.Group(), cr = propModel('airdrop'); if (cr) { cr.scale.setScalar(1.5 / 1.8); g.add(cr); }
     const ch = new THR.Group(), cm = propModel('chute'); if (cm) { cm.scale.setScalar(1.25); cm.position.y = 1.15; ch.add(cm); } g.add(ch); g.userData.ch = ch;
-    this.mkPuffs(g, 30, 0x2fdc5a, 0x1fae45); g.userData.sm = { H: 120, life: 16, s0: 3, s1: 20, drift: 26, a: 0.6 };   /* v264: a BIG green column (120 m, 23 m wide at the top, no fog) so the care package is seen from far across the island */
+    this.mkPuffs(g, 30, red ? 0xff3a2a : 0x2fdc5a, red ? 0xc01810 : 0x1fae45); g.userData.sm = { H: 120, life: 16, s0: 3, s1: 20, drift: 26, a: red ? 0.9 : 0.6 };   /* v264: a BIG green column (120 m, 23 m wide at the top, no fog) so the care package is seen from far across the island */
     return g;
   }
   mkPuffs(g, n, c1, c2) {   // soft smoke puffs (sprites, no fog: seen from far) that rise, billow and thin out; stepSmoke moves them
@@ -652,14 +656,50 @@ export class CombatScene {
     const P = g.userData.puffs, M = g.userData.sm; if (!P || !M) return; for (const sp of P) { const u = sp.userData; u.ph = (u.ph + dt / M.life) % 1; const k = u.ph; sp.visible = on; if (!on) continue; sp.position.set(u.rx * 1.2 * (1 + k * 3) + k * M.drift, 1.3 + k * M.H, u.rz * 1.2 * (1 + k * 3) + k * M.drift * 0.3); const sc = M.s0 + k * M.s1; sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 8) * (1 - k) * M.a; }
   }
   onAirplane(e) {
-    if (this.airs) for (const a of this.airs) if (a.n === e.n) return; (this.airs || (this.airs = [])).push({ n: e.n, x: e.x, z: e.z, hd: e.hd, t: 0, plane: this.airKit(), crate: this.airCrate(), landed: false, rm: 0 });
+    if (this.airs) for (const a of this.airs) if (a.n === e.n) return; (this.airs || (this.airs = [])).push({ n: e.n, x: e.x, z: e.z, hd: e.hd, t: 0, plane: this.airKit(), crate: this.airCrate(e.n >= 100), landed: false, rm: 0, fl: e.n >= 100 });
     const a = this.airs[this.airs.length - 1]; a.crate.visible = false; this.group.add(a.plane); this.group.add(a.crate);
     this.loadPlane().then((w) => { try { if (!w || !a.plane.parent) return; const cp = w.clone(true); cp.userData = {}; a.plane.clear(); a.plane.add(cp); a.plane.scale.setScalar(1); } catch (e) { /* noop */ } });   // v300: the airdrop plane is the real transport plane, not a grey box with wings
-    if (!this.dropping && this.R.toast) this.R.toast('AIRDROP! A plane is dropping a care package - watch the sky, then run to the GREEN smoke (yellow square on the minimap)', 5);
+    if (!this.dropping && this.R.toast) this.R.toast(e.n >= 100 ? 'FLARE CARE PACKAGE! The plane is coming - run to the RED smoke (yellow square on the minimap)' : 'AIRDROP! A plane is dropping a care package - watch the sky, then run to the GREEN smoke (yellow square on the minimap)', 5);
     if (this.R.minimap) this.R.minimap.air = { x: e.x, z: e.z };
   }
-  onAirland(e) { const a = this.airs && this.airs.find((q) => q.n === e.n); if (a) { a.landed = true; a.t = Math.max(a.t, AIR.back / AIR.v + AIR.alt / AIR.fall); } if (this.R.minimap) this.R.minimap.air = { x: e.x, z: e.z }; if (!this.dropping && this.R.toast) this.R.toast('AIRDROP LANDED - gold loot at the green smoke', 3.5); }
+  onAirland(e) { const a = this.airs && this.airs.find((q) => q.n === e.n); if (a) { a.landed = true; a.t = Math.max(a.t, AIR.back / AIR.v + AIR.alt / AIR.fall); } if (this.R.minimap) this.R.minimap.air = { x: e.x, z: e.z }; if (!this.dropping && this.R.toast) this.R.toast(a && a.fl ? 'FLARE CARE PACKAGE LANDED - gold loot at the RED smoke' : 'AIRDROP LANDED - gold loot at the green smoke', 3.5); }
+  /* ---------------------------------------------------------------- v727 the FLARE GUN (PUBG): tap it in the backpack in the open and inside the blue circle: a red flare climbs 200 m with a smoke trail, hangs there burning, and a plane brings a care package to the spot */
+  fireFlare() {
+    const R = this.R, cb = R.wallet && R.wallet.cb, b = R.me.body, nw = performance.now(); if (!cb || (cb.inv.flare | 0) <= 0) return false;
+    if (this._flPend && nw - this._flPend < 4000) return false; if (nw - (this._flT || 0) < 3500) { R.toast && R.toast('The flare gun has one round - wait a moment', 1.8); return false; }
+    if (this.hp <= 0 || this.down || this.over) return false;
+    const lx = b.x - CMB.x, lz = b.z - CMB.z;
+    if (b.inWater || b.swim) { R.toast && R.toast('You cannot fire a flare in the water', 2.6); return false; }
+    if (underRoof(layout(), lx, lz, b.y, 80)) { R.toast && R.toast('A ROOF is over you - go OUTSIDE: the flare must fly straight up into the sky', 3.4); return false; }
+    const r = this.sim.callFlare(lx, lz); if (!r || !r.ok) { R.toast && R.toast((r && r.why) || 'The flare gun jammed', 4.2); return false; }
+    this._flT = nw; if (r.ok === 2) { this._flPend = nw; return false; }   // online: the server answers with cfr
+    this.flareSpent(); return true;
+  }
+  flareSpent() {
+    const R = this.R, cb = R.wallet && R.wallet.cb; this._flPend = 0; if (!cb) return; cb.inv.flare = Math.max(0, (cb.inv.flare | 0) - 1); this.flareHold = 1.7; this._flT = performance.now();
+    R.toast && R.toast('FLARE FIRED! Stay near here: a care package lands at the RED smoke in about 30 seconds - and everybody on the island saw the flare', 5); R.syncAct && R.syncAct(); this.updateHud && this.updateHud(); if (this.inv) { this.inv.render(); this.inv.toggle(false); }
+  }
+  onFlareReply(m) { if (!this._flPend) return; if (m && m.ok) this.flareSpent(); else { this._flPend = 0; this._flT = 0; this.R.toast && this.R.toast((m && m.why) || 'The flare gun jammed', 4.5); } }
+  onFlare(e) {   // everybody sees it (my own shot too): the rocket, its smoke trail, the burning star and a red smoke column on the spot
+    const THR = THREE, gy = cmbH(e.x, e.z), fx = { t: 0, x: CMB.x + e.x, z: CMB.z + e.z, y0: gy + 1.6, tr: [], acc: 0 };
+    const sm = this.mkPuffs(new THR.Group(), 22, 0xff3a2a, 0xc01810); sm.userData.sm = { H: 95, life: 10, s0: 3, s1: 15, drift: 8, a: 0.9 }; sm.position.set(fx.x, gy, fx.z); this.group.add(sm); fx.sm = sm;
+    const mk = (c, o) => { const s = new THR.Sprite(new THR.SpriteMaterial({ map: this._smokeTex, color: c, transparent: true, opacity: o, depthWrite: false, fog: false })); s.renderOrder = 6; this.group.add(s); return s; };
+    fx.star = mk(0xff5a3c, 1); fx.halo = mk(0xff2a18, 0.55); fx.star.visible = fx.halo.visible = false; fx.mk = mk;
+    (this.flFx || (this.flFx = [])).push(fx); try { A.sfx.flare && A.sfx.flare(); } catch (er) { /* noop */ }
+  }
+  stepFlareFx(dt) {
+    if (this.flareHold > 0) this.flareHold -= dt; const L = this.flFx; if (!L || !L.length) return; const RISE = 2.4, TOP = 200;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const f = L[i]; f.t += dt; const u = Math.min(1, f.t / RISE), h = TOP * (1 - (1 - u) * (1 - u)), fall = f.t > RISE ? Math.min(60, (f.t - RISE) * 5) : 0, y = f.y0 + h - fall, dx = f.t > RISE ? Math.sin(f.t * 0.7) * 2 : 0;
+      if (f.t < RISE + 11) { f.star.visible = f.halo.visible = true; f.star.position.set(f.x + dx, y, f.z); f.halo.position.copy(f.star.position); const fl = 0.85 + Math.sin(f.t * 31) * 0.15, k = f.t > RISE + 8 ? Math.max(0, 1 - (f.t - RISE - 8) / 3) : 1; f.star.scale.setScalar(5 * fl); f.halo.scale.setScalar(34 * fl); f.star.material.opacity = k; f.halo.material.opacity = 0.5 * k; } else f.star.visible = f.halo.visible = false;
+      f.acc += dt; while (f.acc > 0.05 && f.t < RISE + 9) { f.acc -= 0.05; const s = f.mk(Math.random() < 0.5 ? 0xff3a2a : 0xd01e12, 0.9); s.position.set(f.x + dx + (Math.random() - 0.5) * 0.8, y, f.z + (Math.random() - 0.5) * 0.8); s.userData.a = 0; f.tr.push(s); }
+      for (let j = f.tr.length - 1; j >= 0; j--) { const s = f.tr[j]; s.userData.a += dt; const a = s.userData.a; if (a > 7) { this.group.remove(s); s.material.dispose(); f.tr.splice(j, 1); continue; } s.scale.setScalar(2.2 + a * 3.4); s.position.y += dt * 0.6; s.position.x += dt * 1.8; s.material.opacity = 0.9 * Math.min(1, a * 6) * (1 - a / 7); }
+      this.stepSmoke(f.sm, dt, f.t < 38);
+      if (f.t > 46 && !f.tr.length) { this.group.remove(f.sm); this.group.remove(f.star); this.group.remove(f.halo); L.splice(i, 1); }
+    }
+  }
   stepAir(dt) {
+    this.stepFlareFx(dt);
     if (this.train) return;
     { const pf = this._pf; if (pf && this.plane) { if (!this.plane.visible || pf.t > 60 || this.dropping) this._pf = null; else { pf.t += dt; this.plane.position.x += pf.hd[0] * pf.v * dt; this.plane.position.z += pf.hd[1] * pf.v * dt; if (this.planeProps) for (const pv of this.planeProps) { pv.rotation.z += dt * 38; pv.visible = true; } if (pf.t > 55) { this.plane.visible = false; this._pf = null; } } } }   /* v300: the transport plane did not stand still in the sky after you landed: it flies on at its speed and leaves */
     this.planeAudio(dt);
@@ -972,7 +1012,7 @@ export class CombatScene {
       if (R.spawnNade && (() => { const vq = this.viewBody(); return Math.hypot(x0 - vq.x, z0 - vq.z); })() < 130) { const n = R.spawnNade(x0, y0, z0, dx / T, vy, dz / T, false); if (n) { n.aim = true; n.bot = true; if (e.mo) { n.molo = true; n.t = T + 0.15; R.nadeLook && R.nadeLook(n); } } A.sfx.swing && A.sfx.swing(false); }
     } else if (e.k === 'drev') { if (this.down && !this.over) { this.getUp(40); this.R.toast && this.R.toast('INTELLIDROID REVIVED YOU', 3); }   /* v568 */
     } else if (e.k === 'nbang') { if (this.glass) this.glass.blast(e.x, cmbH(e.x, e.z) + 1.2, e.z, 6.5); if ((!this.shared || e.tp === (R.jangTeam && R.jangTeam.myId)) && this.hp > 0 && this.deadT <= 0 && !this.dropping) { this.lastHit = { who: 'BOT GRENADE', w: 'grenade', d: 0, at: performance.now() }; this.hurt(e.dmg, CMB.x + e.x, CMB.z + e.z); }
-    } else if (e.k === 'airplane') this.onAirplane(e); else if (e.k === 'airland') this.onAirland(e);
+    } else if (e.k === 'airplane') this.onAirplane(e); else if (e.k === 'airland') this.onAirland(e); else if (e.k === 'flare') this.onFlare(e);
     else if (e.k === 'bothit') { if (this.shared && e.by === (R.jangTeam && R.jangTeam.myId) && performance.now() - (this.shotAt || 0) < (this.myW === 'sniper' ? 2500 : 450)) {   /* v684: only a bot hit by MY bullet shows the hit X (a teammate's / another bot's hit within half a second of a shot at an item or a prop used to) */ this.hitX(!!e.h); if (e.h) R.toast && R.toast('HEADSHOT', 0.8); } const dd = Math.hypot(CMB.x + e.x - R.me.body.x, CMB.z + e.z - R.me.body.z); if (dd < 60) A.voice.grunt(Math.max(0.12, 0.8 - dd / 75)); R.particles && R.particles.emit(CMB.x + e.x, cmbH(e.x, e.z) + 1.2, CMB.z + e.z, 6, { color: '#ff5a4a', speed: 3, up: 2, life: 0.35, size: 0.2 }); }
   }
   /* v318 PUBG kill feed + hit marker: top-right feed lines ("YOU > AK-47 > BOT 3"), a white X on the crosshair when your bullet hits and a red one on a kill; the death screen says who killed you, with what and from how far */
@@ -1170,7 +1210,7 @@ export class CombatScene {
   count(k) { const cb = this.R.wallet && this.R.wallet.cb; if (!cb) return 0; return k === 'grenade' ? cb.nades | 0 : (cb.inv && cb.inv[k]) | 0; }
   autoOk(it) {   // v360 SETTINGS > PICK UP: a category switched OFF is not picked up by walking over it (take it from the BACKPACK button)
     const pk = (OPT && OPT.pk) || null; if (!pk) return true; const k = it.k;
-    const g = isGunK(k) ? 'gun' : (k === 'ammo' || AMMO_GUNS[k]) ? 'ammo' : (k === 'med' || k === 'inject' || k === 'pills') ? 'med' : (k === 'vest' || k === 'helmet') ? 'armor' : (k === 'grenade' || k === 'smoke' || k === 'molotov') ? 'throw' : (k === 'scope' || k === 'sscope' || k === 'skin' || k === 'jet' || k === 'jfuel' || k === 'gas' || k === 'oil' || k === 'comp' || k === 'extm' || k === 'grip' || k === 'stock' || k === 'sc4' || SIL_KINDS.includes(k)) ? 'gear' : '';
+    const g = isGunK(k) ? 'gun' : (k === 'ammo' || AMMO_GUNS[k]) ? 'ammo' : (k === 'med' || k === 'inject' || k === 'pills') ? 'med' : (k === 'vest' || k === 'helmet') ? 'armor' : (k === 'grenade' || k === 'smoke' || k === 'molotov') ? 'throw' : (k === 'scope' || k === 'sscope' || k === 'skin' || k === 'jet' || k === 'jfuel' || k === 'gas' || k === 'oil' || k === 'flare' || k === 'comp' || k === 'extm' || k === 'grip' || k === 'stock' || k === 'sc4' || SIL_KINDS.includes(k)) ? 'gear' : '';
     if (g === 'gun' && pk['w_' + k] !== undefined && !pk['w_' + k]) return false;   // v522: each weapon has its own auto-pick-up switch (Settings > Pick Up)
     return !g || pk[g] === undefined || !!pk[g];
   }
@@ -1296,6 +1336,7 @@ export class CombatScene {
     if (SIL_KINDS.includes(k)) { if (have <= 0) { R.toast && R.toast('NO SILENCER'); return false; } const c = k === 'silp' ? 'p' : k === 'silr' ? 'r' : 's', nm = c === 'p' ? 'pistol / revolver / SMG' : c === 'r' ? 'AK / AK-49 / M4' : 'sniper rifle'; if (!cb.silOn || typeof cb.silOn !== 'object') cb.silOn = { p: false, r: false, s: false }; cb.silOn[c] = !cb.silOn[c]; this.silTick(true); A.sfx.click && A.sfx.click(); R.toast && R.toast(cb.silOn[c] ? 'SILENCER FITTED (' + nm + ') - quiet shots, no muzzle flash' : 'SILENCER OFF  (it stays in your backpack)', 2.8); if (this.inv) this.inv.render(); return true; }   /* v694: one silencer per gun class */
     if (have <= 0) { R.toast && R.toast('NONE LEFT'); return false; }
     if (k === 'gas') return this.placeGas();
+    if (k === 'flare') return this.fireFlare();
     if (k === 'oil') { if (!this.oil || !this.oil.startPour()) return false; cb.inv.oil = Math.max(0, (cb.inv.oil | 0) - 1); A.sfx.click && A.sfx.click(); R.syncAct && R.syncAct(); this.updateHud && this.updateHud(); if (this.inv) { this.inv.render(); this.inv.toggle(false); } return true; }
     if (k === 'smoke' || k === 'molotov') { R.nadeKind = k; const ok = R.throwNade(); if (!ok) R.nadeKind = null; else if (this.inv) this.inv.toggle(false); return ok; }
     const U = USE[k]; if (!U) return false; if (this.using) { this.using = null; R.toast && R.toast('CANCELLED'); return false; }
