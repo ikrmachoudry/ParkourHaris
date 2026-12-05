@@ -1803,7 +1803,7 @@ class Race {
     if (!(this.burnT > 0)) return;
     this.burnT -= dt; this.burnTk = (this.burnTk === undefined ? 0.5 : this.burnTk) - dt;
     if (this.aiming) { this.aiming = false; this.aimT = 0; this.syncAct && this.syncAct(); }
-    if (this.burnTk <= 0) { this.burnTk += 0.5; cs.burnHurt(5 + (inF ? 6.25 : 0), this.burnFrom); if (this.toast && !(this._burnT > performance.now())) { this._burnT = performance.now() + 1500; this.toast('YOU ARE BURNING - get out of the fire'); } }
+    if (this.burnTk <= 0) { this.burnTk += 0.5; cs.burnHurt(4 + (inF ? 5 : 0), this.burnFrom); if (this.toast && !(this._burnT > performance.now())) { this._burnT = performance.now() + 1500; this.toast('YOU ARE BURNING - get out of the fire'); } }
   }
   // a smoke bomb: a grey cloud that grows in 1.5 s, stays 15 s and thins out; the bots cannot see through it
   smokeBoom(x, y, z, mine = true) {   // v403: SOFT billowing smoke (camera-facing puffs with a cloudy texture) instead of seven hard grey balls
@@ -3415,7 +3415,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v716'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v717'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

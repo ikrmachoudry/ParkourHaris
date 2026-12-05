@@ -1388,7 +1388,7 @@ export class CombatScene {
     if (foe) { this.lastBy = from; this.lastByW = 'grenade'; this.lastByAt = now; } else this.lastHit = { who: self ? 'YOUR OWN GRENADE' : 'TEAMMATE GRENADE', w: 'grenade', d: 0, at: now };
     this.hurt(dm, x, z, 'zone');   // 'zone' = my armor was already counted above
   }
-  /* v604 PUBG molotov: standing in the flames 12.5 damage per second, and burning (10 per second) for 4 s after catching fire; armor does not help; it burns the thrower and the thrower's team too. from = the thrower (undefined = me). */
+  /* v604 PUBG molotov: standing in the flames 10 damage per second, and burning (8 per second) for 4 s after catching fire (v717: 20% less than before); armor does not help; it burns the thrower and the thrower's team too. from = the thrower (undefined = me). */
   burnHurt(d, from) {
     if (!this.on || this.hp <= 0 || this.deadT > 0 || this.dropping) return; const T = this.R.jangTeam, now = performance.now();
     if (from !== undefined && from >= 0 && T && ((((T.teamOf || {})[from]) | 0) !== (T.tm | 0))) { this.lastBy = from; this.lastByW = 'molotov'; this.lastByAt = now; } else this.lastHit = { who: from === undefined ? 'YOUR OWN FIRE' : from < 0 ? 'BOT FIRE' : 'FIRE', w: 'molotov', d: 0, at: now };
