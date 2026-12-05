@@ -106,6 +106,7 @@ function buildRes(room, rd) {
   const noWin = teams.length === 1 && teams[0].out;   // v446: a lone team that was wiped out (everybody eliminated) has NOT won: it gets the DEFEAT page and song
   rows.sort((a, b) => b.k - a.k || a.d - b.d);
   bcast(room, { t: 'cres', rd, win: noWin ? -1 : teams[0].tm, rows, teams: teams.map((t) => ({ tm: t.tm, k: t.k, d: t.d, n: String(((room.teams || [])[t.tm] || {}).name || ('TEAM ' + (t.tm + 1))).slice(0, 24) })) });
+  for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716
   room.phase = 'results'; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
 }
 function evalWin(room, rd, timeUp) {
@@ -131,7 +132,7 @@ function genCode() {
 
 const COMBAT_TEAMS = 4, TEAM_MAX = 4, capOf = (r) => (r && r.combat ? COMBAT_TEAMS * TEAM_MAX : MAX_PLAYERS);   // v274: Jang rooms hold up to 4 teams of 2-4 (PUBG custom room; v418: was 3)
 let teamSeq = 1;
-const matchLive = (r) => !!(r && r.combat && (r.phase === 'race' || r.phase === 'countdown') && Date.now() - (r.t0 || 0) < 17 * 60 * 1000), liveMsg = 'That match has already started. Wait for it to end, then join again.';   // v667: nobody joins a Jang match that is running (a late joiner used to land in team 1 of the running match)
+const matchLive = (r) => !!(r && r.combat && (r.phase === 'race' || r.phase === 'countdown') && Date.now() - (r.t0 || 0) < 17 * 60 * 1000), liveMsg = 'That match has already started. You can watch it as a SPECTATOR (you cannot play in it).';   // v667: nobody joins a Jang match that is running (a late joiner used to land in team 1 of the running match)
 const mapOf = (r) => (r && r.map === 'gojra' ? 'gojra' : 'default'), mapReq = (m) => (m && m.map === 'gojra' ? 'gojra' : 'default');   // v638: a team-up room plays ONE map: the one its creator has loaded (the client sends map: 'gojra' | 'default')
 const mapMsg = (r) => (mapOf(r) === 'gojra' ? 'That room plays the GOJRA MAP. Tap JANG, choose the GOJRA MAP, then join again.' : 'That room plays the DEFAULT MAP. Tap JANG, choose the DEFAULT MAP, then join again.');
 function teamsOf(room) { for (const t of room.teams || []) if (t.droid && t.ids.size !== 1) t.droid = false; /* v507: the INTELLIDROID belongs only to a team with exactly ONE real player */ return (room.teams || []).map((t) => ({ id: t.id, name: t.name, leader: t.leader, fill: !!t.fill, droid: !!t.droid, ids: [...t.ids] })); }
@@ -235,6 +236,7 @@ function startRound(room) {
   room.oilM = new Map();   /* v681: the petrol-can oil lines of this match (late joiners) */
   room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
   dropHost(room); { const bc = (o) => bcast(room, o), st = (id, o) => { const q = room.players.get(id); if (q && q.ws) send(q.ws, o); }; room.chost = room.combat && room.players.size >= 2 ? (room.map === 'gojra' ? new RemoteHost(room.seed, bc, st, room.diff, room.botN, 'gojra', room.players.size) : new CombatHost(room.seed, bc, st, room.diff, room.botN, room.players.size)) : null; }   // v245: the shared Jang match: the server runs the bots + loot
+  for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716: nobody spectates at the start of a match
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
   addDroids(room);
   bcast(room, goMsg(room, meta));
@@ -246,9 +248,12 @@ function startRound(room) {
   }, 7000));
 }
 
+/* v716 SPECTATING: a spectator (a late joiner, or a player whose team is out) tells the server whom he watches ('spw'); the watched player is told the names of everybody who watches him */
+function notifyWatchers(room, id) { if (!room || !id) return; const q = room.players.get(id); if (!q || !q.ws) return; send(q.ws, { t: 'spwb', n: [...room.players.values()].filter((x) => x.watch === id).map((x) => cleanName(x.name)).slice(0, 8) }); }
 function removePlayer(p) {
   const room = p.room;
   if (!room) return;
+  { const w0 = p.watch; p.watch = 0; p.spec = false; if (w0) setTimeout(() => notifyWatchers(room, w0), 0); }
   const gone = p.cs || p.csSnap; if (gone) { room.csGone = (room.csGone || []).filter((g) => g.id !== p.id); room.csGone.push({ id: p.id, ...gone }); }   // v456: a teammate who died and pressed LEAVE (or dropped) still appears on the victory / defeat table
   leaveTeam(room, p); room.players.delete(p.id);
   p.room = null;
@@ -274,7 +279,7 @@ function joinRoom(p, room) {
   bcast(room, lobbyMsg(room));
   if (room.phase === 'race' || room.phase === 'countdown') { // joined a race that is already running: drop in at the start line
     const meta = LEVEL_META[room.level];
-    send(p.ws, goMsg(room, meta));
+    send(p.ws, p.spec ? { ...goMsg(room, meta), spec: 1 } : goMsg(room, meta));
     if (room.cars && Object.keys(room.cars).length) send(p.ws, { t: 'cars', cars: room.cars });
   }
 }
@@ -320,10 +325,10 @@ wss.on('connection', (ws, req) => {
         if (want && rooms.has(want) && !(room && room.code === want)) {   // v433: the name is taken: instead of a dead end the player simply JOINS that room (like a PUBG custom room code)
           const ex = rooms.get(want);
           if (ex.combat && m.combat && mapOf(ex) !== mapReq(m)) return send(ws, { t: 'err', msg: mapMsg(ex) });
-          if (matchLive(ex)) return send(ws, { t: 'err', msg: liveMsg });
+          if (matchLive(ex) && !m.spec) return send(ws, { t: 'err', msg: liveMsg, live: 1 });   // v716: the client offers SPECTATE ONLY
           if (!!ex.combat !== !!m.combat || ex.players.size >= capOf(ex)) return send(ws, { t: 'err', msg: ex.players.size >= capOf(ex) ? `Room ${want} is full.` : `A room named ${want} already exists. Choose another name.` });
           if (room) removePlayer(p);
-          p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; joinRoom(p, ex); break;
+          p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; p.spec = !!(m.spec && matchLive(ex)); joinRoom(p, ex); break;
         }
         if (room) removePlayer(p);
         p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom;
@@ -339,7 +344,7 @@ wss.on('connection', (ws, req) => {
           r = rooms.get(want);
           if (r && !!r.combat !== !!m.combat) return send(ws, { t: 'err', msg: r.combat ? 'That room is a COMBAT team room. Use COMBAT MISSION on the main menu to join it.' : 'That is a normal room. Use MULTIPLAYER on the main menu to join it.' });
           if (r && r.combat && m.combat && mapOf(r) !== mapReq(m)) return send(ws, { t: 'err', msg: mapMsg(r) });
-          if (matchLive(r)) return send(ws, { t: 'err', msg: liveMsg });
+          if (matchLive(r) && !m.spec) return send(ws, { t: 'err', msg: liveMsg, live: 1 });   // v716: a running match: the player may SPECTATE it instead
           if (!r) return send(ws, { t: 'err', msg: `No room named ${want} yet. Ask the host to create it first (same name), then tap JOIN ROOM.` });
         } else {
           const all = [...rooms.values()].filter((x) => !!x.combat === !!m.combat && (!m.combat || mapOf(x) === mapReq(m)));
@@ -351,11 +356,21 @@ wss.on('connection', (ws, req) => {
           }
         }
         if (r.players.size >= capOf(r)) return send(ws, { t: 'err', msg: `Room is full (${capOf(r)} players max).` });
-        if (matchLive(r)) return send(ws, { t: 'err', msg: liveMsg });
+        if (matchLive(r) && !m.spec) return send(ws, { t: 'err', msg: liveMsg, live: 1 });
         if (room) removePlayer(p);
-        p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom;
+        p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; p.spec = !!(m.spec && matchLive(r));
         joinRoom(p, r);
         break;
+      }
+      case 'spectate': {   // v716: a player who is out of the running match (or never played in it) asks to watch it from the lobby
+        if (!room || !room.combat || !matchLive(room)) return;
+        if (!(p.jtm === undefined || (p.cs && p.cs.out) || p.csSnap)) return;   // somebody still playing cannot scout for his team
+        if (p.cs && !p.cs.out && !p.csSnap) return;
+        p.spec = true; send(p.ws, { ...goMsg(room, LEVEL_META[room.level]), spec: 1 }); break;
+      }
+      case 'spw': {   // v716: I watch player m.id (0 = nobody)
+        if (!room || !room.combat) return;
+        const old = p.watch | 0, nw = room.players.has(m.id | 0) && (m.id | 0) !== p.id ? m.id | 0 : 0; if (old === nw) return; p.watch = nw; notifyWatchers(room, old); notifyWatchers(room, nw); break;
       }
       case 'zom': {   // zombie skin on / off (looks only)
         if (!room || room.phase === 'race' || room.phase === 'countdown') return;

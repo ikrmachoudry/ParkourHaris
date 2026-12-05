@@ -2773,6 +2773,7 @@ async function ensureNet() {
   net.on('cres', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onRes) cs.onRes(m); });
   net.on('cwin', () => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onWin) cs.onWin(); });
   net.on('cpk', () => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onKillCredit) cs.onKillCredit(); });
+  net.on('spwb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onWatchers) cs.onWatchers(m); });   // v716: who is watching me
   net.on('jr', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onRevive) cs.onRevive(m); });
   net.on('cpin', (m) => { if (race && race.jang && race.jangTeam && race.onPin) race.onPin(m); });
   net.on('jf', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.onMateShot) cs.onMateShot(m); });
@@ -2783,7 +2784,7 @@ async function ensureNet() {
   net.on('vc', (m) => { if (voice) voice.onSignal(m); });
   net.on('err', (m) => {
     $('mp-status').textContent = m.msg;
-    stopJoin(); gtoast(m.msg);   // no auto-retry: you can only join a room that already exists
+    stopJoin(); if (m.live) { askSpectate(); return; } gtoast(m.msg);   /* v716: a running match: offer SPECTATE ONLY */   // no auto-retry: you can only join a room that already exists
   });
   net.on('rooms', (m) => setJoinAvail(m.n | 0, m.l));
   net.on('go', onGo);
@@ -2833,15 +2834,24 @@ async function startRoomPoll() {
   } catch (e) { $('mp-status').textContent = 'Could not connect to the game server.'; }
 }
 function openMp() { $('mp-status').textContent = ''; { const md = $('mp-dsel'); if (md) { md.style.display = app.combat ? '' : 'none'; md.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.d === (OPT.diff || 'medium'))); } }   /* v656: every player sees the bot difficulty before creating / joining a TEAM UP room (it counts when he is the host) */ stage.setTitle(app.char); show('mp'); startRoomPoll(); }
+/* v716: the room has a running match: the player may only WATCH it (he cannot play in a match that has started) */
+function askSpectate() {
+  let o = document.getElementById('spec-ask'); if (o) o.remove();
+  o = document.createElement('div'); o.id = 'spec-ask'; o.style.cssText = 'position:fixed;inset:0;z-index:100001;display:grid;place-items:center;background:rgba(5,8,14,.72);font:600 16px/1.45 system-ui,sans-serif;color:#fff;text-align:center;padding:16px';
+  o.innerHTML = '<div style="max-width:420px;background:#141a26;border:2px solid #4b6cb7;border-radius:16px;padding:18px 20px"><div style="font:800 20px system-ui;margin-bottom:6px">THAT MATCH HAS ALREADY STARTED</div><div style="opacity:.9;margin-bottom:14px">You cannot play in it any more, but you can join the room as a <b>SPECTATOR</b> and watch any player.</div><div style="display:flex;gap:12px;justify-content:center"><button id="spec-ask-y" type="button" style="font:800 14px system-ui;letter-spacing:1.5px;padding:12px 18px;border:0;border-radius:10px;background:#1f6feb;color:#fff;cursor:pointer">SPECTATE ONLY</button><button id="spec-ask-n" type="button" style="font:800 14px system-ui;letter-spacing:1.5px;padding:12px 18px;border:1px solid #fff6;border-radius:10px;background:transparent;color:#fff;cursor:pointer">CANCEL</button></div></div>';
+  document.body.appendChild(o);
+  const close = () => { try { o.remove(); } catch (e) { /* noop */ } };
+  o.querySelector('#spec-ask-n').onclick = close; o.querySelector('#spec-ask-y').onclick = () => { close(); A.sfx.click(); mpAction(app.lastMp || 'join', true); };
+}
 let joinTimer = null;
 function stopJoin() { if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; } }
-async function mpAction(kind) {
-  A.initAudio(); if (!($('mp-room').value || '').trim()) { needField($('mp-room'), 'Enter a room name (the same name for everybody)'); return; } stopJoin();
+async function mpAction(kind, spec) {
+  A.initAudio(); app.lastMp = kind; if (!($('mp-room').value || '').trim()) { needField($('mp-room'), 'Enter a room name (the same name for everybody)'); return; } stopJoin();
   const st = $('mp-status'); st.textContent = 'Connecting...';
   try {
     const net = await ensureNet();
-    if (kind === 'create') net.send({ t: 'create', name: app.name, char: app.char, skin: app.skin, zom: app.zom, room: roomName(), combat: !!app.combat, map: MAPID });
-    else net.send({ t: 'join', name: app.name, char: app.char, skin: app.skin, zom: app.zom, room: roomName(), combat: !!app.combat, map: MAPID });   // same room NAME -> same room (v638: and the same MAP: a team-up room plays the map its creator chose)
+    if (kind === 'create') net.send({ t: 'create', name: app.name, char: app.char, skin: app.skin, zom: app.zom, room: roomName(), combat: !!app.combat, map: MAPID, spec: spec ? 1 : 0 });
+    else net.send({ t: 'join', name: app.name, char: app.char, skin: app.skin, zom: app.zom, room: roomName(), combat: !!app.combat, map: MAPID, spec: spec ? 1 : 0 });   // same room NAME -> same room (v638: and the same MAP: a team-up room plays the map its creator chose)
     st.textContent = kind === 'create' ? '' : 'Looking for a room...';
   } catch (e) { st.textContent = 'Could not connect to the game server. Is it running?'; gtoast('Could not connect to the game server'); }
 }
@@ -2937,8 +2947,10 @@ function renderLobby() {
   { const dn = $('lobby-dnote'); if (dn) { dn.style.display = !host && m.combat ? '' : 'none'; dn.textContent = 'BOT DIFFICULTY: ' + String(m.diff || 'medium').toUpperCase() + '  (the host decides)'; } }   /* v656: joiners see the level the host picked */
   { const ld = $('lobby-dsel'); if (ld) { ld.style.display = host && m.combat ? '' : 'none'; ld.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.d === (OPT.diff || 'medium'))); } if (host && m.combat && app.net) app.net.send({ t: 'cdiff', d: OPT.diff || 'medium' }); }   // v333: the host picks the BOT DIFFICULTY in the team lobby
   { const sb = $('b-shuffle'); if (sb) sb.style.display = host && m.combat && m.players.length >= 2 ? '' : 'none'; }
-  $('b-start').disabled = !host; $('b-start').firstElementChild.textContent = host ? 'START' : 'WAITING FOR HOST';
+  const liveM = !!m.combat && (m.phase === 'race' || m.phase === 'countdown');   /* v716: a match is running: START becomes SPECTATE THE MATCH */
+  $('b-start').disabled = liveM ? false : !host; $('b-start').firstElementChild.textContent = liveM ? 'SPECTATE THE MATCH' : host ? 'START' : 'WAITING FOR HOST';
   $('lobby-hint').textContent = m.combat ? (host ? 'Make a team (name it) or tap JOIN on one. Every team needs 2 to 4 players; players without a team are placed by FILL. Host: press START.' : 'Make a team or tap JOIN on one. The host starts the match.') : host ? (m.players.length < 2 ? 'Tell friends to tap MULTIPLAYER on the same link. You can also start alone.' : 'Everyone ready? Hit start!') : 'The host will start the race.';
+  if (liveM) $('lobby-hint').textContent = 'A match is running. Tap SPECTATE THE MATCH to watch any player. You can play again in the next match.';
   { const mt = (m.teams || []).find((t) => t.ids.includes(app.myId)); stage.setLobby(m.combat ? m.players.filter((p) => p.id === app.myId || (mt && mt.ids.includes(p.id))) : m.players); }   /* v430: the stage shows ONLY me, plus the people who joined MY team (never the main lobby) */
 }
 function onGo(m) {
@@ -2947,8 +2959,8 @@ function onGo(m) {
   const room = app.room; if (!room) return;
   if (room.combat) {   // v189 TEAM UP, simple version: everybody in the room plays Jang on their OWN map against the bots (no shared world yet)
     app.level = 0; loadScreen.show('JANG', 'LOADING...');
-    const ord = (m.order && m.order.length ? m.order : room.players.map((p) => p.id)), nn = ord.length, teamOf = m.teamOf || Object.fromEntries(ord.map((id) => [id, 0])), tm = teamOf[app.myId] | 0, tmates = ord.filter((id) => (teamOf[id] | 0) === tm);   // v274: the server places every player in a team (0..2); each team flies its own plane
-    const tm0 = { nTeams: new Set(ord.map((id) => teamOf[id] | 0)).size, shared: nn >= 2, seed: m.seed | 0, tm, si: tmates.indexOf(app.myId), myId: app.myId, teamOf, seatOf: Object.fromEntries(tmates.map((id, i) => [id, i])), teamName: (m.teamNames || [])[tm] || '', friendly: !!m.friendly };
+    const ord = (m.order && m.order.length ? m.order : room.players.map((p) => p.id)), nn = ord.length, teamOf = m.teamOf || Object.fromEntries(ord.map((id) => [id, 0])), spec = !!m.spec, tm = spec ? 99 : teamOf[app.myId] | 0, tmates = spec ? [] : ord.filter((id) => (teamOf[id] | 0) === tm);   /* v716: a SPECTATOR belongs to no team (tm 99) */   // v274: the server places every player in a team (0..2); each team flies its own plane
+    const tm0 = { nTeams: new Set(ord.map((id) => teamOf[id] | 0)).size, shared: nn >= 2 || spec, seed: m.seed | 0, tm, si: tmates.indexOf(app.myId), myId: app.myId, teamOf, seatOf: Object.fromEntries(tmates.map((id, i) => [id, i])), teamName: spec ? 'SPECTATOR' : (m.teamNames || [])[tm] || '', friendly: !!m.friendly && !spec, spectator: spec };
     requestAnimationFrame(() => setTimeout(() => { startJang(tm0); }, 40));
     return;
   }
@@ -3353,7 +3365,8 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   $('b-leave').onclick = () => { A.sfx.back(); leaveToTitle(); };
   { const box = $('lobby-emotes'); if (box && !box.dataset.ok) { box.dataset.ok = 1; [['wave', 'WAVE'], ['hi', 'SAY HI'], ['salute', 'SALUTE'], ['cheer', 'CHEER'], ['dance', 'DANCE'], ['sad', 'SAD']].forEach(([g0, l]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-b'; b.textContent = l; b.onclick = () => { A.initAudio(); A.sfx.click(); const g = emotePick(g0); emoteClip(g).catch(() => {}).then(() => { const e = { g, until: stage.t + emoteLen(g) }; stage.emotes = stage.emotes || {}; stage.emotes[app.char] = e; stage.emotesId = stage.emotesId || {}; stage.emotesId[app.myId] = e; if (app.net && app.net.connected) app.net.send({ t: 'emote', g }); }); }; box.appendChild(b); }); } }
   $('b-shuffle').onclick = () => { if (app.room && app.room.hostId === app.myId) { A.sfx.click(); app.net.send({ t: 'tshuffle' }); } };
-  $('b-start').onclick = () => { if (app.room && app.room.hostId === app.myId) { if (app.room.combat && $('lobby-tbar') && $('lobby-tbar').style.display !== 'none' && !(app.room.teams || []).some((t) => t.ids.includes(app.myId))) { A.sfx.back && A.sfx.back(); needField($('lobby-tname'), 'Create your team first: type a team name, then tap CREATE TEAM'); return; } A.sfx.click(); app.net.send({ t: 'start' }); } };
+  $('b-start').onclick = () => { if (app.room && app.room.combat && (app.room.phase === 'race' || app.room.phase === 'countdown')) { A.sfx.click(); app.net.send({ t: 'spectate' }); return; }   /* v716 */
+    if (app.room && app.room.hostId === app.myId) { if (app.room.combat && $('lobby-tbar') && $('lobby-tbar').style.display !== 'none' && !(app.room.teams || []).some((t) => t.ids.includes(app.myId))) { A.sfx.back && A.sfx.back(); needField($('lobby-tname'), 'Create your team first: type a team name, then tap CREATE TEAM'); return; } A.sfx.click(); app.net.send({ t: 'start' }); } };
   $('b-copy').onclick = async () => {
     const link = `${location.origin}${location.pathname}?room=${app.room ? app.room.code : ''}`;
     try { await navigator.clipboard.writeText(link); gtoast('Invite link copied!'); } catch { prompt('Copy this invite link:', link); }
@@ -3402,7 +3415,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v715'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v716'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
