@@ -143,7 +143,7 @@ export class CombatScene {
   }
   updateHud() {
     if (!this.hud) return; const m = Math.max(0, Math.ceil(this.time)), mm = Math.floor(m / 60), ss = m % 60;
-    { const ct = this.hud.querySelector('.ch-t'); ct.textContent = mm + ':' + (ss < 10 ? '0' : '') + ss + (this.sim && this.sim.bots ? '  \u2022  BOTS ' + this.sim.bots.filter((q) => q.alive && !q.droid).length : '') + (this.zoneTxt && !this.dropping ? '  \u2022  ' + this.zoneTxt : '') + (this.practice && !this.train && this.soloTeam() && this.lives > 0 ? '  \u2022  LIVES ' + this.lives : ''); ct.style.color = this.outZone ? '#ff6b6b' : '#fff'; }
+    { const ct = this.hud.querySelector('.ch-t'); const bl = this.sim && this.sim.bots ? this.sim.bots.filter((q) => !q.droid) : null, al = bl ? bl.filter((q) => q.alive).length : 0, hh = (bl ? '<span style="font-size:17px;font-weight:900;letter-spacing:1.5px;color:' + (al <= 5 ? '#ffd23f' : '#fff') + '">BOTS ' + al + '/' + bl.length + '</span>  \u2022  ' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + (this.zoneTxt && !this.dropping ? '  \u2022  ' + this.zoneTxt : '') + (this.practice && !this.train && this.soloTeam() && this.lives > 0 ? '  \u2022  LIVES ' + this.lives : ''); if (this._ctH !== hh) { this._ctH = hh; ct.innerHTML = hh; } ct.style.color = this.outZone ? '#ff6b6b' : '#fff'; }
     this.hud.querySelector('.ch-s').textContent = 'KILLS ' + this.kills + '   •   DEATHS ' + this.deaths;
     const h = clamp(this.hp, 0, MY_DMG); this.hpBar.querySelector('.cp-n').textContent = Math.round(h); const b = this.hpBar.querySelector('.cp-b'); b.style.width = h + '%'; b.style.background = h > 55 ? '#4ade80' : h > 25 ? '#facc15' : '#ef4444';
     { const cb = this.R.wallet && this.R.wallet.cb, vh = cb && cb.inv && cb.inv.vest > 0 ? Math.max(0, Math.round(cb.vestHp)) : 0, hh = cb && cb.inv && cb.inv.helmet > 0 ? Math.max(0, Math.round(cb.helmHp)) : 0;   // v414: you can SEE what armor you wear: icons above the health bar + the gear on your soldier
@@ -468,7 +468,7 @@ export class CombatScene {
     if (k === 'oil') { const m = canModel(); m.scale.setScalar(icon ? 1.5 : 1.0); wrap.add(m); return wrap; }
     if (k === 'gas') { const m = gasModel(); m.scale.setScalar(icon ? 1.0 : 0.62); wrap.add(m); return wrap; }
     if (k === 'jfuel') { const m = jetCanModel(); m.scale.setScalar(icon ? 1.25 : 1.0); wrap.add(m); return wrap; }   /* v682: the blue jet-fuel drum (was a red box that looked like the other cans) */
-    if (k === 'jet') { const m = jetModel(false); m.scale.setScalar(icon ? 1.1 : 0.9); if (!icon) { m.rotation.x = -Math.PI / 2; m.position.y = 0.14; } else m.rotation.y = 0.6; wrap.add(m); return wrap; }
+    if (k === 'jet') { const m = jetModel(false); m.scale.setScalar(icon ? 1.1 : 0.9); if (!icon) { m.rotation.x = -Math.PI / 2; } else m.rotation.y = 0.6; wrap.add(m); if (!icon) { wrap.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(wrap); m.position.y -= bb.min.y; } return wrap; }   /* v728: the pack lay half inside the ground (a fixed lift of 0.14 m was too little): it is lifted by its own measured bottom now, so it rests ON the floor */
     wrap.add(new THREE.Mesh(GEO('Box', 0.3, 0.2, 0.3), SM('#8a8f96', 0.7))); return wrap;
   }
   syncLoot() {
