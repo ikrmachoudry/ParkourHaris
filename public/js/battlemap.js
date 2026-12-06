@@ -329,7 +329,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
         for (const [x0, z0, x1, z1, al] of [[-hx, -hz, hx, -hz, 1], [-hx, hz, hx, hz, 1], [-hx, -hz, -hx, hz, 0], [hx, -hz, hx, hz, 0]]) {
           if (!(al && z0 > 0)) {   /* v725: the BACK and both SIDE walls of Sada Ghar's roof (everything except the front): the spiked balusters, the posts and the high beam (they stood at eye height and blocked the sniper scope) are replaced by a low, WIDE cream board 1.0 m high (exactly on the solid parapet) with a wider coping and small wide blocks on top (0.28 m high, a gap between each): the scope looks over them. The front keeps its look. */
             const ox = !al && x0 > 0 ? -0.4 : -0.1, oz = al ? (z0 < 0 ? -0.1 : -0.4) : 0, bw = 0.5;   // board footprint: 0.3 m wall + 0.1 m overhang on the outside
-            const segs2 = al ? [[x0, x1]] : x0 > 0 ? [[z0, b.z - 2.2], [b.z + 2.2, z1]] : [[z0, z1]];
+            const segs2 = al ? [[x0, x1]] : x0 > 0 ? [[z0, -2.2], [2.2, z1]] : [[z0, z1]];   /* v735 FIX: these two were b.z - 2.2 / b.z + 2.2 (a WORLD z mixed into a z RELATIVE to the building): on Gojra the east side board ran 170 m north to the map edge (the long white line) and a second inverted board crossed back */
             for (const [a, c] of segs2) { const A = a - 0.1, C = c + 0.1;
               const bx0 = al ? bx + A : bx + x0 + ox, bx1 = al ? bx + C : bx + x0 + ox + 0.4, bz0 = al ? b.z + z0 + oz : b.z + A, bz1 = al ? b.z + z0 + oz + 0.4 : b.z + C;
               B.box('trim', bx0, roofY, bz0, bx1, roofY + 1.0, bz1, cream, 0);   // the wide board
