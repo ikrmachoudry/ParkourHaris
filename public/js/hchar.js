@@ -471,7 +471,7 @@ export function poseChar(ch, name, t = 0, k = 1) {
     R(b['upperarm.R'], -0.75 - 0.3 * c, 0.15, 0.2); R(b['forearm.R'], -1.5 - 0.65 * c, 0, 0.45); R(b['hand.R'], -0.5 * c, 0, 0); curl('R', 1.1);
     R(b['upperarm.L'], 0.1, 0, -0.12); R(b['forearm.L'], -0.5, 0, -0.35);
   } else if (name === 'healInj') {   // v393 adrenaline: right hand cocks back, jabs the needle into the left upper arm, holds, pulls out
-    const ph = (t % 2.0) / 2.0, jab = ph < 0.3 ? ph / 0.3 : ph < 0.7 ? 1 : 1 - (ph - 0.7) / 0.3, cock = ph < 0.3 ? 1 - ph / 0.3 : 0, br = Math.sin(t * 1.6) * 0.01;
+    const ph = (t % 3.0) / 3.0, jab = ph < 0.3 ? ph / 0.3 : ph < 0.7 ? 1 : 1 - (ph - 0.7) / 0.3, cock = ph < 0.3 ? 1 - ph / 0.3 : 0, br = Math.sin(t * 1.6) * 0.01;
     R(b.chest, 0.05 + br, -0.25 * jab, 0); R(b.head, 0.28, 0.45 * jab, 0); R(b['upperleg.L'], -0.02, 0, 0.05); R(b['upperleg.R'], 0.03, 0, -0.05);
     R(b['upperarm.L'], -0.5, 0, -0.5); R(b['forearm.L'], -0.9, 0, -0.3);
     R(b['upperarm.R'], -0.7 - 0.5 * cock, 0.55 * jab, 0.25 + 0.5 * cock); R(b['forearm.R'], -1.5 - 0.3 * cock, 0, 0.35); R(b['hand.R'], -0.3, 0, 0); curl('R', 1.0);

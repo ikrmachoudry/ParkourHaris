@@ -26,3 +26,6 @@ cow_moo.mp3: 'Cow Mooing Loudly' by lazychillzone (Pixabay Content License), sup
 
 --- v729: pick-up / drop sounds ---
 pk0-pk2.mp3 (soft cloth rustle when you pick an item up) and dr0-dr1.mp3 (short thud when you drop one): cut from "Course Fabric", "Scratchy Fabric", "Beefy Thud" and "Plastic Thump" of the BB "Retail Therapy" sample pack (CC0 1.0), via github.com/lavenderdotpet/CC0-Public-Domain-Sounds; mono, 32 kHz.
+
+--- v732: blue-zone sound ---
+zlaser.mp3: 'RAYO LASER' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised. Played once each time you step out of the safe circle into the blue zone.

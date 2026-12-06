@@ -3,14 +3,22 @@
    REMOVE IT: set YARD_ON = false below (nothing is built, drawn or seeded; the map is exactly as before).
    What is in it: 20 shipping containers (red / yellow / blue) in two rows of four, a block of four in the south-east and singles, 3 of them stacked 2 high; 5 of the 20 (one in four) stand OPEN with a rifle / armor / scope inside;
    plank ramps and plank bridges between the roofs; a brick warehouse with a roller door, a side door and an outside stair to its flat roof; two scaffolding towers with steel-mesh floors;
-   concrete barriers, crates, oil drums and two lamp poles.
+   concrete barriers, crates, oil drums and two lamp poles; v732: TWO SILOS beside the east edge of the pad (the default map's silo: grey steel cylinder, flat roof, the photo poster; a bit wider and taller, a spiral stair up the outside, a parapet and a sniper perch on the roof).
    Coordinates: local (u east, v south) in metres from the yard centre; the map-local position is YARD.x + u, YARD.z + v. The ground there is flat (checked: 0.02 m over the whole pad). */
 import { GOJRA } from './mapid.js';
 
 export const YARD_ON = GOJRA && true;   // <<< THE ONE SWITCH
 export const YARD = { x: 240, z: 285, half: 32 };
 
-export const yardAt = (x, z, m = 0) => (YARD_ON && Math.abs(x - YARD.x) < YARD.half + m && Math.abs(z - YARD.z) < YARD.half + m ? 1 : 0);   // 1 on the concrete pad (no grass, concrete-coloured ground there)
+export const yardAt = (x, z, m = 0) => {   // 1 on the concrete pad and on the silo aprons (no grass, concrete-coloured ground there)
+  if (!YARD_ON) return 0; if (Math.abs(x - YARD.x) < YARD.half + m && Math.abs(z - YARD.z) < YARD.half + m) return 1;
+  for (const s of SILOS) if (Math.hypot(x - YARD.x - s.u, z - YARD.z - s.v) < s.r + 6.6 + m) return 1; return 0; };
+/* v732 THE TWO SILOS (the default map's silo, copied: steel cylinder + FLAT roof + the photo poster; here wider and taller). u, v = the centre from the yard centre, r = radius, h = height, dir = which way the outside stair winds up (+1 / -1).
+   The stair: 60 open steel treads of 0.283 m rise round the outside (2.2 turns, 1.4 m wide, a rail on the outer edge), it starts on the yard side at ground level and ends in a landing level with the flat roof; the roof has a low parapet (you can vault it) except at the landing. */
+export const SILOS = [{ u: 42, v: -10, r: 4.2, h: 17, dir: 1 }, { u: 42, v: 10, r: 4.2, h: 17, dir: -1 }];
+export const SILO_STAIR = { n: 60, w: 1.4, dth: 0.232, th0: Math.PI };
+/* the 60 treads of a silo: { top (m above the ground), a0, a1 (angles, a0 -> a1 in the climbing direction), ro, ri (outer / inner radius) } */
+export const siloTreads = (s) => { const q = SILO_STAIR, out = []; for (let i = 0; i < q.n; i++) { const a0 = q.th0 + s.dir * i * q.dth, a1 = a0 + s.dir * q.dth * 1.12; out.push({ top: (i + 1) * s.h / q.n, a0, a1, ri: s.r + 0.05, ro: s.r + 0.05 + q.w }); } return out; };
 const CL = 12.2, CW = 2.44, CH = 2.6;     // a 40 ft container
 const TR = 0.45, RISE = 0.2;              // plank ramp / stair: tread depth and riser
 export const YC = { red: '#b3362b', yellow: '#d6a42a', blue: '#2f5fa6' };
@@ -80,16 +88,19 @@ export function yardFlights() {
 export const yardPlanks = () => PLANKS.map(([u0, v0, u1, v1, y]) => { const [x0, z0] = W(u0, v0), [x1, z1] = W(u1, v1); return { x0, z0, x1, z1, y }; });
 
 // where each open container's loot lies (map-local x, z) and what it is: spots for combat.js (forced items, they stay where they are until somebody takes them)
-export function yardLootSpots() {
-  const out = [];
+export function yardLootSpots(h) {
+  const out = [], gy = h ? h(YARD.x, YARD.z) : 0;
   for (const c of yardContainers()) {
     if (!c.open) continue; const it = CONT_LOOT[c.u + ',' + c.v + ',' + c.tier]; if (!it) continue; const dir = c.open, ends = c.ax === 'x' ? [1, 0] : [0, 1];
     it.forEach((k, i) => { const l = -dir * (CL / 2 - 1.4 - i * 1.6), t = i ? 0.35 : -0.35; out.push({ x: c.x + (c.ax === 'x' ? l : t), z: c.z + (c.ax === 'x' ? t : l), force: k }); void ends; });   /* near the closed end, one beside the other */
   }
   for (const [k, u, v] of WH_LOOT) { const [x, z] = W(u, v); out.push({ x, z, force: k }); }
+  if (h) SILOS.forEach((s, i) => { const [cx, cz] = W(s.u, s.v); [i ? ['sscope', 'helmet'] : ['sniper', 'am300']][0].forEach((k, j) => out.push({ x: cx + (j ? 1.2 : -1.2), z: cz + (j ? 1.0 : -0.6), y: gy + s.h, force: k })); });   /* v732: a sniper perch on each silo roof: the rifle + its ammo on one, the telescope + a helmet on the other */
   return out;
 }
 export const yardLootCount = () => yardLootSpots().length;
+// v732: where broken walls stand on the approaches of the yard (outside the pad, north and west): [x, z, alongX] (gojra.js makeRuins finds the nearest free spot)
+export const yardRuinSpots = () => [[YARD.x - 18, YARD.z - YARD.half - 14, true], [YARD.x + 14, YARD.z - YARD.half - 14, true], [YARD.x - YARD.half - 14, YARD.z - 6, false], [YARD.x - YARD.half - 14, YARD.z + 20, false]];
 
 /* The collision. add(x0, z0, x1, z1, y0, y1, vault, kind). gy = ground height at the yard (flat). Thin walls are 0.3 m (the player is 0.38 m round); the interior of an open container is left hollow (a roof slab on top, so the roof is still a floor to stand on). */
 export function yardSolids(add, h) {
@@ -139,6 +150,22 @@ export function yardSolids(add, h) {
       add(cx - hx, cz - hz, cx + hx, cz - hz + 0.1, Y(5.2), Y(5.2) + 1.1, 1, 'rail'); add(cx - hx, cz - hz, cx - hx + 0.1, cz + 0.1, Y(5.2), Y(5.2) + 1.1, 1, 'rail');   // top rails (north and west)
     } else add(cx - hx, cz - hz, cx + hx, cz + hz, Y(2.6) - 0.1, Y(2.6), 0, 'floor');
     add(cx - hx, cz - hz, cx + hx, cz - hz + 0.1, Y(2.6), Y(2.6) + 1.1, 1, 'rail'); add(cx + hx - 0.1, cz - hz, cx + hx, cz + hz, Y(2.6), Y(2.6) + 1.1, ti === 0 ? 1 : 1, 'rail');
+  }
+  // v732 the silos: a RING of small wall cells (the drawing is a real cylinder; a few big boxes would block the spiral stair), a disc of roof cells, the parapet, the landing, the 60 treads (thin plates, open underneath) with rail pieces on the outer edge
+  for (const s of SILOS) {
+    const [cx, cz] = W(s.u, s.v), top = Y(s.h), q = SILO_STAIR, tr = siloTreads(s), last = tr[tr.length - 1], aE = last.a1, AN = (a) => { let d = a % (2 * Math.PI); if (d < 0) d += 2 * Math.PI; return d; };
+    const inLanding = (a, from, to) => { const d = s.dir > 0 ? AN(a - from) : AN(from - a), span = s.dir > 0 ? AN(to - from) : AN(from - to); return d <= span; };   // is angle a within the sector that starts at 'from' and runs in the climbing direction up to 'to'
+    for (let k = 0; k < 60; k++) { const a = k * 2 * Math.PI / 60, x = cx + Math.cos(a) * (s.r - 0.3), z = cz + Math.sin(a) * (s.r - 0.3); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, gy - 0.5, top, 0, 'wall'); }
+    for (let ix = -6; ix < 6; ix++) for (let iz = -6; iz < 6; iz++) { const x = ix * 0.8 + 0.4, z = iz * 0.8 + 0.4; if (Math.hypot(x, z) > s.r - 0.1) continue; add(cx + x - 0.4, cz + z - 0.4, cx + x + 0.4, cz + z + 0.4, top - 0.3, top, 0, 'roof'); }   // the flat roof (a disc of cells)
+    for (let ir = 0; ir < 3; ir++) for (let ia = 0; ia < 10; ia++) {   // the landing: a plate over the last 0.8 rad of the outer ring, level with the roof
+      const rr = s.r + 0.3 + ir * 0.55 + 0.0, a = aE - s.dir * 0.12 + s.dir * ia * 0.085, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr; add(x - 0.34, z - 0.34, x + 0.34, z + 0.34, top - 0.3, top, 0, 'floor'); }
+    for (let k = 0; k < 40; k++) { const a = k * 2 * Math.PI / 40; if (inLanding(a, aE - s.dir * 0.45, aE + s.dir * 1.0)) continue; const x = cx + Math.cos(a) * (s.r - 0.12), z = cz + Math.sin(a) * (s.r - 0.12); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, top, top + 0.95, 1, 'wall'); }   // the low parapet (vault over it), open at the landing
+    for (const t of tr) {
+      const am = (t.a0 + t.a1) / 2, rm = (t.ri + t.ro) / 2, ps = [[t.ri, t.a0], [t.ri, t.a1], [t.ro, t.a0], [t.ro, t.a1]].map(([r0, a]) => [cx + Math.cos(a) * r0, cz + Math.sin(a) * r0]);
+      add(Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1])), Y(t.top) - 0.25, Y(t.top), 0, 'step');
+      for (const f of [0.28, 0.72]) { const a = t.a0 + (t.a1 - t.a0) * f, x = cx + Math.cos(a) * (t.ro - 0.05), z = cz + Math.sin(a) * (t.ro - 0.05); add(x - 0.1, z - 0.1, x + 0.1, z + 0.1, Y(t.top), Y(t.top) + 1.0, 1, 'rail'); }
+    }
+    void q;
   }
   for (const b of BARRIERS) { const [x, z] = W(b.u, b.v), w = b.ax === 'x' ? 3.0 : 0.6, d = b.ax === 'x' ? 0.6 : 3.0; add(x - w / 2, z - d / 2, x + w / 2, z + d / 2, gy, gy + 0.9, 1, 'prop'); }
   for (const [u, v, s] of CRATES) { const [x, z] = W(u, v); add(x - s / 2, z - s / 2, x + s / 2, z + s / 2, gy, gy + s, 1, 'prop'); }

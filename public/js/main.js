@@ -397,7 +397,7 @@ class Remote {
     const landed = grounded && !this.lastLanded; this.lastLanded = grounded;
     this.sw = (this.flags & 16) ? Math.min(1, (this.sw || 0.001) + dt / 0.42) : 0;
     const WR = race && race.world, swimming = !!(WR && WR.terrain && WR.seaSwim && !(this.flags & (256 | PAX)) && this.y < WR.waterY + 0.1 && WR.terrain(this.x, this.z) < WR.waterY - 0.3);
-    if (this.nadeA) { const nd = NADE_DUR[this.nadeToss | 0] || 1.12, el = (performance.now() - this.nadeA) / 1000; this.nadeT = el / nd; if (this.nadeHd) { const hf = (NADE_REL[this.nadeToss | 0] || 0.64) * NADE_HOLDK; if (this.nadeT >= hf && el < 4) this.nadeT = hf; else this.nadeHd = false; } if (this.nadeT >= 1 || (this.flags & (2 | 256 | PAX))) { this.nadeA = 0; this.nadeT = 0; this.nadeHd = false; } }   // somebody else is throwing a grenade (started by his 'gr' message)
+    if (this.nadeA) { const nd = NADE_DUR[this.nadeToss | 0] || 1.12, el = (performance.now() - this.nadeA) / 1000; this.nadeT = el / nd; if (this.nadeHd) { const hf = (NADE_REL[this.nadeToss | 0] || 0.64) * NADE_HOLDK; if (this.nadeT >= hf && el < 180) this.nadeT = hf; else this.nadeHd = false; } if (this.nadeT >= 1 || (this.flags & (2 | 256 | PAX))) { this.nadeA = 0; this.nadeT = 0; this.nadeHd = false; } }   // somebody else is throwing a grenade (started by his 'gr' message)
     this.model.update(dt, { swim: swimming, speed: this.speed, grounded: swimming ? true : grounded, vy: this.vy, stun: this.flags & 2 ? 1 : 0, dive: this.flags & 4 ? 1 : 0, celebrate: !!(this.flags & 8), seated: !!(this.flags & (256 | PAX)), pax: !!(this.flags & PAX), bike: !!(this.onBike && (this.flags & (256 | PAX))), swing: this.sw, shield: !!(this.flags & 32), leader: !!this.leader, mega: !!(this.flags & 128), landed, crouch: !!(this.flags & 2097152), prone: !!(this.flags & 16777216), kick: !!(this.flags & 4194304), weapon: (this.flags & (256 | PAX | USEFLAG)) || (this.nadeA && this.nadeT >= (this.nadeToss ? 0.75 : 0.64)) || ((this.w & 8) && !(this.flags & (256 | PAX))) ? null : wnameOf(this.w), pour: !!(this.w & 8) && !(this.flags & (256 | PAX)), nade: this.nadeA ? this.nadeT : 0, nadeToss: this.nadeToss | 0, gesture: (this.flags & USEFLAG) ? 'phone' : undefined, heal: (this.flags & USEFLAG) ? ((this.w >> 5) & 3) : 0, aiming: !!(this.w & 4) && !(this.flags & (256 | PAX)), punch: (this.flags & 8388608) ? (this.pn = Math.min(0.95, (this.pn || 0.001) + dt / (!(this.flags & 4194304) && (this.w & 3) === 1 ? 0.85 : 0.62))) : (this.pn = 0) });
   }
   dispose(scene) { scene.remove(this.model.group); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } this.model.dispose(); }
@@ -1666,19 +1666,26 @@ class Race {
   }
   nadeTarget0() {
     const cam = this.camera, o = cam.position, dv = cam.getWorldDirection(this._nd || (this._nd = new THREE.Vector3())), b = this.me.body;
-    let last = null;
+    let last = null; const TFn = this.world.terrain, JG = !!(this.mission && this.mission.cs), upRay = dv.y > 0.02;
     /* v579: the ray starts at the PLAYER, not at the camera: PRONE (or crouched in a hollow) the camera sits a few centimetres over the ground, 6-8 m BEHIND you, so the ray hit the ground right there and the target sign (and the whole arc) pointed back at you. Hits behind the body are skipped; if the crosshair ground point is closer than 3 m in front of a prone player it is pushed out to 3 m along the look direction. */
     const hzv = Math.hypot(dv.x, dv.z) || 1, tBody = ((b.x - o.x) * dv.x + (b.z - o.z) * dv.z) / (hzv * hzv), tStart = Math.max(2, tBody + 0.3);
     for (let t = tStart; t <= 70; t += 0.6) {
       const x = o.x + dv.x * t, y = o.y + dv.y * t, z = o.z + dv.z * t, g = this.world.findGround({ x, y: y + 0.6, z }, y + 0.6, false), gy = g ? g.top : 0;   /* v517: was y + 2: indoors that found the ROOF above the room, the grenade was aimed at the ceiling */
       if (Math.hypot(x - b.x, z - b.z) > 38) break;
-      last = { x, y: gy, z }; if (y <= gy + 0.05) {
+      if (JG && upRay && TFn && gy - TFn(x, z) > 0.3) continue;   /* v732 (Jang only): aiming UP the ray never stops at a floor slab / roof of a building (that made the marker jump back and forth storey by storey while you dragged up); only real hills stop it */
+      last = { x, y: gy, z };
+      if (y <= gy + 0.05) {
         if (this.prone && Math.hypot(x - b.x, z - b.z) < 3) { const fx = b.x + dv.x / hzv * 3, fz = b.z + dv.z / hzv * 3, g2 = this.world.findGround({ x: fx, y: b.y + 1.2, z: fz }, b.y + 1.2, false); return { x: fx, y: g2 ? g2.top : b.y, z: fz }; }
         return last; }
     }
-    if (dv.y > 0.04) {   /* v550: aiming up keeps the marker at the FULL throw range (34 m) up to 45 degrees (it jumped back to ~13 m as soon as you raised the aim past the horizon, so you could never throw farther) and only comes nearer for a steep lob; v523: aiming UP (a rooftop above you): the grenade is a real arc - the steeper the aim the nearer it lands - and it lands on the ROOF there */
-      const e = Math.asin(Math.min(1, dv.y)), hl = Math.hypot(dv.x, dv.z) || 1, D = Math.max(4, e <= 0.78 ? 34 : 34 * Math.sin(2 * Math.min(e, 1.4))), x = b.x + dv.x / hl * D, z = b.z + dv.z / hl * D, g = this.world.findGround({ x, y: b.y + 24, z }, b.y + 24, false);
-      const gt = g ? g.top : (this.world.terrain ? this.world.terrain(x, z) : 0); if (gt < b.y + 30) return { x, y: gt, z };
+    if (dv.y > 0.04) {
+      if (JG) {   /* v732 (Jang) ONE steady range: aiming above the horizon keeps the marker at the FULL throw range (37.5 m, the same as the farthest ground hit): drag the view up and the marker moves away and stays at the end; drag it down and it comes back step by step. The DISTANCE never changes above the horizon; only the HEIGHT follows the ray (a building standing there gives its storey / roof under the crosshair). */
+        const hl = Math.hypot(dv.x, dv.z) || 1, D = 37.5, x = b.x + dv.x / hl * D, z = b.z + dv.z / hl * D, ys = Math.max(b.y + 1.5, Math.min(b.y + 24, o.y + dv.y * (D / hl))), g = this.world.findGround({ x, y: ys + 0.6, z }, ys + 0.6, false);
+        const gt = g ? g.top : (this.world.terrain ? this.world.terrain(x, z) : 0); if (gt < b.y + 30) return { x, y: gt, z };
+      } else {
+        const e = Math.asin(Math.min(1, dv.y)), hl = Math.hypot(dv.x, dv.z) || 1, D = Math.max(4, e <= 0.78 ? 34 : 34 * Math.sin(2 * Math.min(e, 1.4))), x = b.x + dv.x / hl * D, z = b.z + dv.z / hl * D, g = this.world.findGround({ x, y: b.y + 24, z }, b.y + 24, false);   // v550 / v523 (GTA, unchanged)
+        const gt = g ? g.top : (this.world.terrain ? this.world.terrain(x, z) : 0); if (gt < b.y + 30) return { x, y: gt, z };
+      }
     }
     if (last) return last;
     const x = b.x + Math.sin(b.yaw) * 30, z = b.z + Math.cos(b.yaw) * 30, g = this.world.findGround({ x, y: b.y + 3, z }, b.y + 3, false); return { x, y: g ? g.top : b.y, z };
@@ -1744,14 +1751,8 @@ class Race {
       const mode = this.nadeToss | 0, dur = NADE_DUR[mode], rel = NADE_REL[mode], hold = rel * NADE_HOLDK, FZ = WEAPONS.grenade.fuse;
       if (!this.nadeRel && (this.downed || this.drive || this.healing() || this.menuOpen)) { this.nadeAbort(); return this.fuseTagsFlying(); }
       if (!this.nadeRel && this.nadeCook && this.fireHeld && this.nadeT >= hold - 1e-6) {   /* v615: the fire button is still down: the hand stays cocked back and the fuse burns */
-        this.nadeT = hold; this.nadeHolding = true; this.nadeHeld += dt;
+        this.nadeT = hold; this.nadeHolding = true; this.nadeHeld = 0;   /* v732: held in the hand it NEVER burns down or goes off: the fuse only starts when it is thrown (hold as long as you like) */
         if (Number.isFinite(this.camYaw)) { let dy = this.camYaw + Math.PI - b.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); b.yaw += dy * Math.min(1, dt * 14); }   /* the body keeps turning with the camera while the grenade is cocked */
-        if (this.nadeHeld >= FZ && this.nadeKind !== 'smoke' && this.nadeKind !== 'molotov') {   /* held too long: it goes off in the hand (PUBG) */
-          this.nadeKind = null; this.nadeT = 0; this.nadeCook = false; this.nadeHolding = false; this.nadeHeld = 0; this.fireHeld = false; this.fuseTag(0, null);
-          if (this.wallet.useNade()) { const yw = b.yaw; this.grenadeBoom(b.x + Math.sin(yw) * 0.3, b.y + (this.prone ? 0.5 : this.crouch ? 1.0 : 1.4), b.z + Math.cos(yw) * 0.3, true); }
-          if (this.multi || (this.jangTeam && this.jangTeam.net)) app.net.send({ t: 'gr', k: 2 });
-          this.updateAmmoHud(); return this.fuseTagsFlying();
-        }
       } else { this.nadeHolding = false; this.nadeT += dt / dur; }
       if (!this.nadeRel && this.nadeT >= rel) {
         this.nadeRel = true;
@@ -2328,7 +2329,7 @@ class Race {
       if (this.lookT <= 0) { this.camYaw = lerpAngle(this.camYaw, spec.yaw + Math.PI, 1 - Math.exp(-5 * dt)); this.camPitch += ((spec.ph === 2 ? 0.5 : 0.28) - this.camPitch) * (1 - Math.exp(-2.5 * dt)); } }
     else if (this.drive) {
       const st = this.drive.st; this.lookT -= dt; dist = (9.2 + Math.min(4, Math.abs(st.speed) * 0.12)) * (IS_TOUCH ? 0.7 : 1);   // phones: chase camera a bit closer
-      if (this.jang) { const hl = st.hl || 2.2, bike = !!(this.drive.mesh && this.drive.mesh.userData.bike); dist = clamp((bike ? 3.4 : 3.9) + hl * 1.0 + Math.min(1.4, Math.abs(st.speed) * 0.04), 4.2, 9.5) * (IS_TOUCH ? 0.9 : 1);   /* v731 PUBG vehicle camera (Jang only, GTA keeps its own): close behind, the vehicle stays big and low in the screen; the length of the vehicle sets the distance (bike 4.4 m, jeep ~7 m, bus ~9 m) */
+      if (this.jang) { const hl = st.hl || 2.2, bike = !!(this.drive.mesh && this.drive.mesh.userData.bike); dist = clamp((bike ? 4.6 : 5.4) + hl * 1.3 + Math.min(1.8, Math.abs(st.speed) * 0.05), 6, 13) * (IS_TOUCH ? 0.92 : 1);   /* v731 PUBG vehicle camera (Jang only, GTA keeps its own): behind the vehicle, which stays low in the screen; v732: about 35% FARTHER than v731 (user: the vehicle should sit a bit farther from the screen than in the PUBG pictures): bike ~6.6 m, jeep ~8.5 m, bus ~12 m; the length of the vehicle sets the distance */
         const dy0 = this._drvYaw === undefined ? st.yaw : this._drvYaw; this._drvYaw = st.yaw; if (this.lookT > 0) this.camYaw += Math.atan2(Math.sin(st.yaw - dy0), Math.cos(st.yaw - dy0)); }   /* v731: while you look around the camera ORBITS WITH the vehicle (it keeps the angle you chose while the car turns), it used to stay fixed in the world */
       if (this.paxMode) { let pl = this.paxLbl; if (!pl) { pl = this.paxLbl = document.createElement('div'); pl.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:7;padding:4px 12px;border-radius:14px;background:rgba(0,0,0,.55);color:#fff;font:800 12px system-ui,sans-serif;letter-spacing:.8px;pointer-events:none'; document.body.appendChild(pl); } const tx = this.lookT > 0 ? 'LOOKING AROUND  -  release to return to DRIVER VIEW' : 'DRIVER VIEW  -  drag to look around  -  FIRE to shoot'; if (pl.textContent !== tx) pl.textContent = tx; pl.style.display = 'block'; }   // v281: the passenger always sees which camera he is on
       if (this.lookT <= 0) { this.camYaw = lerpAngle(this.camYaw, st.yaw + Math.PI, 1 - Math.exp(-(this.jang ? 2.4 : 3.2) * dt)); /* v247: a passenger's camera always follows the driver's heading until he gets out */ this.camPitch += ((this.jang ? 0.2 : 0.28) - this.camPitch) * (1 - Math.exp(-2 * dt)); }
@@ -3451,7 +3452,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v731'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v732'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

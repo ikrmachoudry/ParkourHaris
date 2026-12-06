@@ -224,37 +224,55 @@ export function makeStreet(blocked, ground) {
 /* v668 BROKEN STONE WALLS (user: 'make broken walls with some cracks in it'): free-standing remains of old yard walls behind / beside some of the stone houses. Pure data: every wall is a row of
    stone chunks of different height (a jagged, broken top, one end knocked down to a stub) 0.45 m thick, plus a few fallen blocks and crack marks. combat.js calls it once all buildings and props exist,
    gives every chunk a collision box (a chunk of 1.3 m or lower can be vaulted) and battlemap.js (pubgblock.js) draws them. makeRuins(blocked, ground): blocked(x, z, r) = a solid within r. */
-export function makeRuins(blocked, ground) {
-  const out = { chunks: [], rubble: [], cracks: [] };
+export function makeRuins(blocked, ground, extra = []) {
+  /* v732 (user): the broken walls stood in front of the doors of many houses and got in the way. Now only ONE in FIVE of the old door-side walls stays; the others stand where a fighter needs cover most: in the open ground BETWEEN two compounds (across the line people run from one to the other), best where many buildings are near, 30 m or more apart, and a few on the approaches of the container yard (extra = [[x, z, alongX], ...] from combat.js). */
+  const out = { chunks: [], rubble: [], cracks: [] }, at = [];
   let sd = 668013; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
   const flat = (x, z) => !ground || (Math.abs(ground(x + 2, z) - ground(x - 2, z)) < 0.6 && Math.abs(ground(x, z + 2) - ground(x, z - 2)) < 0.6);
   const OPP = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] };   // the direction to the back of a building that faces N / S / E / W
-  const wall = (cx, cz, alongX, L, hmax) => {   // one wall piece centred on (cx, cz); returns false when anything is in the way
+  const build = (cx, cz, alongX, L, hmax) => {   // one wall piece centred on (cx, cz): returns its pieces / cracks / rubble, or null when anything is in the way (nothing is added until commit)
     const n = Math.max(3, Math.round(L / 0.95)), cw = L / n, T = 0.45, x0 = alongX ? cx - L / 2 : cx - T / 2, z0 = alongX ? cz - T / 2 : cz - L / 2;
-    for (let i = 0; i <= n; i++) { const px = alongX ? x0 + cw * i : cx, pz = alongX ? cz : z0 + cw * i; if (blocked(px, pz, 1.5) || !flat(px, pz)) return false; }
-    if (rectRoadGap(alongX ? x0 : x0, z0, alongX ? x0 + L : x0 + T, alongX ? z0 + T : z0 + L, null) < 3.2) return false;
-    const stubEnd = rnd() < 0.5 ? 0 : n - 1, ridge = rnd(), pieces = [];
+    for (let i = 0; i <= n; i++) { const px = alongX ? x0 + cw * i : cx, pz = alongX ? cz : z0 + cw * i; if (blocked(px, pz, 1.5) || !flat(px, pz)) return null; }
+    if (rectRoadGap(alongX ? x0 : x0, z0, alongX ? x0 + L : x0 + T, alongX ? z0 + T : z0 + L, null) < 3.2) return null;
+    const stubEnd = rnd() < 0.5 ? 0 : n - 1, ridge = rnd(), pieces = [], cracks = [], rubble = [];
     for (let i = 0; i < n; i++) {
       const dEnd = Math.abs(i - stubEnd), k = Math.min(1, 0.28 + dEnd * 0.3), jag = 0.55 + 0.45 * rnd(), wob = 0.5 + 0.5 * Math.sin(i * 1.7 + ridge * 6), h = Math.max(0.3, hmax * Math.min(1, k) * (0.6 * jag + 0.4 * wob));
       if (dEnd >= 2 && rnd() < 0.16) continue;   // a missing chunk: a gap you can walk through
       const ca = (alongX ? x0 : z0) + cw * i, cb = ca + cw - 0.03, ch = Math.round(h * 20) / 20;
       pieces.push(alongX ? [ca, z0, cb, z0 + T, ch, rnd() < 0.3 ? 'c' : 's'] : [x0, ca, x0 + T, cb, ch, rnd() < 0.3 ? 'c' : 's']);
     }
-    if (pieces.length < 3 || !pieces.some((q) => q[4] >= 1.3)) return false;
-    out.chunks.push(...pieces);
+    if (pieces.length < 3 || !pieces.some((q) => q[4] >= 1.3)) return null;
     const tall = pieces.filter((q) => q[4] > 0.9);
-    for (let c = 0; c < 3 && tall.length; c++) { const q = tall[Math.floor(rnd() * tall.length)], sd2 = rnd() < 0.5 ? 1 : -1; out.cracks.push([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2, alongX ? 0 : sd2, alongX ? sd2 : 0, q[4], rnd(), alongX ? T / 2 : T / 2]); }
-    for (let r = 0; r < 3; r++) { const f = rnd(), side = rnd() < 0.5 ? 1 : -1, rx = alongX ? x0 + L * f : cx + side * (T / 2 + 0.5 + rnd() * 0.5), rz = alongX ? cz + side * (T / 2 + 0.5 + rnd() * 0.5) : z0 + L * f; if (!blocked(rx, rz, 0.5)) out.rubble.push([rx, rz, 0.28 + rnd() * 0.3, rnd() * 3]); }
-    return true;
+    for (let c = 0; c < 3 && tall.length; c++) { const q = tall[Math.floor(rnd() * tall.length)], sd2 = rnd() < 0.5 ? 1 : -1; cracks.push([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2, alongX ? 0 : sd2, alongX ? sd2 : 0, q[4], rnd(), alongX ? T / 2 : T / 2]); }
+    for (let r = 0; r < 3; r++) { const f = rnd(), side = rnd() < 0.5 ? 1 : -1, rx = alongX ? x0 + L * f : cx + side * (T / 2 + 0.5 + rnd() * 0.5), rz = alongX ? cz + side * (T / 2 + 0.5 + rnd() * 0.5) : z0 + L * f; if (!blocked(rx, rz, 0.5)) rubble.push([rx, rz, 0.28 + rnd() * 0.3, rnd() * 3]); }
+    return { pieces, cracks, rubble, cx, cz };
   };
-  let made = 0;
-  for (const l of GJ_LOTS) {
+  const commit = (r) => { out.chunks.push(...r.pieces); out.cracks.push(...r.cracks); out.rubble.push(...r.rubble); at.push([r.cx, r.cz]); };
+  const spaced = (x, z, d) => at.every((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 > d * d);
+  let made = 0, kept = 0;
+  for (const l of GJ_LOTS) {   // 1) the old walls at the back doors: only every fifth one is kept
     if (made >= 44) break;
     if (l.kind === 'shop' || l.kind === 'mall2') continue;
     if (rnd() > 0.6) continue;
     const bv = OPP[l.front], hmax = 2.1 + rnd() * 1.0, L = 4.5 + rnd() * 3.5, sideShift = (rnd() - 0.5) * 3;
     const alongX = l.front === 'N' || l.front === 'S', off = (alongX ? l.d : l.w) / 2 + 2.9, tx = alongX ? 1 : 0, tz = alongX ? 0 : 1;
-    if (wall(l.x + bv[0] * off + tx * sideShift, l.z + bv[1] * off + tz * sideShift, alongX, L, hmax)) made++;
+    const r = build(l.x + bv[0] * off + tx * sideShift, l.z + bv[1] * off + tz * sideShift, alongX, L, hmax);
+    if (r) { if (made % 5 === 0) { commit(r); kept++; } made++; }
+  }
+  for (const [x, z, alongX] of extra) {   // 2) the approaches of the container yard
+    for (const sh of [0, 4, -4, 8, -8]) { const r = build(alongX ? x + sh : x, alongX ? z : z + sh, !!alongX, 7 + rnd() * 2.5, 2.3 + rnd() * 0.6); if (r) { commit(r); break; } }
+  }
+  { // 3) the walls taken from the doors: in the open ground between two compounds
+    const want = Math.min(40, Math.max(18, made - kept)), lots = GJ_LOTS, cand = [];
+    for (let i = 0; i < lots.length; i++) for (let j = i + 1; j < lots.length; j++) {
+      const a = lots[i], b = lots[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 30 || d > 90) continue;
+      const mx = (a.x + b.x) / 2 + (rnd() - 0.5) * 8, mz = (a.z + b.z) / 2 + (rnd() - 0.5) * 8; let near = 0; for (const q of lots) if (Math.hypot(q.x - mx, q.z - mz) < 45) near++;
+      cand.push({ x: mx, z: mz, ax: Math.abs(dx) <= Math.abs(dz), sc: near + rnd() * 3 });   // crossing along x: the wall runs along z (across the way); crossing along z: along x
+    }
+    cand.sort((p, q) => q.sc - p.sc);
+    let got = 0, tried = 0;
+    for (const c of cand) { if (got >= want || tried > 700) break; if (!spaced(c.x, c.z, 32)) continue; tried++; if (blocked(c.x, c.z, 6)) continue;
+      const r = build(c.x, c.z, c.ax, 6 + rnd() * 3, 2.1 + rnd() * 0.8); if (r) { commit(r); got++; } }
   }
   return out;
 }

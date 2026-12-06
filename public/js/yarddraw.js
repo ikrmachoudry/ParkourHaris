@@ -1,7 +1,7 @@
 /* v731 THE CONTAINER YARD: everything that is DRAWN of it (yard.js has the layout and the collision). Static things go into the map's merged batches B (almost free); nothing moves.
    Remove: yard.js YARD_ON = false (battlemap.js then never calls drawYard). */
 import * as THREE from 'three';
-import { YARD, YC, WH, SCAF, BARRIERS, CRATES, DRUMS, POLES, WH_CRATES, yardContainers, yardFlights, yardPlanks } from './yard.js';
+import { YARD, YC, WH, SCAF, BARRIERS, CRATES, DRUMS, POLES, WH_CRATES, SILOS, siloTreads, yardContainers, yardFlights, yardPlanks } from './yard.js';
 
 const CL = 12.2, CW = 2.44, CH = 2.6;
 const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
@@ -131,4 +131,37 @@ export function drawYard(B, group, cmbH) {
   for (const [u, v, s] of CRATES) { const [x, z] = W(u, v); box('wood', x - s / 2, gy, z - s / 2, x + s / 2, gy + s, z + s / 2, '#a37f4c', 0.07); box('wood', x - s / 2 - 0.02, gy, z - s / 2 - 0.02, x + s / 2 + 0.02, gy + 0.1, z + s / 2 + 0.02, '#6b5233', 0.03); box('wood', x - s / 2 - 0.02, gy + s - 0.1, z - s / 2 - 0.02, x + s / 2 + 0.02, gy + s, z + s / 2 + 0.02, '#6b5233', 0.03); }
   for (const [u, v, c] of DRUMS) { const [x, z] = W(u, v), g = new THREE.CylinderGeometry(0.29, 0.29, 0.9, 12); g.translate(x, gy + 0.45, z); slab('pmetal', g, c, 0.04); const r = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12); r.translate(x, gy + 0.3, z); slab('pmetal', r, shade(c, 0.7), 0.02); const r2 = r.clone(); r2.translate(0, 0.3, 0); slab('pmetal', r2, shade(c, 0.7), 0.02); }
   for (const [u, v] of POLES) { const [x, z] = W(u, v); box('pmetal', x - 0.1, gy, z - 0.1, x + 0.1, gy + 8, z + 0.1, '#7d838a', 0.02); box('pmetal', x - 0.1, gy + 7.7, z - 0.1, x + 1.3, gy + 7.82, z + 0.1, '#7d838a', 0.02); box('trim', x + 0.9, gy + 7.55, z - 0.25, x + 1.6, gy + 7.7, z + 0.25, '#f2ecd0', 0.01); }
+
+  // ---------------------------------------------------------------- v732 the two SILOS (the default map's silo: grey steel cylinder with a FLAT roof + the photo poster), wider and taller, with a spiral stair up the outside
+  const qv = new THREE.Vector3(), q0 = new THREE.Vector3(1, 0, 0);
+  const rod = (m, x0, y0, z0, x1, y1, z1, th, col) => { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.hypot(dx, dy, dz), g = new THREE.BoxGeometry(L, th, th); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(q0, qv.set(dx / L, dy / L, dz / L))); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); slab(m, g, col, 0.02); };
+  for (const s of SILOS) {
+    const [cx, cz] = W(s.u, s.v), r = s.r, h = s.h, top = Y(h), cyl = (r0, hh, y, col, mat = 'pmetal', seg = 40) => { const g = new THREE.CylinderGeometry(r0, r0, hh, seg); g.translate(cx, y + hh / 2, cz); slab(mat, g, col, 0.03); };
+    cyl(r + 6.6, 0.07, gy, '#9c9b95', 'pconc', 48);   // the concrete apron
+    cyl(r, h, gy, '#b9bec4');   // the steel body
+    cyl(r + 0.2, 0.5, gy, '#7d838a');   // the foot ring
+    for (const y of [1.6, 5.6, 9.6, 13.6, 16.2]) cyl(r + 0.07, 0.26, gy + y, '#8e949b');   // the steel bands
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, g = new THREE.BoxGeometry(0.07, h - 0.9, 0.07); g.rotateY(-a + Math.PI / 2); g.translate(cx + Math.cos(a) * (r + 0.04), gy + 0.5 + (h - 0.9) / 2, cz + Math.sin(a) * (r + 0.04)); slab('pmetal', g, '#a4aab1', 0.02); }   // the seams between the steel sheets
+    cyl(r + 0.16, 0.3, top - 0.3, '#9ea4ab');   // the roof rim (its top is exactly the walkable roof)
+    { const tr = siloTreads(s), last = tr[tr.length - 1]; const aE = last.a1;
+      for (let k = 0; k < 40; k++) { const a = k * Math.PI / 20.0; let dd = s.dir > 0 ? (a - (aE - s.dir * 0.45)) : ((aE - s.dir * 0.45) - a); dd = ((dd % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); if (dd <= 1.45) continue;
+        const g = new THREE.BoxGeometry(0.34, 0.95, 0.66); g.rotateY(-a); g.translate(cx + Math.cos(a) * (r - 0.12), top + 0.475, cz + Math.sin(a) * (r - 0.12)); slab('pmetal', g, '#8d9399', 0.02); }   // the parapet blocks
+      box('pmetal', cx - 0.9, top, cz - 0.9, cx + 0.9, top + 0.12, cz + 0.9, '#6e747a', 0.02); box('pmetal', cx - 0.6, top + 0.12, cz - 0.6, cx + 0.6, top + 0.5, cz + 0.6, '#9aa0a6', 0.02);   // a roof hatch + vent (just a picture)
+      // the stair: steel plates, a stringer under the outer edge, rail posts and a hand rail
+      let prev = null;
+      for (const t of tr) {
+        const am = (t.a0 + t.a1) / 2, rm = (t.ri + t.ro) / 2, len = (t.a1 - t.a0 > 0 ? t.a1 - t.a0 : t.a0 - t.a1) * rm, y = Y(t.top);
+        const g = new THREE.BoxGeometry(t.ro - t.ri, 0.08, len); g.rotateY(-am); g.translate(cx + Math.cos(am) * rm, y - 0.04, cz + Math.sin(am) * rm); slab('pmetal', g, '#4f555b', 0.03);   // the tread plate (its long side runs along the tangent)
+        const g2 = new THREE.BoxGeometry(0.05, 0.1, len); g2.rotateY(-am); g2.translate(cx + Math.cos(am) * (t.ro - 0.03), y - 0.16, cz + Math.sin(am) * (t.ro - 0.03)); slab('pmetal', g2, '#8d9399', 0.02);
+        const px = cx + Math.cos(am) * (t.ro - 0.05), pz = cz + Math.sin(am) * (t.ro - 0.05); box('pmetal', px - 0.025, y, pz - 0.025, px + 0.025, y + 1.0, pz + 0.025, '#8d9399', 0.02);
+        if (prev) rod('pmetal', prev[0], prev[1] + 1.0, prev[2], px, y + 1.0, pz, 0.05, '#8d9399');
+        prev = [px, y, pz];
+      } }
+    // the photo poster of the default silo (Haris's beanie picture, cut out), curved round the steel, facing the yard
+    if (typeof document !== 'undefined') {
+      if (!drawYard.pm) { const tx = new THREE.TextureLoader().load('models/props/silo-pic.webp'); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; drawYard.pm = new THREE.MeshLambertMaterial({ map: tx, transparent: true, alphaTest: 0.03, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); }
+      const ph = 12.4, pw = ph * 0.639, arc = pw / (r + 0.05), face = Math.atan2(YARD.x - cx, YARD.z - cz), g = new THREE.CylinderGeometry(r + 0.05, r + 0.05, ph, 28, 1, true, face - arc / 2, arc);
+      const m = new THREE.Mesh(g, drawYard.pm); m.position.set(cx, gy + 2.2 + ph / 2, cz); m.name = 'siloPhoto'; group.add(m);
+    }
+  }
 }

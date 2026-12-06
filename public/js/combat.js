@@ -10,7 +10,7 @@ export const cmbInside = (x, z) => Math.abs(x - CMB.x) < CMB.half + 14 && Math.a
 const H = CMB.half;
 import { makeZone, zoneAt, airPoint, airLand, AIR } from './zone.js';
 import { GOJRA } from './mapid.js';
-import { YARD_ON, yardSolids, yardLootSpots } from './yard.js';   // v731: the container yard (Gojra)
+import { YARD_ON, yardSolids, yardLootSpots, yardRuinSpots } from './yard.js';   // v731: the container yard (Gojra)
 import { VILLAGE_ON, VIL_HALF, VIL, POND, pondDrop, inPond, buildVillageHouses, villageSolids, makeAnimals, stepAnimals, separateAnimals, ANIMAL } from './village.js';   /* v696: the village (own files: village.js + villagedraw.js + villageanimals.js) */
 import { GJ, makeStreet, makeRuins } from './gojra.js';   /* v633: the Gojra map's data (roads, park, trees, lots, signs); only used when GOJRA */
 
@@ -833,7 +833,7 @@ function build() {
       for (const [x, z, w, d, , h] of BK.sheds) S3(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h, 0);
       for (const [x, z] of BK.poles) S3(x - 0.14, z - 0.14, x + 0.14, z + 0.14, 11, 0); }
     /* v668 BROKEN STONE WALLS: free-standing ruins of old yard walls behind some stone houses (gojra.js makeRuins; pubgblock.js draws them): every chunk is a collision box, one of 1.3 m or lower can be vaulted */
-    GJ.ruins = makeRuins((x, z, r) => solids.some((q) => q.x1 > x - r && q.x0 < x + r && q.z1 > z - r && q.z0 < z + r && q.y1 - q.y0 > 0.2), cmbH);
+    GJ.ruins = makeRuins((x, z, r) => solids.some((q) => q.x1 > x - r && q.x0 < x + r && q.z1 > z - r && q.z0 < z + r && q.y1 - q.y0 > 0.2), cmbH, YARD_ON ? yardRuinSpots() : []);   /* v732: 1 in 5 at the doors, the rest between compounds + on the yard approaches */
     for (const [x0, z0, x1, z1, h] of GJ.ruins.chunks) { const gy = cmbH((x0 + x1) / 2, (z0 + z1) / 2); addS({ x0, z0, x1, z1, y0: gy - 0.5, y1: gy + h, k: 'prop', vault: h <= 1.3 ? 1 : 0 }); }
     if (VILLAGE_ON) {   /* v696 THE VILLAGE: shade trees (solid trunks like the park trees, no random numbers drawn) + the walls, gates, arcade, shed, water wheel, straw, cots, pumps and troughs as collision boxes */
       for (const [x, z, sc, pine] of VIL.trees) { const gy = cmbH(x, z); trees.push({ x, z, s: sc, pine, y: gy, r: ((x * 7 + z * 13) % 6.28 + 6.28) % 6.28 }); const hw = 0.3 + 0.13 * sc; addS({ x0: x - hw, z0: z - hw, x1: x + hw, z1: z + hw, y0: gy - 0.6, y1: gy + 7, k: 'tree' }); }
@@ -901,7 +901,7 @@ function build() {
   for (const t of wtowers) spots.push({ x: t.x, z: t.z, y: t.fy, w: 1 });   /* v564: every watch tower cabin holds a weapon (a rifle, a sniper...) */
   { const T4 = towers[3]; if (T4) { const rr = 2.7; [[62, 'sniper'], [90, 'sscope'], [118, 'am300']].forEach(([deg, f]) => { const ph = deg * Math.PI / 180, x = T4.x + Math.sin(ph) * rr, z = T4.z + Math.cos(ph) * rr; spots.push({ x, z, y: T4.py, force: f }); }); } }   /* v444: the TALLEST tower always has a sniper rifle, its telescope and ammo on the roof */
   { const cl = BUILDINGS.find((q) => q.kind === 'clinic'); if (cl) { const yr = cl.fy + cl.fl * cl.fh + (cl.fl - 1) * SL + SL; let n = 0; for (const [sx, sz] of [[-3.2, 3.0], [0, 3.0], [3.2, 3.0], [-3.2, 5.0], [0, 5.0], [3.2, 5.0], [-5.6, 4], [5.6, 4], [-7, 3], [7, 3], [-7, 6], [7, 6], [-1.6, 3.4], [1.6, 3.4]]) { if (n >= 4) break; const f = ['sniper', 'sscope', 'jet', 'med'][n];   /* v650: the Sada Ghar roof ALWAYS holds a sniper rifle, its telescope, a jetpack and a first aid kit */   /* v356: the Sada Ghar roof holds only a sniper rifle and a first aid kit */ if (hasFloor(cl.x + sx, cl.z + sz, yr) && openY(cl.x + sx, cl.z + sz, 0.6, yr)) { spots.push({ x: cl.x + sx, z: cl.z + sz, y: yr, force: f }); n++; } } } }
-  if (YARD_ON) for (const sp of yardLootSpots()) spots.push(sp);   /* v731: the rifle / armor / scope inside the open containers + the warehouse: fixed items (forced spots, like the tall tower's sniper) */
+  if (YARD_ON) for (const sp of yardLootSpots(cmbH)) spots.push(sp);   /* v731: the rifle / armor / scope inside the open containers + the warehouse: fixed items (forced spots, like the tall tower's sniper) */
   const spawns = []; for (let tries = 0; spawns.length < 26 && tries < 6000; tries++) { const x = (R() * 2 - 1) * (H - 30), z = (R() * 2 - 1) * (H - 30); if (!open(x, z, 2.2) || cmbH(x, z) < 0.5 || spawns.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < 3600)) continue; spawns.push({ x, z }); }
   // the navigation grid for the bots: 2 m cells, free when nothing solid is within 0.5 m (built the first time a match needs it)
   /* v329: ZIP LINE from the end of the 'us' tower ledge down to the Sada Ghar (clinic) roof */
