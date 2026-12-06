@@ -5,7 +5,8 @@ import { CMB, rawH, riverX } from './combat.js';
 // v251: the first circle shows up only after 7 minutes, the end circle stays big enough to fight in (r 38) and the damage is HALF of before
 // v448: the first closing now starts after 200 s (was 420 s) and the red bombing circle lasts 58 s (was 115 s)
 // v440: the FIRST circle (circle 0) now covers the whole 600 x 600 m map (before it was a circle INSIDE the map square: players near the map corners / edge props took damage from minute 0). The first closing is gentle (r 270, a bit inside the map edge), then the same steps as before.
-const STEPS = [[200, 100, 246, 0.75], [60, 70, 170, 1.5], [45, 60, 105, 2.5], [35, 50, 62, 4], [25, 45, 38, 6]];
+// v734 (Dr. Ikrma): the wall moves SLOWLY like PUBG: the closing times are 80-90 % longer (180 / 125 / 105 / 90 / 80 s; were 100 / 70 / 60 / 50 / 45) and the wall moves at one steady speed (no fast middle part), so you can always outrun it
+const STEPS = [[200, 180, 246, 0.75], [60, 125, 170, 1.5], [45, 105, 105, 2.5], [35, 90, 62, 4], [25, 80, 38, 6]];
 export const BOMB_T = [330, 600], BOMB_LEN = 58, BOMB_R = 55;   // v251: the red BOMBING circle (independent of the blue one) shows up twice, 115 s each
 export const AIR_T = [200, 470, 740];                           // v251: an airdrop plane crosses the island at these match seconds
 export const AIR = { v: 62, back: 460, alt: 170, fall: 7 };   // airdrop plane speed (m/s), how far before the drop point it starts, the height it drops from, the crate's fall speed under its parachute
@@ -61,6 +62,6 @@ export function airPoint(Z, n) { const q = Z.AD[n], z = zoneAt(Z, q.t0 + 20), a 
 export function zoneAt(Z, t) {
   let i = 0; while (i < Z.T.length && t >= Z.T[i].t1) i++;
   if (i >= Z.T.length) { const p = Z.P[Z.P.length - 1]; return { x: p.x, z: p.z, r: p.r, nx: p.x, nz: p.z, nr: p.r, i, shrinking: false, left: 0, dps: Z.T[Z.T.length - 1].dps, last: true }; }
-  const a = Z.P[i], b = Z.P[i + 1], st = Z.T[i], k = t <= st.t0 ? 0 : (t - st.t0) / (st.t1 - st.t0), e = k * k * (3 - 2 * k);
+  const a = Z.P[i], b = Z.P[i + 1], st = Z.T[i], k = t <= st.t0 ? 0 : (t - st.t0) / (st.t1 - st.t0), e = k;   // v734: linear (was smoothstep: 1.5x faster in the middle)
   return { x: a.x + (b.x - a.x) * e, z: a.z + (b.z - a.z) * e, r: a.r + (b.r - a.r) * e, nx: b.x, nz: b.z, nr: b.r, i, shrinking: k > 0, left: k > 0 ? st.t1 - t : st.t0 - t, dps: st.dps, last: false };
 }
