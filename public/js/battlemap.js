@@ -14,6 +14,8 @@ import { av } from './assetver.js';
 import { buildWallPics } from './wallpics.js';   // v686: the gold calligraphy pictures on big walls (both Jang maps)
 import { VILLAGE_ON, VIL, villageGround, pondU } from './village.js';   // v696: the village (Gojra only)
 import { drawVillage } from './villagedraw.js';
+import { YARD_ON, yardAt } from './yard.js';
+import { drawYard } from './yarddraw.js';   // v731: the container yard (Gojra)
 import { pubgHouse, pubgBlockProps, stoneParapet, propsFor as bkProps } from './pubgblock.js';   // v643: the PUBG-style street block (Gojra only)
 
 const H = CMB.half, SRGB = THREE.SRGBColorSpace;
@@ -627,6 +629,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   /* v633 THE GOJRA MAP: the shop row's shutters + name boards, the mosque (dome, minarets, name), the police station board, the road-name boards and Jinnah Park's paths. Everything here is looks only; the collision is in combat.js */
   if (GOJRA) {
     B.place = place; B.kit = placeKit;     pubgBlockProps(B, group, GJ, cmbH, cmbG, q);
+    if (YARD_ON) drawYard(B, group, cmbH);   /* v731: the container yard (own files yard.js + yarddraw.js) */
     if (VILLAGE_ON) { vparts = drawVillage(B, group, cmbH, q, cmbG); bkProps(B, group, VIL.bk, 9611, cmbH, cmbG, q); }   /* v696: the village (own file): walls, arcade, shed, water wheel, props, poles */   // v643: jersey barriers, broken walls, sheds, tarps, power poles, dirt patches
     const SIGN_RY = Math.PI;   /* v634: a board whose front looks north (-z): the street side of the shops */
     const mkPlane = (tex, w, h, x, y, z, ry, dbl = true) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: dbl ? THREE.DoubleSide : THREE.FrontSide })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); return m; };
@@ -841,7 +844,7 @@ const farPine = (() => { const gs = [colorize(new THREE.CylinderGeometry(0.2, 0.
   return { group, update, warm, village: vparts, quality: q, propsOk: !!propDim('ladder'), setRange: (k) => { RK = Math.max(0.5, Math.min(1, k)); }, setFog: (d) => { FOGR = d; } };
 }
 // how concrete the ground is at (x, z): 1 round the buildings and in big paved patches, 0 on open meadow
-const conc = (x, z) => { if (GOJRA) return Math.max(GJ.urbanAt(x, z) * (1 - GJ.grassAt(x, z)), VILLAGE_ON ? villageGround(x, z) : 0); let c = onPad(x, z, 7) ? 1 : onPad(x, z, 14) ? 0.6 : 0; const f = fbm(x * 0.013 + 40, z * 0.013 - 17, 91, 3); c = Math.max(c, smooth(0.46, 0.58, f) * 0.95 * (1 - smooth(0.2, 0.55, hillCover(x, z)))); return c * (1 - grassSite(x, z)); };   /* v631: no concrete on the old school site */
+const conc = (x, z) => { if (GOJRA) return Math.max(GJ.urbanAt(x, z) * (1 - GJ.grassAt(x, z)), VILLAGE_ON ? villageGround(x, z) : 0, yardAt(x, z, 1.5)); let c = onPad(x, z, 7) ? 1 : onPad(x, z, 14) ? 0.6 : 0; const f = fbm(x * 0.013 + 40, z * 0.013 - 17, 91, 3); c = Math.max(c, smooth(0.46, 0.58, f) * 0.95 * (1 - smooth(0.2, 0.55, hillCover(x, z)))); return c * (1 - grassSite(x, z)); };   /* v631: no concrete on the old school site */
 const flags = [], ICONS = [];
 const urduFam = '"GameUrdu","Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
 const signTex = (txt, bg, fg, w, h, kind) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
