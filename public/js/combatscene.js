@@ -1294,7 +1294,7 @@ export class CombatScene {
     const am = { mag: cb.mag[w] | 0, res: cb.ammo[w] | 0 }, dp = this.dropSpot(b, !silent), x = dp.x, z = dp.z;
     const it = this.sim.dropLoot(w, x, z); this.dropY(it, b); it.am = am; cb.owned[w] = false; delete cb.mag[w]; delete cb.ammo[w];
     if (R.weapon === w) { const left = this.guns()[0]; R.equip(left || (cb.owned.bat ? 'bat' : 'fist')); }
-    if (!silent) { R.toast && R.toast('DROPPED ' + LOOT_NAME[w]); A.sfx.drop && A.sfx.drop(); }
+    if (!silent) { R.toast && R.toast('DROPPED ' + LOOT_NAME[w]); A.sfx.click && A.sfx.click(); }
     R.updateAmmoHud && R.updateAmmoHud(); R.syncAct && R.syncAct(); this.syncLoot(); if (this.inv) this.inv.render(); return true;
   }
   dropItem(k) {   // v281: drop ONE of anything from the backpack (heals, smoke, grenade, scopes, armour) on the ground in front of you: a teammate (or you) can pick it up again
@@ -1302,7 +1302,7 @@ export class CombatScene {
     const n = k === 'grenade' ? cb.nades | 0 : (cb.inv && cb.inv[k]) | 0; if (n <= 0) return false; const wlv = k === 'vest' ? cb.vestLv : k === 'helmet' ? cb.helmLv : 0;
     if (k === 'grenade') { cb.nades = n - 1; if (R.weapon === 'grenade' && cb.nades <= 0) R.equip(this.guns()[0] || 'fist'); } else { cb.inv[k] = n - 1; if (k === 'vest' && cb.inv.vest <= 0) cb.vestHp = 0; if (k === 'helmet' && cb.inv.helmet <= 0) cb.helmHp = 0; if (k === 'scope' && cb.inv.scope <= 0 && R.telescope) { try { R.telescope = false; } catch (e) { /* noop */ } } }
     const dp = this.dropSpot(b), it = this.sim.dropLoot(k, dp.x, dp.z); this.dropY(it, b); it.ud = 1; if (wlv) it.lv = wlv; if ((k === 'vest' || k === 'helmet') && cb.inv[k] <= 0 && this.armorNext(k)) R.toast && R.toast('DROPPED ' + (LOOT_NAME[k] || k.toUpperCase()) + ' ' + ARMOR[wlv || 1].n + '  -  your spare ' + ARMOR[(k === 'vest' ? cb.vestLv : cb.helmLv)].n + ' is on', 3);
-    else R.toast && R.toast('DROPPED ' + (LOOT_NAME[k] || String(k).toUpperCase())); A.sfx.drop && A.sfx.drop(); void it;
+    else R.toast && R.toast('DROPPED ' + (LOOT_NAME[k] || String(k).toUpperCase())); A.sfx.click && A.sfx.click(); void it;
     R.updateAmmoHud && R.updateAmmoHud(); R.syncAct && R.syncAct(); this._sk = ''; this.syncLoot(); this.updateHud && this.updateHud(); if (this.inv) this.inv.render(); return true;
   }
   // v271: a small PUBG-style pick-up feed (bottom left, above the hotbar): every pick-up shows what you got for ~2.6 s
@@ -1331,7 +1331,7 @@ export class CombatScene {
   pickup(it) {
     if (this.train && it.tk) { const tk = it.tk; setTimeout(() => { if (this.on && this.train && this.sim) { const n = this.sim.addLootAt(it.k, it.x, it.z, {}); n.y = it.y; n.tk = tk; } }, 2500); }   // v442: a training item comes back 2.5 s after you take it
     this.feed('+ ' + iname(it));
-    try { A.sfx.loot && A.sfx.loot(); } catch (e) { /* noop */ }   // v729: the PUBG gear rustle on every pick-up
+    try { A.sfx.pickup && A.sfx.pickup(); } catch (e) { /* noop */ }   // v733: the ORIGINAL pick-up chime for every item (the v729 cloth rustle was dropped)
     const R = this.R, W = R.wallet, cb = W && W.cb; if (!cb) return; if (!cb.inv) cb.inv = { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0 }; const k = it.k, A_ = (m) => { R.toast && R.toast(m); };
     const gun = (w) => { const S = WEAPONS[w]; if (!cb.owned[w]) { cb.owned[w] = true; cb.mag[w] = it.am ? it.am.mag : S.mag; cb.ammo[w] = (it.am ? it.am.res : S.ammoPack) + (cb.spare | 0) * (S.ammoPack || 0) + ((cb.spareA && cb.spareA[AMMO_OF[w]]) | 0) * (S.ammoPack || 0); cb.spare = 0; if (cb.spareA) cb.spareA[AMMO_OF[w]] = 0;   /* v694: boxes of its caliber that waited for it */ if (!R.weapon || R.weapon === 'bat' || R.weapon === 'fist' || it.am) R.equip(w); A_('PICKED UP ' + LOOT_NAME[w]); } else { cb.ammo[w] = (cb.ammo[w] || 0) + S.ammoPack; A_(LOOT_NAME[w] + ' - EXTRA AMMO'); } };
     if (isGunK(k)) gun(k);
