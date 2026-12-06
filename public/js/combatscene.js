@@ -909,7 +909,7 @@ export class CombatScene {
       this.time -= this.rdt || dt; this.stepDown(dt);
       // the ammo / health / weapons on the ground
       if (!(P.alive && !this.dropping)) { this.using = null; if (this.R.telescope) this.R.telescope = false; }
-      if (P.alive && !this.dropping && !this.down) { const it = sim.take(P.x, P.z, (q) => this.canTake(q) && this.autoOk(q), b.y); if (it) this.pickup(it); this.promptTick(P); this.useTick(dt); if (this.train) this.trainTick(); } else this.promptIt = null;
+      if (P.alive && !this.dropping && !this.down) { const it = sim.take(P.x, P.z, (q) => this.canTake(q) && this.autoOk(q) && this.reachOk(q, b), b.y); if (it) this.pickup(it); this.promptTick(P); this.useTick(dt); if (this.train) this.trainTick(); } else this.promptIt = null;
       sim.tick(dt, P); this.vehHits(dt, P);
       for (const e of sim.drain()) this.event(e, b);
       if (this.spec) { this.specTick(); this.specHud(); this.specMirror(); { const mb = this.R.me.body; mb.stun = 9; mb.vx = 0; mb.vz = 0; } }   /* v539: a dead player who spectates stays put (after the 4 s death stun the keys moved the corpse around) */
@@ -1208,6 +1208,8 @@ export class CombatScene {
   }
   guns() { const cb = this.R.wallet && this.R.wallet.cb; return cb ? Object.keys(cb.owned).filter((w) => cb.owned[w] && isGunK(w)) : []; }
   count(k) { const cb = this.R.wallet && this.R.wallet.cb; if (!cb) return 0; return k === 'grenade' ? cb.nades | 0 : (cb.inv && cb.inv[k]) | 0; }
+  /* v729: nothing is picked up while you FLY (jetpack burning, or gliding down on its cushion), and an item lying on the GROUND is out of reach when you are more than ~2 m above it (it used to be taken from 12 m up because ground items have no height of their own) */
+  reachOk(it, b) { if (this.jet && (this.jet.on || this.jet.glide)) return false; if (it.y === undefined) { const g = cmbH(it.x, it.z); if (b.y - g > 1.9) return false; } return true; }
   autoOk(it) {   // v360 SETTINGS > PICK UP: a category switched OFF is not picked up by walking over it (take it from the BACKPACK button)
     const pk = (OPT && OPT.pk) || null; if (!pk) return true; const k = it.k;
     const g = isGunK(k) ? 'gun' : (k === 'ammo' || AMMO_GUNS[k]) ? 'ammo' : (k === 'med' || k === 'inject' || k === 'pills') ? 'med' : (k === 'vest' || k === 'helmet') ? 'armor' : (k === 'grenade' || k === 'smoke' || k === 'molotov') ? 'throw' : (k === 'scope' || k === 'sscope' || k === 'skin' || k === 'jet' || k === 'jfuel' || k === 'gas' || k === 'oil' || k === 'flare' || k === 'comp' || k === 'extm' || k === 'grip' || k === 'stock' || k === 'sc4' || SIL_KINDS.includes(k)) ? 'gear' : '';
@@ -1277,7 +1279,7 @@ export class CombatScene {
     const am = { mag: cb.mag[w] | 0, res: cb.ammo[w] | 0 }, dp = this.dropSpot(b, !silent), x = dp.x, z = dp.z;
     const it = this.sim.dropLoot(w, x, z); this.dropY(it, b); it.am = am; cb.owned[w] = false; delete cb.mag[w]; delete cb.ammo[w];
     if (R.weapon === w) { const left = this.guns()[0]; R.equip(left || (cb.owned.bat ? 'bat' : 'fist')); }
-    if (!silent) { R.toast && R.toast('DROPPED ' + LOOT_NAME[w]); A.sfx.click && A.sfx.click(); }
+    if (!silent) { R.toast && R.toast('DROPPED ' + LOOT_NAME[w]); A.sfx.drop && A.sfx.drop(); }
     R.updateAmmoHud && R.updateAmmoHud(); R.syncAct && R.syncAct(); this.syncLoot(); if (this.inv) this.inv.render(); return true;
   }
   dropItem(k) {   // v281: drop ONE of anything from the backpack (heals, smoke, grenade, scopes, armour) on the ground in front of you: a teammate (or you) can pick it up again
@@ -1285,7 +1287,7 @@ export class CombatScene {
     const n = k === 'grenade' ? cb.nades | 0 : (cb.inv && cb.inv[k]) | 0; if (n <= 0) return false;
     if (k === 'grenade') { cb.nades = n - 1; if (R.weapon === 'grenade' && cb.nades <= 0) R.equip(this.guns()[0] || 'fist'); } else { cb.inv[k] = n - 1; if (k === 'vest' && cb.inv.vest <= 0) cb.vestHp = 0; if (k === 'helmet' && cb.inv.helmet <= 0) cb.helmHp = 0; if (k === 'scope' && cb.inv.scope <= 0 && R.telescope) { try { R.telescope = false; } catch (e) { /* noop */ } } }
     const dp = this.dropSpot(b), it = this.sim.dropLoot(k, dp.x, dp.z); this.dropY(it, b);
-    R.toast && R.toast('DROPPED ' + (LOOT_NAME[k] || String(k).toUpperCase())); A.sfx.click && A.sfx.click(); void it;
+    R.toast && R.toast('DROPPED ' + (LOOT_NAME[k] || String(k).toUpperCase())); A.sfx.drop && A.sfx.drop(); void it;
     R.updateAmmoHud && R.updateAmmoHud(); R.syncAct && R.syncAct(); this._sk = ''; this.syncLoot(); this.updateHud && this.updateHud(); if (this.inv) this.inv.render(); return true;
   }
   // v271: a small PUBG-style pick-up feed (bottom left, above the hotbar): every pick-up shows what you got for ~2.6 s
@@ -1297,7 +1299,8 @@ export class CombatScene {
   pickup(it) {
     if (this.train && it.tk) { const tk = it.tk; setTimeout(() => { if (this.on && this.train && this.sim) { const n = this.sim.addLootAt(it.k, it.x, it.z, {}); n.y = it.y; n.tk = tk; } }, 2500); }   // v442: a training item comes back 2.5 s after you take it
     this.feed('+ ' + iname(it));
-    const R = this.R, W = R.wallet, cb = W && W.cb; if (!cb) return; if (!cb.inv) cb.inv = { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0 }; const k = it.k, A_ = (m) => { R.toast && R.toast(m); A.sfx.pickup && A.sfx.pickup(); };
+    try { A.sfx.loot && A.sfx.loot(); } catch (e) { /* noop */ }   // v729: the PUBG gear rustle on every pick-up
+    const R = this.R, W = R.wallet, cb = W && W.cb; if (!cb) return; if (!cb.inv) cb.inv = { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0 }; const k = it.k, A_ = (m) => { R.toast && R.toast(m); };
     const gun = (w) => { const S = WEAPONS[w]; if (!cb.owned[w]) { cb.owned[w] = true; cb.mag[w] = it.am ? it.am.mag : S.mag; cb.ammo[w] = (it.am ? it.am.res : S.ammoPack) + (cb.spare | 0) * (S.ammoPack || 0) + ((cb.spareA && cb.spareA[AMMO_OF[w]]) | 0) * (S.ammoPack || 0); cb.spare = 0; if (cb.spareA) cb.spareA[AMMO_OF[w]] = 0;   /* v694: boxes of its caliber that waited for it */ if (!R.weapon || R.weapon === 'bat' || R.weapon === 'fist' || it.am) R.equip(w); A_('PICKED UP ' + LOOT_NAME[w]); } else { cb.ammo[w] = (cb.ammo[w] || 0) + S.ammoPack; A_(LOOT_NAME[w] + ' - EXTRA AMMO'); } };
     if (isGunK(k)) gun(k);
     else if (k === 'bat') { cb.owned.bat = true; if (!R.weapon) R.equip('bat'); A_('PICKED UP BASEBALL BAT'); }

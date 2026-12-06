@@ -23,3 +23,6 @@ win.mp3: the victory-page music (Kid Cudi - Day N Nite), supplied by the game ow
 eng_dirt.mp3: 'bike passing by' by freesound_community (Freesound), via Pixabay Content License; the engine part (1.45 - 3.05 s) supplied by the game owner, looped with a cross-fade; used for the Jang dirt bike.
 
 cow_moo.mp3: 'Cow Mooing Loudly' by lazychillzone (Pixabay Content License), supplied by the game owner; cut, mono 32 kHz, normalised. Played at 0.72-0.8x for a dying cow and 1.2-1.4x for a hurt cow; used for the village cows and oxen (villageanimals.js).
+
+--- v729: pick-up / drop sounds ---
+pk0-pk2.mp3 (soft cloth rustle when you pick an item up) and dr0-dr1.mp3 (short thud when you drop one): cut from "Course Fabric", "Scratchy Fabric", "Beefy Thud" and "Plastic Thump" of the BB "Retail Therapy" sample pack (CC0 1.0), via github.com/lavenderdotpet/CC0-Public-Domain-Sounds; mono, 32 kHz.

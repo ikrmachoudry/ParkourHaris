@@ -66,7 +66,7 @@ const SAMPLES = ['w_fist', 'w_punch1', 'w_punch2', 'w_punch3', 'w_bat', 'w_pisto
   'eng_car', 'eng_civic', 'eng_moto', 'eng_dirt', 'eng_v8', 'eng_diesel', 'eng_tractor', 'eng_boat', 'skid', 'crash0', 'mh0', 'mh1', 'mh2', 'mm0', 'mm1', 'mm2', 'ml0', 'ml1', 'ml2', 'gl0', 'gl1', 'th0', 'th1', 'th2',
   'fsc0', 'fsc1', 'fsc2', 'fsc3', 'fsg0', 'fsg1', 'fsg2', 'fsg3', 'fsw0', 'fsw1', 'fsw2', 'fsw3',
   'spl_big0', 'spl_big1', 'spl_med0', 'spl_med1', 'spl_sm0', 'spl_sm1', 'spl_sm2', 'spl_sm3', 'water_in', 'water_out', 'sea_loop', 'lap_loop', 'rain_loop', 'city_loop',
-  'cow_moo', 'ui_click', 'ui_select', 'ui_back', 'ui_tick', 'ui_ok', 'ui_ok2', 'ui_open', 'ui_warn', 'ui_bong', 'pickup', 'cash', 'respawn', 'bouncepad', 'noammo', 'boom0', 'boom1', 'boom2', 'win', 'fin', 'door_o', 'door_c', 'latch'];
+  'cow_moo', 'ui_click', 'ui_select', 'ui_back', 'ui_tick', 'ui_ok', 'ui_ok2', 'ui_open', 'ui_warn', 'ui_bong', 'pickup', 'cash', 'respawn', 'bouncepad', 'noammo', 'boom0', 'boom1', 'boom2', 'win', 'fin', 'door_o', 'door_c', 'latch', 'pk0', 'pk1', 'pk2', 'dr0', 'dr1'];
 const bank = {};
 let bankLeft = 1e9, bankStarted = false, menuBuf = null, menuSrc = null, menuG = null, menuWant = false;
 let leanWin = false;   /* v628: see trimForJang */
@@ -228,6 +228,8 @@ export const sfx = {
   dive() { play('swish', 0.7, rnd(0.8, 0.95)); },
   bounce() { play('bouncepad', 0.7, rnd(0.97, 1.03)); },
   pickup() { play('pickup', 0.8); },
+  loot() { if (!play(pick(['pk0', 'pk1', 'pk2']), 0.85, rnd(0.94, 1.08))) play('pickup', 0.6); },   /* v729: PUBG-style gear pick-up: a soft cloth rustle (CC0 foley), a different one each time */
+  drop() { if (!play(pick(['dr0', 'dr1']), 0.9, rnd(0.9, 1.05))) play('ui_click', 0.6); },   /* v729: an item dropped on the floor: a short soft thud */
   swing(bat = false) { if (bat ? !play(bank.u_woosh ? 'u_woosh' : 'whoosh', 0.8, rnd(0.92, 1.0), 0.04) : !play(bank.u_woosh ? 'u_woosh' : 'swish', 0.55, rnd(1.2, 1.35))) { noise(0.24, 0.3, 'bandpass', 500, 2800, 0, 1.2); } },
   cash() { play('cash', 0.8); },
   empty() { play('noammo', 0.6); },

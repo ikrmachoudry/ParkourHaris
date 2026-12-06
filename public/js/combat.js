@@ -175,8 +175,8 @@ function buildSolids(o) {
       const cs = s === 'S' && W.csS, n = cs ? cs.length : Math.floor((len - 3.2) / W.gap) + 1;
       for (let i = 0; i < n; i++) {
         const c = cs ? cs[i] : -(n - 1) * W.gap / 2 + i * W.gap; if (cols.some((q) => Math.abs(q.c - c) < q.hw + W.ww / 2 + 0.7)) continue;
-        const holes = []; for (let f = 0; f < nfl; f++) holes.push([f * (fh + SL) + (o.wide && f > 0 ? 0.55 : W.y0), f * (fh + SL) + W.y1]);
-        cols.push({ c, hw: W.ww / 2, holes }); for (const [a, b] of holes) openings.push({ s, c, hw: W.ww / 2, y0: a, y1: b, k: 'win', ...(o.wide ? { wide: 1 } : {}) });
+        const holes = []; for (let f = 0; f < nfl; f++) holes.push([f * (fh + SL) + ((o.wide || o.upG) && f > 0 ? 0.55 : W.y0), f * (fh + SL) + W.y1, f]);   /* v729: o.upG (30% of the town's two / three-storey houses): the 2nd and 3rd floor windows are GLASS ONLY like the wide ones (no iron bars, 0.55 m sill): shoot the pane out and the window is an open hole to jump / jetpack through */
+        cols.push({ c, hw: W.ww / 2, holes }); for (const [a, b, f] of holes) openings.push({ s, c, hw: W.ww / 2, y0: a, y1: b, k: 'win', ...(o.wide || (o.upG && f > 0) ? { wide: 1 } : {}) });
       }
     }
     cols.sort((a, b) => a.c - b.c);
@@ -322,7 +322,7 @@ let RA_N = 0;
 function mk(kind, x, z, w, d, front, ov = {}) {
   if (ov.fy === undefined) { for (let k = 0; k < 30; k++) { const q = roadClear(x, z, w, d); if (!q) break; x += q[0]; z += q[1]; x = Math.round(x * 2) / 2; z = Math.round(z * 2) / 2; } }   /* v255: a road never runs through a room: a building that sits on a road is moved sideways until it is clear (rect to road centre line >= half road + 2.5 m) */
   const K = KIND[kind], rr = RB, fy = ov.fy !== undefined ? ov.fy : Math.round(rawH(x, z) * 10) / 10;
-  const o = { kind, x, z, w, d, front, fy, fh: ov.fh || K.fh, fl: K.fl || 1, win: ov.win === null ? null : (ov.win || K.win), roof: K.roof, fur: K.fur, c: ov.c || WALLS[Math.floor(rr() * WALLS.length)], rc: ov.rc || ROOFS[Math.floor(rr() * ROOFS.length)], noWin: ov.noWin || [], wide: ov.wide };
+  const o = { kind, x, z, w, d, front, fy, fh: ov.fh || K.fh, fl: K.fl || 1, win: ov.win === null ? null : (ov.win || K.win), roof: K.roof, fur: K.fur, c: ov.c || WALLS[Math.floor(rr() * WALLS.length)], rc: ov.rc || ROOFS[Math.floor(rr() * ROOFS.length)], noWin: ov.noWin || [], wide: ov.wide, upG: ov.upG };
   if ((K.fl || 1) === 1 && !ov.stair && !ov.stair2 && !ov.roofStair && !ov.stairAlong && !ov.inner && !ov.tank && !ov.bay && ov.roofAcc !== null && w >= 8 && d >= 8 && o.fh + SL < 6 && ROOF_ACC_KINDS.includes(kind)) {   /* v493: about half of the ordinary one-storey buildings get the tested U-stair up to a flat roof terrace with a parapet: you can climb up and shoot from the roof (four of every five houses; shops and barracks always) */
     const always = kind === 'shop' || kind === 'barracks' || kind === 'warehouse' || kind === 'school' || kind === 'church';
     if (ov.roofAcc || always || (RA_N++ % 5 !== 4)) { o.roofAcc = true; o.roof = 'flat'; }
@@ -543,6 +543,7 @@ function buildGojra() {
       ov.fh = K.fh + [0, 0.2, 0.4, -0.1][Math.floor(RG() * 4)];
     } else if (l.kind === 'house' || l.kind === 'stoneh' || l.kind === 'stonef') { ov.part = RG() < 0.6 ? undefined : null; }
     if (l.wide) ov.wide = 1;
+    if (two && l.pm && Math.abs(Math.floor(l.x * 11.3 + l.z * 7.9)) % 100 < 40) ov.upG = 1;   // v729: 30% of the town's multi-storey houses get glass-only (no bars) upper windows
     const bb = mk(l.kind, l.x, l.z, l.w, l.d, l.front, ov); if (l.pm) { bb.pub = 1; bb.pm = l.pm; }
     if ((l.kind === 'pubf' || l.kind === 'pubf3' || l.kind === 'stonef') && !bb.roofHole) {   /* v650: a flat roof nobody climbs to by stairs carries a water tank on a brick stand in one back corner (solid, so a jetpack landing cannot sink into it) */
       const sx = Math.floor(l.x) % 2 ? 1 : -1, tz = OPPS[l.front] === 'N' ? -1 : OPPS[l.front] === 'S' ? 1 : (Math.floor(l.z) % 2 ? 1 : -1), tx = bb.x + sx * (bb.w / 2 - 2.4), tzz = bb.z + tz * (bb.d / 2 - 2.4), ry = bb.fy + bb.top + SL;
