@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { makeHero, makeSkin } from './glbactor.js';
 import { buildCabin } from './planecabin.js';
 import { av } from './assetver.js';
+const _HA = new THREE.Vector3(), _HV = new THREE.Vector3(), _HW = new THREE.Vector3(), _HE = new THREE.Euler(), _HS = new THREE.Euler();   // v731: scratch objects for the parafoil harness
 import { preloadAssets } from './preload.js';
 import { mkLoader } from './gltfload.js';
 import { VillageAnimals } from './villageanimals.js';   // v696: the village animals
@@ -416,7 +417,7 @@ export class CombatScene {
     const span = 9.4, chord = 2.9, geo = new THREE.PlaneGeometry(span, chord, 28, 6), P = geo.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), u = x / (span / 2); P.setXYZ(i, x, -u * u * 1.9 + 0.3 * (1 - (y / (chord / 2)) ** 2) - (y > 0 ? 0 : 0.18 * (1 + y / (chord / 2)) * 0), y); }   // a curved wing: the tips droop, a little camber
     geo.computeVertexNormals();
-    const wing = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); wing.position.set(0, 4.6, 0.5); g.add(wing);
+    const wmat = new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide }), wing = new THREE.Mesh(geo, wmat); wing.position.set(0, 4.6, 0.5); g.add(wing); g.userData.wingMat = wmat;
     const lp = [], V = THREE.Vector3; const top = (x, z) => { const u = x / (span / 2); return [x, 4.6 - u * u * 1.9 + 0.12, 0.5 + z]; };
     for (let k = 0; k < 9; k++) { const x = -4.1 + k * 1.025, sx = x < 0 ? -0.24 : 0.24; for (const z of [-0.9, 0.9]) { const a = top(x, z); lp.push(a[0], a[1], a[2], sx, 1.62, 0.02); } }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xe8e4d6 })));
@@ -441,7 +442,12 @@ export class CombatScene {
     const d = this.drop; if (!this.glider) { this.glider = this.mkGlider(); this.group.add(this.glider); }
     const hid = !!(this.R && this.R._airSc), o = this.glider; o.visible = on && !hid; if (!on) return;   /* v586: looking through a scope in the air you are inside the soldier's head: your own wing / lines are hidden */
     d.ch = Math.min(1, d.ch + dt * 2); o.scale.setScalar(0.25 + 0.75 * d.ch); o.position.set(b.x, b.y, b.z);
-    o.rotation.set(0.12, d.gh, -d.bank * 0.4 + Math.sin(this.t * 1.1) * 0.03, 'YXZ');
+    { const dv = d.dvv || 0; d.wp = (d.wp || 0) + ((dv > 0 ? 0.2 : dv < 0 ? -0.1 : 0) - (d.wp || 0)) * Math.min(1, dt * 3);   /* v731: the wing noses down on DIVE and flares on PULL UP */
+      const rw = -d.bank * 0.4 + Math.sin(this.t * 1.1) * 0.03, rs = -d.bank * 0.14 + Math.sin(this.t * 1.1) * 0.01; d.lean = rs;   /* the wing banks about 0.4 rad, the soldier hangs under it and leans about a third of that */
+      const A = _HA.set(0, 1.5, 0), ew = _HE.set(0.12 + d.wp, d.gh, rw, 'YXZ'), es = _HS.set(0, d.gh, rs, 'YXZ');   /* v731 HARNESS: the wing used to swing round the soldier's FEET, so on every turn the lines' lower ends slid up to 0.6 m away from his shoulders (looked detached). Now the wing banks round the harness point and that point is glued to the soldier's own (leaning) shoulders. */
+      const H = _HV.copy(A).applyEuler(es); o.rotation.copy(ew); const Wp = _HW.copy(A).applyEuler(ew); const sc = o.scale.x; o.position.set(b.x + H.x - Wp.x * sc, b.y + H.y - Wp.y * sc, b.z + H.z - Wp.z * sc);
+      /* see-through canopy: when the camera is above the wing (the PUBG look-down view) the wing fades so the soldier and the ground stay visible */
+      const cam = this.R.camera.position, hz = Math.hypot(cam.x - b.x, cam.z - b.z), above = cam.y > b.y + 3.2 && hz < 9, mat = o.userData.wingMat; if (mat) { const to = above ? 0.28 : 1; d.wo = (d.wo === undefined ? 1 : d.wo) + (to - (d.wo === undefined ? 1 : d.wo)) * Math.min(1, dt * 6); const tr = d.wo < 0.99; if (mat.transparent !== tr) { mat.transparent = tr; mat.needsUpdate = true; } mat.opacity = d.wo; mat.depthWrite = !tr; } }
   }
   endDrop(landed) { if (landed && this.practice && !this._pracPlaced && this.sim && !this.shared) this.placePracticeBots(); if (landed && window.phGuide && !this.train && this.practice) window.phGuide.maybeStart(this);   /* v443: the animated guide only from the HOW TO PLAY button, never in a normal solo / team match */ this.diveHint = false; if (window.phVoiceUI) window.phVoiceUI(); if (this.glideEl) this.glideEl.style.display = 'none'; if (this.diveBtn) { this.diveBtn.style.display = this.upBtn.style.display = 'none'; this.diveHold.dive = this.diveHold.up = false; } if (this.doorEl) this.doorEl.style.display = 'none'; { const jb = document.getElementById('a-jump'); if (jb) jb.classList.remove('ready'); } if (this.jumpBtn) this.jumpBtn.style.display = "none"; this.hasChute = !!this.ownChute; if (this.glider) this.glider.visible = false; if (this.plane && !landed) this.plane.visible = false; { const d0 = this.drop; if (landed && d0 && d0.v > 0 && this.plane && this.plane.visible) this._pf = { hd: d0.hd, v: d0.v, t: d0.t }; } this.dropping = false; this.dropPose = 0; const g = this.R.me && this.R.me.model && this.R.me.model.group; if (g) g.visible = true; this.drop = null; if (landed) { this.R.camInit = false; } }
   // ---------------------------------------------------------------- the world (bots, loot)
@@ -862,7 +868,7 @@ export class CombatScene {
         const car = this.R.cars[g.vi]; if (car && car.mesh && car.mesh.visible !== false) { g.m.group.visible = true; this.R.seatModel(g.m.group, car, true, g.ps | 0); g.x = car.st.x; g.y = car.st.y; g.z = car.st.z; } else g.m.group.visible = false; }
       else g.ry = undefined;
       { const dn = g.ph === 7 && !g.dd && g.id !== -777 && g.tm === T.tm && g.has; if (dn) { if (rvR && g.dnAt) g.dnAt += dt * 1000; if (!g.dnAt) { g.dnAt = now; this.R.toast && this.R.toast('\u26A0 ' + (g.nm || 'TEAMMATE') + ' IS DOWN - run to revive him!', 4); try { A.sfx.click(); } catch (e) { /* noop */ } } } else g.dnAt = 0; }   /* v551: a teammate who goes down: warning line + pin + time left */
-      g.ch.visible = g.ph === 3; if (g.ph === 3) { g.ch.position.set(g.x, g.y, g.z); g.ch.rotation.y = g.m.group.rotation.y; }   /* v549: same yaw as his body */
+      g.ch.visible = g.ph === 3; if (g.ph === 3) { g.ch.position.set(g.x, g.y, g.z); g.ch.rotation.y = g.m.group.rotation.y; { const wm = g.ch.userData.wingMat; if (wm) { const cp = this.R.camera.position, ab = cp.y > g.y + 3.2 && Math.hypot(cp.x - g.x, cp.z - g.z) < 9, o = ab ? 0.28 : 1; g.wo = (g.wo === undefined ? 1 : g.wo) + (o - (g.wo === undefined ? 1 : g.wo)) * 0.25; const tr = g.wo < 0.99; if (wm.transparent !== tr) { wm.transparent = tr; wm.needsUpdate = true; } wm.opacity = g.wo; wm.depthWrite = !tr; } } }   /* v731: a teammate's wing between the look-down camera and the ground is see-through too */   /* v549: same yaw as his body */
     }
     for (const [, g] of this.mates) {   // v613: an OPPONENT (another team's player) crouching / lying in tall grass is not drawn beyond the hiding distance (see grassHidden); a teammate always is
       if (!g.m || !g.m.group.visible || g.tm === T.tm || g.id === -777 || g.ph !== 4 || g.dd) continue;
