@@ -2063,3 +2063,10 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 #kfeed .kfh { flex: none; display: inline-flex; width: clamp(11px, 1.8vh, 15px); height: clamp(11px, 1.8vh, 15px); } #kfeed .kfh svg { width: 100%; height: 100%; }
 @keyframes kfin { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 @media (max-height: 460px) { #kfeed { right: calc(70px + env(safe-area-inset-right, 0px)); top: 44px; gap: 2px; } #kfeed .kfr { padding: 2px 7px; gap: 5px; } #kfeed .kfk, #kfeed .kfv { max-width: 84px; } }
+
+/* v730 drag an item out of the backpack to drop it */
+#c-inv .iv-row > i { touch-action: pan-y; cursor: grab; }
+#iv-ghost { position: fixed; z-index: 95; pointer-events: none; min-width: 56px; height: 44px; padding: 4px 8px; border-radius: 10px; background: rgba(20,24,30,.92); border: 2px solid #ffd23f; display: flex; align-items: center; justify-content: center; transform: translate(-50%,-50%) rotate(-4deg); box-shadow: 0 8px 20px rgba(0,0,0,.6); font-size: 24px; font-style: normal; }
+#iv-ghost img { max-width: 64px; max-height: 34px; display: block; }
+#iv-dz { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 94; display: none; align-items: center; justify-content: center; background: rgba(150,25,25,.5); color: #fff; font: 800 16px system-ui, sans-serif; letter-spacing: 3px; border-top: 3px dashed rgba(255,255,255,.8); pointer-events: none; }
+#iv-dz.hot { background: rgba(235,45,45,.92); }

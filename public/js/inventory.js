@@ -42,7 +42,7 @@ export class Inventory {
   build() {
     if (this.el) return;
     const el = document.createElement('div'); el.id = 'c-inv'; el.style.display = 'none';
-    el.innerHTML = '<div class="iv-box"><div class="iv-h"><b>BACKPACK</b><span class="iv-cap"></span><button type="button" class="iv-x" aria-label="Close">✕</button></div><div class="iv-cols"><div class="iv-col iv-hands"><h4>IN YOUR HANDS</h4><div class="iv-list" data-l="hands"></div></div><div class="iv-col"><h4>ITEMS</h4><div class="iv-list" data-l="items"></div></div></div><div class="iv-hint">TAB = open / close • F first aid • P pain pills • A adrenaline • S smoke • O molotov • G grenade • V armor • H helmet • B binoculars</div></div>';
+    el.innerHTML = '<div class="iv-box"><div class="iv-h"><b>BACKPACK</b><span class="iv-cap"></span><button type="button" class="iv-x" aria-label="Close">✕</button></div><div class="iv-cols"><div class="iv-col iv-hands"><h4>IN YOUR HANDS</h4><div class="iv-list" data-l="hands"></div></div><div class="iv-col"><h4>ITEMS</h4><div class="iv-list" data-l="items"></div></div></div><div class="iv-hint">TAB = open / close • F first aid • P pain pills • A adrenaline • S smoke • O molotov • G grenade • V armor • H helmet • B binoculars • drag a picture out of the list = drop it</div></div>';
     el.addEventListener('pointerdown', (e) => { if (e.target === el) { e.preventDefault(); this.toggle(false); } });
     el.querySelector('.iv-x').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(false); });
     /* v677: ONE delegated TAP handler (acts on finger-UP, only if the finger did not slide): scrolling the list with a finger that started on a button used to USE / DROP the item at once, and the rows are rebuilt while the bag is open so per-row handlers could be lost mid-tap */
@@ -57,6 +57,19 @@ export class Inventory {
       else if (a === 'fist') { R.equip('fist'); this.render(); }
       else if (a === 'item') { if (d.drop) { cs.dropItem(id); return; } cs.useItem(id); this.render(); }
     });
+    /* v730 PUBG-style DRAG: hold the PICTURE of an item or a gun and pull it out of the list (sideways on a phone, any way with a mouse): let go on the red DROP bar at the bottom of the screen, or outside the panel, and it lands on the ground. A vertical swipe on the picture still scrolls the list, a plain tap still uses the item. */
+    let dg = null, ghost = null, zone = null;
+    const hotAt = (x, y) => { const r = el.querySelector('.iv-box').getBoundingClientRect(); return y >= window.innerHeight - 72 || x < r.left || x > r.right || y < r.top; };
+    const endDrag = (e, doIt) => { const d = dg; dg = null; if (ghost) { ghost.remove(); ghost = null; } if (zone) zone.style.display = 'none'; if (!d || !d.on) return; if (doIt && e && hotAt(e.clientX, e.clientY) && this.open) { const cs = this.cs; if (d.a === 'gun') cs.dropGun(d.id); else cs.dropItem(d.id); this.render(); } };
+    el.addEventListener('pointerdown', (e) => { const t = e.target, im = t && t.closest ? t.closest('.iv-row > i') : null, row = im && im.parentElement; if (!row || !row.dataset.a || row.dataset.a === 'fist' || row.classList.contains('empty')) return; dg = { x: e.clientX, y: e.clientY, row, id: row.dataset.id, a: row.dataset.a, on: false, touch: e.pointerType === 'touch', pid: e.pointerId, html: im.innerHTML }; }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!dg || e.pointerId !== dg.pid) return; const dx = e.clientX - dg.x, dy = e.clientY - dg.y;
+      if (!dg.on) { if (Math.hypot(dx, dy) < 14) return; if (dg.touch && Math.abs(dx) < Math.abs(dy) * 1.2) { dg = null; return; } dg.on = true; dn = null;
+        ghost = document.createElement('div'); ghost.id = 'iv-ghost'; ghost.innerHTML = dg.html; document.body.appendChild(ghost);
+        if (!zone) { zone = document.createElement('div'); zone.id = 'iv-dz'; zone.textContent = '\u2193  DROP HERE  \u2193'; document.body.appendChild(zone); } zone.style.display = 'flex'; }
+      ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; zone.classList.toggle('hot', hotAt(e.clientX, e.clientY));
+    }, { passive: true });
+    window.addEventListener('pointerup', (e) => { if (dg && e.pointerId === dg.pid) endDrag(e, true); }); window.addEventListener('pointercancel', (e) => { if (dg && e.pointerId === dg.pid) endDrag(e, false); });
     document.body.appendChild(el); this.el = el;
   }
   bag() {   // the round bag button next to the map buttons
@@ -98,7 +111,8 @@ export class Inventory {
     let used = 0;
     for (const it of ITEMS) {
       const n = cs.count(it.k); used += n; const row = document.createElement('div'); row.className = 'iv-row item' + (n > 0 ? '' : ' empty') + (it.k === 'scope' && R.telescope ? ' sel' : '') + (SILC[it.k] && cb.silOn && cb.silOn[SILC[it.k]] && n > 0 ? ' sel' : '') + (ATT[it.k] && cb.attOn && cb.attOn[ATT[it.k]] && n > 0 ? ' sel' : '');
-      row.style.setProperty('--c', it.col); row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + '</b><small>' + (SILC[it.k] && cb.silOn && cb.silOn[SILC[it.k]] && n > 0 ? 'FITTED - quiet shots, no flash. Tap to take off' : ATT[it.k] && cb.attOn && cb.attOn[ATT[it.k]] && n > 0 ? 'FITTED - tap to take off' : it.info) + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? BTNS('USE') : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
+      row.style.setProperty('--c', it.col); const arm = (it.k === 'vest' || it.k === 'helmet') && n > 0, alv = arm ? ((it.k === 'vest' ? cb.vestLv : cb.helmLv) || 1) : 0, asp = arm ? cb[it.k === 'vest' ? 'vestSp' : 'helmSp'] : null;   /* v730: the worn armor shows its level + condition, and the spare in the bag */
+      row.innerHTML = '<i>' + pic(cs, it.k, it.icon) + '</i><div><b>' + it.name + (arm ? ' LV' + alv : '') + '</b><small>' + (arm ? 'condition ' + Math.round(it.k === 'vest' ? cb.vestHp : cb.helmHp) + (asp ? '  \u00b7  SPARE LV' + asp.lv + ' in the bag - tap USE to swap' : '  \u00b7  a better one goes on by itself') : SILC[it.k] && cb.silOn && cb.silOn[SILC[it.k]] && n > 0 ? 'FITTED - quiet shots, no flash. Tap to take off' : ATT[it.k] && cb.attOn && cb.attOn[ATT[it.k]] && n > 0 ? 'FITTED - tap to take off' : it.info) + '</small></div><em>x' + n + (it.key ? '<u>' + it.key + '</u>' : '') + '</em>' + (n > 0 ? BTNS('USE') : '');   /* v281: EVERY item can be dropped (one at a time) so a teammate can pick it up */
       row.dataset.a = 'item'; row.dataset.id = it.k; items.appendChild(row);
     }
     this.el.querySelector('.iv-cap').textContent = used + ' items';

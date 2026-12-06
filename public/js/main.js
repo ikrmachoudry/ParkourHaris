@@ -3050,7 +3050,7 @@ function toggleSound() { app.muted = !app.muted; A.setMuted(app.muted); const bs
 
 // ------------------------------------------------------------------ v360 SETTINGS (PUBG Mobile style): left tabs, one page of rows. Opened from the title, the lobby and the in-match menu (gear > SETTINGS)
 let setFrom = '';
-const PK_DEF = { gun: 1, ammo: 1, med: 1, armor: 1, throw: 1, gear: 1, w_pistol: 1, w_revolver: 1, w_smg: 1, w_ak: 1, w_ak49: 1, w_m4: 1, w_shotgun: 1, w_sniper: 1 };
+const PK_DEF = { gun: 1, ammo: 1, med: 1, armor: 1, throw: 1, gear: 1, eq: 1, at: 1, w_pistol: 1, w_revolver: 1, w_smg: 1, w_ak: 1, w_ak49: 1, w_m4: 1, w_shotgun: 1, w_sniper: 1 };
 OPT.pk = Object.assign({}, PK_DEF, OPT.pk || {});
 function setTab(pg) {
   const nm = { basic: 'BASIC', gfx: 'GRAPHICS', audio: 'AUDIO', sens: 'SENSITIVITY', ctrl: 'CONTROLS', pick: 'PICK UP' };
@@ -3449,7 +3449,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v729'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v730'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
