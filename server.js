@@ -224,7 +224,7 @@ const goMsg = (room, meta) => ({
 
 function addDroids(room) { if (room.chost) (room.teams || []).forEach((t, di) => { if (t.droid && t.ids.size === 1) room.chost.addDroid(di); }); }   // v507: one INTELLIDROID for every team that asked for one (it takes the empty seat of a 1-player team); v560: one place, also used when the host's bot count rebuilds the match
 /* v750 THE PRE-MATCH HALL: before a shared Jang match (2+ real players) everybody stands in a big greenhouse hall for at least HALL_MIN ms: they meet (walk, talk, chat, punch without damage, dance / sad) while every phone builds the map + plane in the background and answers 'hready'. The plane starts for everybody at the same moment (the real start below) once all phones are ready, or after HALL_MAX at the latest. A client without the hall (old cached page) never answers: after 8 s it counts as ready and simply builds the match when the real 'go' arrives. */
-const HALL_MIN = 20000, HALL_MAX = 75000;
+const HALL_MIN = 20000, HALL_MAX = +process.env.PH_HALL_MAX || 75000;   // (PH_HALL_MAX: for slow test machines)
 function startRound(room) {
   if (!room.combat || room.players.size < 2 || room.hall) return startRoundReal(room);
   const meta = LEVEL_META[room.level];
