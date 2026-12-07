@@ -1,9 +1,9 @@
 /* v750 THE PRE-MATCH HALL (Jang team match, 2+ real players).
-   Before the plane scene every real player (own team + opponents, never the INTELLIDROID) stands in one big greenhouse / farm hall with grass on the floor.
+   Before the plane scene every real player (own team + opponents, never the INTELLIDROID) stands in one big empty military hangar (v751; was a greenhouse). It also opens for a single player / solo.
    They walk, talk (push to talk), chat, punch (a pose and a sound, NO damage: nothing here can be hit) and dance / sad. Meanwhile every phone builds the map and the plane behind it.
    It is a self-contained overlay (own small WebGL scene, like the victory page): there is NO physics world, NO collision with the map, nothing to clip into:
    the walkable area is a plain rectangle (the planters, hay and crates stand OUTSIDE it, along the walls) and players pass through each other.
-   The server (server.js startRound) keeps the hall for at least 20 s, waits until every phone answered 'hready', then sends the real 'go' (rel:1) and everybody's plane starts together.
+   The server (server.js startRound) keeps the hall for at least 10 s, waits until every phone answered 'hready', then sends the real 'go' (rel:1) and everybody's plane starts together.
    REMOVE IT: server.js HALL_MIN/startRound wrapper (set room.combat check false) - the client then never sees 'hall' and the old flow runs. */
 import * as THREE from 'three';
 import { makeHero, makeSkin, loadDance, loadSad, preloadActors, HERO_GLB, JANG_GLB } from './glbactor.js';
@@ -18,67 +18,64 @@ let cur = null;
 
 const rnd = (() => { let s = 90210; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })();
 
-function grassTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#4d9a3a'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) { const x = rnd() * 256, y = rnd() * 256, l = 3 + rnd() * 6, t = rnd(); g.strokeStyle = t < 0.4 ? '#3f8a2e' : t < 0.75 ? '#5fae48' : '#79c25a'; g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 3, y - l); g.stroke(); }
-  for (let i = 0; i < 40; i++) { g.fillStyle = ['#f4e04d', '#ffffff', '#ff8aa8'][i % 3]; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 1.2, 0, 6.3); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 9); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+function floorTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#7d848a'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5000; i++) { const x = rnd() * 512, y = rnd() * 512, t = rnd(); g.fillStyle = t < 0.5 ? 'rgba(60,66,72,.16)' : 'rgba(170,176,182,.14)'; g.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 2); }
+  g.strokeStyle = 'rgba(40,44,50,.55)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);   // the slab joints
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 6); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function wallTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#5b6b57'; g.fillRect(0, 0, 256, 128);
+  for (let x = 0; x < 256; x += 16) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x, 0, 3, 128); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 3, 0, 2, 128); }   // corrugated steel ribs
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 1); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function signTex(text) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#6b4a2b'; g.fillRect(0, 0, 1024, 256); g.strokeStyle = '#3c2814'; g.lineWidth = 14; g.strokeRect(10, 10, 1004, 236);
-  g.fillStyle = '#f6e7b8'; g.font = '800 120px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 135);
+  g.fillStyle = '#2b3328'; g.fillRect(0, 0, 1024, 256); g.strokeStyle = '#f2c230'; g.lineWidth = 12; g.strokeRect(10, 10, 1004, 236);
+  g.fillStyle = '#f2f0dc'; g.font = '800 112px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 135);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+/* the big empty military hangar: a concrete apron floor with painted lines, ribbed steel walls, roof trusses, flood lights.
+   Everything that is not floor stands OUTSIDE the walkable rectangle (x +-17.5, z +-11.5). */
 function buildHall(scene) {
-  scene.background = new THREE.Color('#bfe4ff'); scene.fog = new THREE.Fog('#cfe9ff', 45, 95);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#9fd08a', 2.3));
-  const sun = new THREE.DirectionalLight('#fff6dd', 2.2); sun.position.set(14, 26, 10); scene.add(sun);
-  const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...(o || {}) });
-  // grass floor (the whole hall) + a worn dirt path down the middle
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 32), new THREE.MeshLambertMaterial({ map: grassTex() })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(40, 3.2), std('#9b7b52')); path.rotation.x = -Math.PI / 2; path.position.y = 0.012; scene.add(path);
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), std('#5da04a')); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; scene.add(outer);
-  // greenhouse frame: steel arches every 4 m, a ridge beam, glass roof + glass walls (see-through), low brick base
-  const steel = new THREE.MeshLambertMaterial({ color: '#eef2f5', emissive: '#6d747a' }), glass = new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.16, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
-  const R = 15, H = 8.5;
-  for (const x of [-20, 20]) {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(R, 0.1, 6, 28, Math.PI), steel); arch.rotation.y = Math.PI / 2; arch.scale.set(1, H / R, 1); arch.position.x = x; scene.add(arch);
-  }
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 40.4, 8), steel); ridge.rotation.z = Math.PI / 2; ridge.position.set(0, H, 0); scene.add(ridge);
-  for (const a of [-1.1, -0.55, 0.55, 1.1]) { const pur = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 40.2, 6), steel); pur.rotation.z = Math.PI / 2; pur.position.set(0, H * Math.cos(a * 0.9), R * Math.sin(a * 0.9)); scene.add(pur); }
-  { const roof = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 40, 28, 1, true, Math.PI, Math.PI), glass); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.scale.set(1, 1, H / R); roof.rotation.order = 'YXZ'; scene.add(roof); }
-  for (const sx of [-20, 20]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(30, 8.6), glass); w.position.set(sx, 4.3, 0); w.rotation.y = Math.PI / 2; scene.add(w); }
-  for (const sz of [-15, 15]) { const base = new THREE.Mesh(new THREE.BoxGeometry(40, 0.9, 0.4), std('#a8543a')); base.position.set(0, 0.45, sz); scene.add(base); }
-  for (const sx of [-20, 20]) { const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, 30), std('#a8543a')); base.position.set(sx, 0.45, 0); scene.add(base); }
-  // the sign on the far end + hanging lights
-  { const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({ map: signTex('JANG FARM HALL') })); sg.position.set(0, 5.2, -14.7); scene.add(sg); }
-  { const bulb = new THREE.MeshBasicMaterial({ color: '#fff2b0' }); const bg = new THREE.SphereGeometry(0.14, 8, 6); for (let x = -18; x <= 18; x += 2) for (const z of [-7, 7]) { const b = new THREE.Mesh(bg, bulb); b.position.set(x, 5.6 + 0.35 * Math.cos((x % 4) ? 0 : 3.1), z); scene.add(b); } }
-  // planter beds with crops along both long walls (OUTSIDE the walkable rectangle: z 12.4 .. 14.4)
-  const bed = std('#6b4a2b'), soil = std('#3b2a1a'), leaf = std('#2f9a3a'), leaf2 = std('#4ab84a'), fruit = std('#e53b2b');
-  const crops = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.8, 6), leaf, 260), crops2 = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 7, 6), leaf2, 260), tom = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 6, 5), fruit, 120);
-  const m4 = new THREE.Matrix4(); let ci = 0, ti = 0;
-  for (const sz of [-1, 1]) for (let x = -18; x <= 18; x += 9) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.6, 1.9), bed); b.position.set(x, 0.3, sz * 13.4); scene.add(b);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.08, 1.6), soil); s.position.set(x, 0.62, sz * 13.4); scene.add(s);
-    for (let i = 0; i < 12 && ci < 260; i++) for (const dz of [-0.45, 0.45]) { if (ci >= 260) break; const px = x - 3.3 + i * 0.6, pz = sz * 13.4 + dz; m4.makeTranslation(px, 1.0, pz); crops.setMatrixAt(ci, m4); m4.makeTranslation(px, 0.85, pz + 0.05); crops2.setMatrixAt(ci, m4); ci++; if (ti < 120 && i % 2 === 0) { m4.makeTranslation(px + 0.12, 0.92, pz + 0.18); tom.setMatrixAt(ti++, m4); } }
-  }
-  crops.count = ci; crops2.count = ci; tom.count = ti; scene.add(crops, crops2, tom);
-  // hay bales, crates, barrels at the two short ends and in the corners (also outside the walkable rectangle)
-  const hay = std('#d9b24a'), band = std('#8a6a22'), wood = std('#b07a3e'), barrel = std('#2f6fb0');
-  const bale = (x, z, ry) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.3, 14), hay); b.rotation.z = Math.PI / 2; b.rotation.y = ry; b.position.set(x, 0.75, z); scene.add(b); const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.03, 4, 14), new THREE.MeshStandardMaterial({ color: '#8a6a22' })); r1.rotation.y = Math.PI / 2 + ry; r1.position.copy(b.position); scene.add(r1); };
-  for (const [x, z] of [[-19.1, -9], [-19.1, -6.8], [-19.1, 6.8], [-19.1, 9], [19.1, -9], [19.1, 9], [19.1, -6.8], [19.1, 6.8]]) bale(x, z, Math.PI / 2);
-  { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.3, 14), hay); b.rotation.z = Math.PI / 2; b.rotation.y = Math.PI / 2; b.position.set(-19.1, 2.1, -8); scene.add(b); }
-  for (const [x, z] of [[-19, -1.6], [-19, 1.6], [19, -1.6], [19, 1.6]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.4), wood); c.position.set(x, 0.55, z); scene.add(c); const l = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.5), std('#8a5a2a')); l.position.set(x, 1.15, z); scene.add(l); }
-  for (const [x, z] of [[-19.2, 11.8], [19.2, -11.8], [-19.2, -11.8], [19.2, 11.8]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 1.1, 14), barrel); b.position.set(x, 0.55, z); scene.add(b); }
-  // a wooden fence row near each end of the walkable area (decoration at the border, not inside it)
-  const fenceM = std('#a8793e');
-  for (const sz of [-1, 1]) for (let x = -17; x <= 17; x += 1.7) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), fenceM); p.position.set(x, 0.5, sz * 12.3); scene.add(p); }
-  for (const sz of [-1, 1]) for (const y of [0.35, 0.75]) { const r = new THREE.Mesh(new THREE.BoxGeometry(35.2, 0.08, 0.06), fenceM); r.position.set(0, y, sz * 12.3); scene.add(r); }
-  // a few flowering shrubs in pots near the walkway ends
-  for (const [x, z] of [[-16.5, -12], [16.5, -12], [-16.5, 12], [16.5, 12]]) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.6, 10), std('#b5532f')); pot.position.set(x, 0.3, z * 0.97); scene.add(pot); const bush = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), leaf2); bush.position.set(x, 1.1, z * 0.97); scene.add(bush); }
+  scene.background = new THREE.Color('#202830'); scene.fog = new THREE.Fog('#26303a', 50, 110);
+  scene.add(new THREE.HemisphereLight('#dfe9f5', '#59616a', 2.1));
+  const sun = new THREE.DirectionalLight('#fff3dd', 1.9); sun.position.set(10, 30, 14); scene.add(sun);
+  const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.1, ...(o || {}) });
+  const W = 30, D = 34, BZ = -22, H = 15;   // half width, front wall z, back wall z, height
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, D - BZ), new THREE.MeshLambertMaterial({ map: floorTex() })); floor.rotation.x = -Math.PI / 2; floor.position.z = (D + BZ) / 2; scene.add(floor);
+  const wm = new THREE.MeshLambertMaterial({ map: wallTex() });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2 * W, H, 0.6), wm); back.position.set(0, H / 2, BZ); scene.add(back);
+  for (const sx of [-W, W]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, H, D - BZ), wm); w.position.set(sx, H / 2, (D + BZ) / 2); scene.add(w); }
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(2 * W, H, 0.6), wm); fr.position.set(0, H / 2, D); scene.add(fr);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, D - BZ), new THREE.MeshLambertMaterial({ color: '#3a4350' })); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, (D + BZ) / 2); scene.add(ceil);
+  // roof trusses every 7 m + long beams
+  const steel = std('#454d57', { metalness: 0.4, roughness: 0.6 });
+  for (let z = BZ + 4; z < D; z += 7) { const t = new THREE.Mesh(new THREE.BoxGeometry(2 * W, 0.5, 0.5), steel); t.position.set(0, H - 0.5, z); scene.add(t); const t2 = new THREE.Mesh(new THREE.BoxGeometry(2 * W, 0.3, 0.3), steel); t2.position.set(0, H - 2.2, z); scene.add(t2); }
+  for (const x of [-20, -10, 0, 10, 20]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, D - BZ), steel); b.position.set(x, H - 0.7, (D + BZ) / 2); scene.add(b); }
+  // the big hangar door in the back wall (dark, with panels and hazard stripes) + the sign above it
+  { const door = new THREE.Mesh(new THREE.PlaneGeometry(26, 11), std('#2c333b')); door.position.set(0, 5.5, BZ + 0.35); scene.add(door);
+    for (let i = -6; i <= 6; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.18, 11, 0.12), steel); r.position.set(i * 2, 5.5, BZ + 0.4); scene.add(r); }
+    const hz = document.createElement('canvas'); hz.width = 512; hz.height = 32; const g = hz.getContext('2d'); g.fillStyle = '#f2c230'; g.fillRect(0, 0, 512, 32); g.fillStyle = '#16191d'; for (let x = -32; x < 544; x += 64) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 32, 32); g.lineTo(x + 64, 0); g.lineTo(x + 32, 0); g.fill(); }
+    const ht = new THREE.CanvasTexture(hz); ht.wrapS = THREE.RepeatWrapping; ht.repeat.set(2, 1); const hm = new THREE.MeshBasicMaterial({ map: ht });
+    for (const y of [0.3, 11.2]) { const s2 = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.5), hm); s2.position.set(0, y, BZ + 0.42); scene.add(s2); }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), new THREE.MeshBasicMaterial({ map: signTex('JANG AIR BASE') })); sg.position.set(0, 13, BZ + 0.45); scene.add(sg); }
+  // painted floor lines: a safety border just outside the walkable area, a centre taxi line and a big circle
+  const paint = (w, d, x, z, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); scene.add(m); return m; };
+  paint(2 * 18.4, 0.28, 0, 12.2, '#f2c230'); paint(2 * 18.4, 0.28, 0, -12.2, '#f2c230'); paint(0.28, 2 * 12.2, 18.4, 0, '#f2c230'); paint(0.28, 2 * 12.2, -18.4, 0, '#f2c230');
+  for (let x = -16; x <= 16; x += 4) paint(2.2, 0.3, x, 0, '#e8e8e0');
+  { const ring = new THREE.Mesh(new THREE.RingGeometry(4.6, 4.9, 48), new THREE.MeshBasicMaterial({ color: '#e8e8e0', side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring); }
+  // flood lights hanging from the trusses (emissive panels, no extra lights)
+  { const lm = new THREE.MeshBasicMaterial({ color: '#fff6d0' }); for (let x = -24; x <= 24; x += 8) for (const z of [-12, 0, 12, 24]) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.7), lm); l.position.set(x, H - 3, z); scene.add(l); } }
+  // props along the back wall and in the corners (OUTSIDE the walkable area): fuel drums, crate stacks, sandbags, cones
+  const drum = [std('#8a3b2a'), std('#3d5a3a'), std('#4a5058')], crate = std('#6e6a4a'), sand = std('#a89466');
+  for (let i = 0; i < 18; i++) { const x = -26 + i * 1.1 + (i > 8 ? 17 : 0), d = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 12), drum[i % 3]); d.position.set(x, 0.5, -20.8 + (i % 2) * 0.1); scene.add(d); }
+  for (const [x, z] of [[-24, -16], [24, -16], [-24, 20], [24, 20], [-26, 0], [26, 0]]) { for (let k = 0; k < 3; k++) { const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 2.2), crate); c1.position.set(x + (k % 2) * 0.2, 0.8 + k * 1.6 * (k === 2 ? 1 : 0), z + k * 2.3 * (k < 2 ? 1 : 0)); scene.add(c1); } }
+  for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.6), sand); b.position.set(sx * 21.5, 0.23 + (i % 2) * 0.45 * 0, -19 + i * 1.3); b.rotation.y = 0.04 * (i % 3); scene.add(b); }
+  { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 10), new THREE.MeshStandardMaterial({ color: '#ff7a1a' })); for (let x = -17; x <= 17; x += 3.4) for (const z of [-13.2, 13.2]) { const c2 = cone.clone(); c2.position.set(x, 0.35, z); scene.add(c2); } }
 }
 
 export function startHall(o) {
@@ -86,7 +83,7 @@ export function startHall(o) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' }); } catch (e) { return null; }
   const touch = !!o.isTouch, el = document.createElement('div'); el.id = 'prehall';
-  el.innerHTML = '<style>#prehall{position:fixed;inset:0;z-index:150;background:#bfe4ff;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}'
+  el.innerHTML = '<style>#prehall{position:fixed;inset:0;z-index:150;background:#202830;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}'
     + '#prehall canvas{position:absolute;inset:0;width:100%;height:100%}'
     + '#prehall .ph-top{position:absolute;left:0;right:0;top:max(8px,env(safe-area-inset-top));text-align:center;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.7)}'
     + '#prehall .ph-ti{font:800 clamp(15px,2.6vw,24px)/1.1 system-ui,sans-serif;letter-spacing:.06em}'
@@ -105,7 +102,7 @@ export function startHall(o) {
     + '#prehall .ph-help{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 74px);text-align:center;font:700 12px/1.3 system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.95}'
     + '</style>'
     + '<div class="ph-top"><div class="ph-st" id="ph-st">LOADING THE MAP...</div><div class="ph-bar"><i id="ph-bar"></i></div></div>'
-    + '<div class="ph-help">' + (touch ? 'Drag the circle to walk. Say hi: nobody can be hurt here.' : 'WASD / arrows walk · F punch (no damage) · G dance · B sad · hold T to talk · Enter to chat') + '</div>'
+    + '<div class="ph-help">' + (touch ? 'Drag the circle to walk. Nobody can be hurt here.' : 'WASD / arrows walk · F punch (no damage) · G dance · B sad · hold T to talk · Enter to chat') + '</div>'
     + '<button class="ph-b ph-mic" id="ph-mic" style="display:none">\u{1F3A4} TALK</button>'
     + (touch ? '<div class="ph-js" id="ph-js"><i id="ph-jk"></i></div>' : '')
     + '<div class="ph-chat"><div class="ph-log" id="ph-log"></div><div class="ph-in"><input id="ph-ci" maxlength="120" placeholder="Say something..." autocomplete="off"><button id="ph-cs">SEND</button></div></div>'
@@ -174,7 +171,7 @@ export function startHall(o) {
   }
 
   // ---------- frame loop
-  const st = { el, renderer, scene, actors, raf: 0, ms: o.ms || 20000, t0: performance.now(), ready: false, rN: 0, nN: ppl.length, msg: '', prog: 0, onResize: null, keys, kd, ku, cam };
+  const st = { el, renderer, scene, actors, raf: 0, ms: o.ms || 10000, t0: performance.now(), ready: false, rN: 0, nN: ppl.length, msg: '', prog: 0, onResize: null, keys, kd, ku, cam };
   const v = new THREE.Vector3(), camT = new THREE.Vector3(); let prevT = performance.now(), camInit = false;
   const resize = () => { const w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 62 : 48; cam.updateProjectionMatrix(); };
   resize(); st.onResize = resize; window.addEventListener('resize', resize); window.addEventListener('orientationchange', resize);

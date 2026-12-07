@@ -223,10 +223,10 @@ const goMsg = (room, meta) => ({
 });
 
 function addDroids(room) { if (room.chost) (room.teams || []).forEach((t, di) => { if (t.droid && t.ids.size === 1) room.chost.addDroid(di); }); }   // v507: one INTELLIDROID for every team that asked for one (it takes the empty seat of a 1-player team); v560: one place, also used when the host's bot count rebuilds the match
-/* v750 THE PRE-MATCH HALL: before a shared Jang match (2+ real players) everybody stands in a big greenhouse hall for at least HALL_MIN ms: they meet (walk, talk, chat, punch without damage, dance / sad) while every phone builds the map + plane in the background and answers 'hready'. The plane starts for everybody at the same moment (the real start below) once all phones are ready, or after HALL_MAX at the latest. A client without the hall (old cached page) never answers: after 8 s it counts as ready and simply builds the match when the real 'go' arrives. */
-const HALL_MIN = 20000, HALL_MAX = +process.env.PH_HALL_MAX || 75000;   // (PH_HALL_MAX: for slow test machines)
+/* v750 THE PRE-MATCH HALL: before a shared Jang match (2+ real players) everybody stands in a big military hangar hall for at least HALL_MIN ms: they meet (walk, talk, chat, punch without damage, dance / sad) while every phone builds the map + plane in the background and answers 'hready'. The plane starts for everybody at the same moment (the real start below) once all phones are ready, or after HALL_MAX at the latest. A client without the hall (old cached page) never answers: after 8 s it counts as ready and simply builds the match when the real 'go' arrives. */
+const HALL_MIN = 10000, HALL_MAX = +process.env.PH_HALL_MAX || 75000;   // (PH_HALL_MAX: for slow test machines)
 function startRound(room) {
-  if (!room.combat || room.players.size < 2 || room.hall) return startRoundReal(room);
+  if (!room.combat || room.players.size < 1 || room.hall) return startRoundReal(room);   // v751: the hall also opens for ONE real player (team + INTELLIDROID)
   const meta = LEVEL_META[room.level];
   clearTimers(room); dropHost(room);
   room.phase = 'countdown'; room.seed = 1 + Math.floor(Math.random() * 1e9); room.t0 = Date.now();
@@ -237,7 +237,7 @@ function startRound(room) {
     const h = room.hall; if (!h || room.phase !== 'countdown') return;
     const el = Date.now() - h.t0, ids = [...room.players.keys()];
     const ok = ids.every((id) => h.ready.has(id) || (el > 8000 && !h.ack.has(id)));
-    if (room.players.size < 2 || (el >= HALL_MIN && ok) || el >= HALL_MAX) { room.hall = null; room.hallGo = true; startRoundReal(room); return; }
+    if (room.players.size < 1 || (el >= HALL_MIN && ok) || el >= HALL_MAX) { room.hall = null; room.hallGo = true; startRoundReal(room); return; }
     room.timers.push(setTimeout(poll, 400));
   };
   room.timers.push(setTimeout(poll, 400));
