@@ -6,7 +6,7 @@
    The server (server.js startRound) keeps the hall for at least 10 s, waits until every phone answered 'hready', then sends the real 'go' (rel:1) and everybody's plane starts together.
    REMOVE IT: server.js HALL_MIN/startRound wrapper (set room.combat check false) - the client then never sees 'hall' and the old flow runs. */
 import * as THREE from 'three';
-import { makeHero, makeSkin, loadDance, loadSad, preloadActors, HERO_GLB, JANG_GLB } from './glbactor.js';
+import { makeHero, makeSkin, loadDance, loadSad, preloadActors, HERO_GLB, JANG_GLB, isJangSet, setJangSet } from './glbactor.js';
 import * as A from './audio.js';
 
 const TCOL = ['#ffd23f', '#4aa8ff', '#ff5a5a', '#5ef0a0'];
@@ -103,7 +103,7 @@ export function startHall(o) {
     + '#prehall .ph-help{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 74px);text-align:center;font:700 12px/1.3 system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.95}'
     + '</style>'
     + '<div class="ph-top"><div class="ph-st" id="ph-st">LOADING THE MAP...</div><div class="ph-bar"><i id="ph-bar"></i></div></div>'
-    + '<div class="ph-help">' + (touch ? 'Drag the circle to walk. Nobody can be hurt here.' : 'WASD / arrows walk · F punch (no damage) · G dance · B sad · hold T to talk · Enter to chat') + '</div>'
+    + '<div class="ph-help">' + (touch ? 'Circle = walk, drag the screen = look. Nobody can be hurt here.' : 'WASD walk · drag or Q/E turn the view · F punch (no damage) · G dance · B sad · hold T to talk · Enter to chat') + '</div>'
     + '<button class="ph-b ph-mic" id="ph-mic" style="display:none">\u{1F3A4} TALK</button>'
     + (touch ? '<div class="ph-js" id="ph-js"><i id="ph-jk"></i></div>' : '')
     + '<div class="ph-chat"><div class="ph-log" id="ph-log"></div><div class="ph-in"><input id="ph-ci" maxlength="120" placeholder="Say something..." autocomplete="off"><button id="ph-cs">SEND</button></div></div>'
@@ -118,7 +118,7 @@ export function startHall(o) {
   const ppl = (o.ppl || []).filter((p) => p.id !== undefined);
   const actors = new Map();
   const mk = (p, i) => {
-    const sk = p.skin | 0, c = sk >= 4 ? makeSkin(sk) : makeHero(p.char | 0), ang = (i / Math.max(1, ppl.length)) * 6.283 + 0.4, rr = 4 + (i % 2) * 2.2;
+    const sk = p.skin | 0, jsOld = isJangSet(); setJangSet(true); let c; try { c = sk >= 4 && sk <= 8 ? makeSkin(sk, undefined, false) : makeHero((p.char | 0) % 4, undefined, false); } finally { setJangSet(jsOld); }   /* v753: the SAME characters as in the match: the Jang models (the hall opens before the match switches the Jang set on, so skins 0-3 used to be the old city heroes) */ const ang = (i / Math.max(1, ppl.length)) * 6.283 + 0.4, rr = 4 + (i % 2) * 2.2;
     const x = Math.cos(ang) * rr, z = Math.sin(ang) * rr * 0.7 + 1;
     c.group.position.set(x, 0, z); scene.add(c.group);
     const lab = document.createElement('div'); lab.className = 'ph-nm'; lab.innerHTML = '<i style="background:' + TCOL[p.tm & 3] + '"></i>' + esc(p.name) + (p.id === o.myId ? ' (YOU)' : ''); el.appendChild(lab);
@@ -174,7 +174,9 @@ export function startHall(o) {
   // ---------- frame loop
   const st = { el, renderer, scene, actors, raf: 0, ms: o.ms || 10000, t0: performance.now(), ready: false, rN: 0, nN: ppl.length, msg: '', prog: 0, onResize: null, keys, kd, ku, cam };
   const v = new THREE.Vector3(), camT = new THREE.Vector3(); let prevT = performance.now(), camInit = false;
-  const resize = () => { const w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 62 : 48; cam.updateProjectionMatrix(); };
+  let camYaw = Math.PI;   /* v753: the same third-person camera as in the match (62 deg, 3.5 m behind, a little above, over the right shoulder); drag (mouse or finger) or Q / E turns it, W / the stick walks where the camera looks */
+  { let pid = null, lx = 0; el.addEventListener('pointerdown', (e) => { if (pid !== null || (e.target.closest && e.target.closest('button,input,.ph-js,.ph-chat'))) return; pid = e.pointerId; lx = e.clientX; }); window.addEventListener('pointermove', (e) => { if (e.pointerId !== pid) return; camYaw -= (e.clientX - lx) * 0.0075; lx = e.clientX; }); const pe = (e) => { if (e.pointerId === pid) pid = null; }; window.addEventListener('pointerup', pe); window.addEventListener('pointercancel', pe); }
+  const resize = () => { const w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = 62; cam.updateProjectionMatrix(); };
   resize(); st.onResize = resize; window.addEventListener('resize', resize); window.addEventListener('orientationchange', resize);
   const stEl = el.querySelector('#ph-st'), barEl = el.querySelector('#ph-bar');
   function frame() {
@@ -182,6 +184,8 @@ export function startHall(o) {
     const now = performance.now(), dt = Math.min(0.06, (now - prevT) / 1000); prevT = now;
     // my movement: a plain rectangle, no obstacles, no physics
     let mx = joy.x, mz = joy.z; if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1; if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mz += 1;
+    if (keys.has('KeyQ')) camYaw += 1.9 * dt; if (keys.has('KeyE')) camYaw -= 1.9 * dt;
+    { const iy = -mz, ix = mx, hx = Math.sin(camYaw), hz = Math.cos(camYaw); mx = hx * iy - hz * ix; mz = hz * iy + hx * ix; }   // camera-relative
     const ml = Math.hypot(mx, mz); let spd = 0;
     if (ml > 0.12) { const k = Math.min(1, ml) / ml; mx *= k; mz *= k; spd = 4.2 * Math.min(1, ml); my.x = Math.max(-HX, Math.min(HX, my.x + mx * 4.2 * dt)); my.z = Math.max(-HZ, Math.min(HZ, my.z + mz * 4.2 * dt)); const want = Math.atan2(mx, mz); my.r += Math.atan2(Math.sin(want - my.r), Math.cos(want - my.r)) * Math.min(1, dt * 12); if (my.act) { my.act = 0; my.dance = null; send(true); } }
     my.spd = spd; send(false);
@@ -193,8 +197,10 @@ export function startHall(o) {
       a.c.group.position.set(a.x, 0, a.z); a.c.group.rotation.y = a.r;
       try { a.c.update(dt, { grounded: true, speed: a.spd, vy: 0, dance: a.dance || undefined, punch }); } catch (e) { /* the clip files may still be loading */ }
     }
-    // camera: behind and above me, fixed direction (north up), smooth
-    camT.set(my.x * 0.85, 9.4, my.z * 0.85 + 14); if (!camInit) { cam.position.copy(camT); camInit = true; } cam.position.lerp(camT, Math.min(1, dt * 4)); cam.lookAt(my.x * 0.85, 1.0, my.z * 0.85 - 0.5);
+    // camera: the match camera: 3.5 m behind me, pitched 0.17 rad, over the right shoulder
+    { const hx = Math.sin(camYaw), hz = Math.cos(camYaw); const rx = -hz, rz = hx, py = 1.45, D = 3.5, pc = 0.17;
+      camT.set(my.x + rx * 0.62 - hx * D * Math.cos(pc), py + D * Math.sin(pc), my.z + rz * 0.62 - hz * D * Math.cos(pc)); if (!camInit) { cam.position.copy(camT); camInit = true; } cam.position.lerp(camT, Math.min(1, dt * 14));
+      cam.lookAt(my.x + rx * 0.62 + hx * 8, py - 0.2, my.z + rz * 0.62 + hz * 8); }
     cam.updateMatrixWorld();
     for (const a of actors.values()) { v.set(a.x, 2.15, a.z).project(cam); const l = a.lab; if (v.z > 1) { l.style.display = 'none'; continue; } l.style.display = ''; l.style.left = ((v.x + 1) / 2 * el.clientWidth) + 'px'; l.style.top = ((1 - v.y) / 2 * el.clientHeight) + 'px'; }
     // status line
