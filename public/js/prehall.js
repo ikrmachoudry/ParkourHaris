@@ -81,7 +81,8 @@ function buildHall(scene) {
 export function startHall(o) {
   closeHall();
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' }); } catch (e) { return null; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' }); } catch (e) { try { renderer = new THREE.WebGLRenderer({ antialias: false }); } catch (e2) { renderer = null; } }
+  if (!renderer) { const cv = document.createElement('canvas'); renderer = { domElement: cv, setPixelRatio() {}, setSize() {}, render() {}, dispose() {}, forceContextLoss() {} }; }   // v752: no second WebGL context (some phones): the hall still opens (dark screen, names, chat, status) so the 10 s wait and the held plane still work
   const touch = !!o.isTouch, el = document.createElement('div'); el.id = 'prehall';
   el.innerHTML = '<style>#prehall{position:fixed;inset:0;z-index:150;background:#202830;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}'
     + '#prehall canvas{position:absolute;inset:0;width:100%;height:100%}'
