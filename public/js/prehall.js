@@ -92,22 +92,22 @@ export function startHall(o) {
     + '#prehall .ph-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:6px auto 0;width:min(320px,60vw);overflow:hidden}#prehall .ph-bar i{display:block;height:100%;width:0;background:#6bff8a;transition:width .3s}'
     + '#prehall .ph-nm{position:absolute;transform:translate(-50%,0);font:800 12px/1 system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}'
     + '#prehall .ph-nm i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:-1px}'
-    + '#prehall .ph-btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:flex-end}'
+    + '#prehall{--J:clamp(54px,15vmin,78px);--C:clamp(46px,13vmin,70px)}#prehall .ph-r{position:absolute;display:grid;place-items:center;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(110,110,110,.28);color:#fff;font:800 clamp(9px,2.6vmin,12px)/1.05 system-ui,sans-serif;text-align:center;touch-action:none;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}#prehall .ph-r b{display:block;font-size:2.1em;line-height:1}#prehall .ph-r.on{background:rgba(255,210,63,.9) !important;color:#111;border-color:#fff}#prehall .ph-r:active{transform:scale(.94)}'
     + '#prehall .ph-b{min-width:74px;padding:12px 14px;border-radius:14px;border:2px solid rgba(255,255,255,.85);background:rgba(20,40,24,.78);color:#fff;font:800 14px/1 system-ui,sans-serif;touch-action:none;cursor:pointer}'
     + '#prehall .ph-b.on{background:rgba(255,210,63,.9);color:#111}#prehall .ph-b:active{transform:scale(.95)}'
-    + '#prehall .ph-mic{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 8px)}'
-    + '#prehall .ph-js{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);touch-action:none}#prehall .ph-js i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.6)}'
-    + '#prehall .ph-chat{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + ' + (touch ? '146px' : '8px') + ');width:min(340px,56vw);pointer-events:none}'
-    + '#prehall .ph-log{max-height:96px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;font:600 13px/1.25 system-ui,sans-serif;text-shadow:0 1px 3px #000}#prehall .ph-log div{background:rgba(0,0,0,.45);border-radius:6px;padding:2px 7px;width:fit-content;max-width:100%;word-break:break-word}#prehall .ph-log b{color:#ffd23f}#prehall .ph-log .me b{color:#6bff8a}'
-    + '#prehall .ph-in{display:flex;gap:6px;margin-top:6px;pointer-events:auto}#prehall .ph-in input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:2px solid rgba(255,255,255,.8);background:rgba(10,22,12,.78);color:#fff;font:600 14px system-ui,sans-serif;outline:none}#prehall .ph-in button{padding:8px 12px;border-radius:10px;border:2px solid #fff;background:#2f9a3a;color:#fff;font:800 13px system-ui,sans-serif}'
-    + '#prehall .ph-help{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 74px);text-align:center;font:700 12px/1.3 system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.95}'
+    + '#prehall #ph-ju{right:3vw;bottom:40vh;width:var(--J);height:var(--J);background:radial-gradient(circle at 35% 30%,#8dffb0,#17a34a 72%);border-color:#eaffef}#prehall #ph-cr{right:3vw;bottom:calc(40vh - var(--J) - 12px);width:var(--C);height:var(--C);background:radial-gradient(circle at 35% 30%,#9ad0ff,#2563eb 72%);border-color:#e6f1ff}#prehall #ph-pr{right:3vw;bottom:calc(40vh - var(--J) - var(--C) - 24px);width:var(--C);height:var(--C)}#prehall #ph-sp{right:calc(3vw + var(--J) + 12px);bottom:40vh;width:var(--C);height:var(--C)}#prehall #ph-pu{right:calc(3vw + var(--C) + 12px);bottom:calc(40vh - var(--J) - 12px);width:var(--C);height:var(--C)}#prehall #ph-da{right:3vw;top:max(52px,calc(env(safe-area-inset-top) + 48px));width:44px;height:44px}#prehall #ph-sa{right:calc(3vw + 52px);top:max(52px,calc(env(safe-area-inset-top) + 48px));width:44px;height:44px}#prehall #ph-ct{left:max(17px,env(safe-area-inset-left));top:10px;width:44px;height:44px}#prehall #ph-mic{left:calc(max(17px,env(safe-area-inset-left)) + 52px);top:10px;width:44px;height:44px}'
+    + '#prehall .ph-js{position:absolute;left:7vw;bottom:2.3vh;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);touch-action:none}#prehall .ph-js i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.6)}'
+    + '#prehall .ph-chat{position:absolute;left:calc(max(17px,env(safe-area-inset-left)) + 104px);top:10px;width:min(300px,42vw);pointer-events:none}'
+    + '#prehall .ph-log{max-height:78px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;gap:2px;font:600 13px/1.25 system-ui,sans-serif;text-shadow:0 1px 3px #000}#prehall .ph-log div{background:rgba(0,0,0,.45);border-radius:6px;padding:2px 7px;width:fit-content;max-width:100%;word-break:break-word}#prehall .ph-log b{color:#ffd23f}#prehall .ph-log .me b{color:#6bff8a}'
+    + '#prehall .ph-in{display:none;gap:6px;margin-top:0;margin-bottom:5px;pointer-events:auto}#prehall .ph-in.on{display:flex}#prehall .ph-in input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:2px solid rgba(255,255,255,.8);background:rgba(10,22,12,.78);color:#fff;font:600 14px system-ui,sans-serif;outline:none}#prehall .ph-in button{padding:8px 12px;border-radius:10px;border:2px solid #fff;background:#2f9a3a;color:#fff;font:800 13px system-ui,sans-serif}'
+    + '#prehall .ph-help{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:700 11px/1.3 system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.9;transition:opacity 1.2s}'
     + '</style>'
     + '<div class="ph-top"><div class="ph-st" id="ph-st">LOADING THE MAP...</div><div class="ph-bar"><i id="ph-bar"></i></div></div>'
-    + '<div class="ph-help">' + (touch ? 'Circle = walk, drag the screen = look. Nobody can be hurt here.' : 'WASD walk · drag or Q/E turn the view · F punch (no damage) · G dance · B sad · hold T to talk · Enter to chat') + '</div>'
-    + '<button class="ph-b ph-mic" id="ph-mic" style="display:none">\u{1F3A4} TALK</button>'
+    + '<div class="ph-help" id="ph-help">' + (touch ? 'Stick = walk (push to the edge = sprint) \u00b7 drag the screen = look \u00b7 nobody can be hurt here' : 'WASD walk \u00b7 Shift sprint \u00b7 Space jump \u00b7 Z crouch \u00b7 X prone \u00b7 drag or Q/E turn the view \u00b7 F punch \u00b7 G dance \u00b7 B sad \u00b7 hold T talk \u00b7 Enter chat') + '</div>'
+    + '<button class="ph-r" id="ph-mic" style="display:none"><span><b>\u{1F3A4}</b>TALK</span></button><button class="ph-r" id="ph-ct"><span><b>\u{1F4AC}</b>CHAT</span></button>'
     + (touch ? '<div class="ph-js" id="ph-js"><i id="ph-jk"></i></div>' : '')
-    + '<div class="ph-chat"><div class="ph-log" id="ph-log"></div><div class="ph-in"><input id="ph-ci" maxlength="120" placeholder="Say something..." autocomplete="off"><button id="ph-cs">SEND</button></div></div>'
-    + '<div class="ph-btns"><button class="ph-b" id="ph-pu">\u{1F44A} PUNCH</button><button class="ph-b" id="ph-da">\u{1F483} DANCE</button><button class="ph-b" id="ph-sa">\u{1F622} SAD</button></div>';
+    + '<div class="ph-chat"><div class="ph-in" id="ph-in"><input id="ph-ci" maxlength="120" placeholder="Say something..." autocomplete="off"><button id="ph-cs">SEND</button></div><div class="ph-log" id="ph-log"></div></div>'
+    + '<button class="ph-r" id="ph-ju"><span><b>\u2B06</b>JUMP</span></button><button class="ph-r" id="ph-cr"><span><b>\u{1F9CE}</b>CROUCH</span></button><button class="ph-r" id="ph-pr"><span><b>\u{1F6CC}</b>PRONE</span></button><button class="ph-r" id="ph-sp"><span><b>\u{1F3C3}</b>SPRINT</span></button><button class="ph-r" id="ph-pu"><span><b>\u{1F44A}</b>PUNCH</span></button><button class="ph-r" id="ph-da"><b>\u{1F483}</b></button><button class="ph-r" id="ph-sa"><b>\u{1F622}</b></button>';
   document.body.appendChild(el);
   renderer.setPixelRatio(Math.min(touch ? 1 : 2, window.devicePixelRatio || 1)); el.insertBefore(renderer.domElement, el.firstChild);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, 0.1, 160);
@@ -127,27 +127,31 @@ export function startHall(o) {
     { const bd = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.7, 0.3), tm2); bd.position.y = 1.2; phG.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), sm); hd.position.y = 1.72; phG.add(hd); const hl = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 6, 0, 6.3, 0, 1.6), pm); hl.position.y = 1.74; phG.add(hl); for (const sx of [-0.37, 0.37]) { const ar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.16), pm); ar.position.set(sx, 1.2, 0); phG.add(ar); } }
     phG.position.set(x, 0, z); scene.add(phG);
     const lab = document.createElement('div'); lab.className = 'ph-nm'; lab.innerHTML = '<i style="background:' + TCOL[p.tm & 3] + '"></i>' + esc(p.name) + (p.id === o.myId ? ' (YOU)' : ''); el.appendChild(lab);
-    const a = { id: p.id, c, ph: phG, lab, x, z, tx: x, tz: z, r: p.id === o.myId ? 3.14 : ang + 3.14, tr: 0, act: 0, dance: null, until: 0, t: 0, punchT: -1, pc: 0, spd: 0 };
+    const a = { y: 0, vy: 0, cr: false, pr: false, jmp: false, id: p.id, c, ph: phG, lab, x, z, tx: x, tz: z, r: p.id === o.myId ? 3.14 : ang + 3.14, tr: 0, act: 0, dance: null, until: 0, t: 0, punchT: -1, pc: 0, spd: 0 };
     c.group.rotation.y = a.r; actors.set(p.id, a); return a;
   };
   ppl.forEach(mk); if (!actors.has(o.myId)) mk(me, ppl.length);
   const my = actors.get(o.myId);
 
   // ---------- input
-  const keys = new Set(); let joy = { x: 0, z: 0 }, chatOpen = false;
+  const keys = new Set(); let joy = { x: 0, z: 0 }, chatOpen = false; const st0 = {};
   const ci = el.querySelector('#ph-ci'), logEl = el.querySelector('#ph-log');
   const typing = () => document.activeElement === ci;
   const actStart = (code) => { my.act = code; my.dance = ACT_NAMES[code]; my.t = 0; my.until = code >= 6 ? SAD_DUR[ACT_NAMES[code]] + 0.6 : 9; };
   const doPunch = () => { if (my.punchT >= 0) return; my.punchT = 0; my.pc = (my.pc + 1) & 255; my.act = 0; my.dance = null; try { A.sfx.swing && A.sfx.swing(false); } catch (e) { /* noop */ } send(true); };
   const doDance = () => { if (my.act >= 1 && my.act <= 5) { my.act = 0; my.dance = null; } else actStart(1 + Math.floor(Math.random() * 5)); send(true); };
+  const doJump = () => { if (my.y > 0.02 || my.pr) return; my.vy = 6.2; if (my.act) { my.act = 0; my.dance = null; } send(true); };
+  let spHeld = false;
+  const setPose = (c, pr) => { my.cr = c; my.pr = pr; const a = el.querySelector('#ph-cr'), b2 = el.querySelector('#ph-pr'); if (a) a.classList.toggle('on', c); if (b2) b2.classList.toggle('on', pr); if (my.act) { my.act = 0; my.dance = null; } send(true); };
+  const doCrouch = () => setPose(!my.cr, false), doProne = () => setPose(false, !my.pr);
   const doSad = () => { if (my.act >= 6) { my.act = 0; my.dance = null; } else actStart(6 + Math.floor(Math.random() * 3)); send(true); };
   const sendChat = () => { const x = ci.value.replace(/\s+/g, ' ').trim(); if (x && o.send) o.send({ t: 'lchat', x: x.slice(0, 120) }); ci.value = ''; };
   const kd = (e) => {
     if (typing()) { if (e.code === 'Enter') { sendChat(); ci.blur(); } else if (e.code === 'Escape') ci.blur(); e.stopPropagation(); return; }
     const c = e.code; e.stopImmediatePropagation();
     if (e.repeat) { if (c === 'KeyT') e.preventDefault(); return; }
-    if (c === 'Enter') { ci.focus(); e.preventDefault(); return; }
-    if (c === 'KeyF') doPunch(); else if (c === 'KeyG') doDance(); else if (c === 'KeyB') doSad(); else if (c === 'KeyT') { talk(true); e.preventDefault(); } else keys.add(c);
+    if (c === 'Enter') { if (st0.openChat) st0.openChat(); else ci.focus(); e.preventDefault(); return; }
+    if (c === 'KeyF') doPunch(); else if (c === 'KeyG') doDance(); else if (c === 'KeyB') doSad(); else if (c === 'Space') doJump(); else if (c === 'KeyZ' || c === 'KeyC') doCrouch(); else if (c === 'KeyX') doProne(); else if (c === 'KeyT') { talk(true); e.preventDefault(); } else keys.add(c);
     if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault();
   };
   const ku = (e) => { if (typing()) { e.stopPropagation(); return; } e.stopImmediatePropagation(); if (e.code === 'KeyT') talk(false); keys.delete(e.code); };
@@ -156,7 +160,11 @@ export function startHall(o) {
   const mic = el.querySelector('#ph-mic'); if (o.canTalk && o.canTalk()) mic.style.display = '';
   { const dn = (e) => { e.preventDefault(); e.stopPropagation(); talk(true); }, up = () => talk(false); mic.addEventListener('touchstart', dn, { passive: false }); mic.addEventListener('mousedown', dn); mic.addEventListener('touchend', up); mic.addEventListener('touchcancel', up); window.addEventListener('mouseup', up); }
   const bind = (id, fn) => { const b = el.querySelector(id); const f = (e) => { e.preventDefault(); e.stopPropagation(); fn(); }; b.addEventListener('touchstart', f, { passive: false }); b.addEventListener('mousedown', f); };
-  bind('#ph-pu', doPunch); bind('#ph-da', doDance); bind('#ph-sa', doSad);
+  bind('#ph-pu', doPunch); bind('#ph-da', doDance); bind('#ph-sa', doSad); bind('#ph-ju', doJump); bind('#ph-cr', doCrouch); bind('#ph-pr', doProne);
+  { const b = el.querySelector('#ph-sp'), dn = (e) => { e.preventDefault(); e.stopPropagation(); spHeld = true; b.classList.add('on'); }, up = () => { spHeld = false; b.classList.remove('on'); }; b.addEventListener('touchstart', dn, { passive: false }); b.addEventListener('mousedown', dn); b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); window.addEventListener('mouseup', up); }
+  { const inp = el.querySelector('#ph-in'), ctb = el.querySelector('#ph-ct'); const open = () => { inp.classList.add('on'); ci.focus(); }; const f = (e) => { e.preventDefault(); e.stopPropagation(); if (inp.classList.contains('on') && document.activeElement !== ci) { inp.classList.remove('on'); } else open(); }; ctb.addEventListener('touchstart', f, { passive: false }); ctb.addEventListener('mousedown', f); st0.openChat = open; ci.addEventListener('blur', () => setTimeout(() => { if (!ci.value) inp.classList.remove('on'); }, 150)); }
+  if (o.solo) { const c = el.querySelector('#ph-ct'); if (c) c.style.display = 'none'; }
+  setTimeout(() => { const h = el.querySelector('#ph-help'); if (h) h.style.opacity = '0'; }, 12000);
   el.querySelector('#ph-cs').addEventListener('click', () => { sendChat(); });
   ci.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter') { sendChat(); ci.blur(); } });
   if (touch) {   // the walking circle: drag anywhere inside it
@@ -171,9 +179,9 @@ export function startHall(o) {
   // ---------- network pose (10 Hz while it changes, every 1.5 s otherwise)
   let sentAt = 0, last = '';
   function send(force) {
-    if (!o.send) return; const now = performance.now(), s = my.x.toFixed(2) + ',' + my.z.toFixed(2) + ',' + my.r.toFixed(2) + ',' + my.act + ',' + my.pc;
+    if (!o.send) return; const now = performance.now(), s = my.x.toFixed(2) + ',' + my.z.toFixed(2) + ',' + my.r.toFixed(2) + ',' + my.act + ',' + my.pc + ',' + (my.cr ? 1 : 0) + (my.pr ? 1 : 0) + (my.y > 0.05 ? 1 : 0);
     if (!force && (now - sentAt < 100 || (s === last && now - sentAt < 1500))) return; sentAt = now; last = s;
-    o.send({ t: 'hp', x: +my.x.toFixed(2), z: +my.z.toFixed(2), r: +my.r.toFixed(2), a: my.act, pc: my.pc });
+    o.send({ t: 'hp', x: +my.x.toFixed(2), z: +my.z.toFixed(2), r: +my.r.toFixed(2), a: my.act, pc: my.pc, s: (my.cr ? 1 : 0) | (my.pr ? 2 : 0) | (my.y > 0.05 ? 4 : 0) });
   }
 
   // ---------- frame loop
@@ -192,19 +200,21 @@ export function startHall(o) {
     if (keys.has('KeyQ')) camYaw += 1.9 * dt; if (keys.has('KeyE')) camYaw -= 1.9 * dt;
     { const iy = -mz, ix = mx, hx = Math.sin(camYaw), hz = Math.cos(camYaw); mx = hx * iy - hz * ix; mz = hz * iy + hx * ix; }   // camera-relative
     const ml = Math.hypot(mx, mz); let spd = 0;
-    if (ml > 0.12) { const k = Math.min(1, ml) / ml; mx *= k; mz *= k; spd = 4.2 * Math.min(1, ml); my.x = Math.max(-HX, Math.min(HX, my.x + mx * 4.2 * dt)); my.z = Math.max(-HZ, Math.min(HZ, my.z + mz * 4.2 * dt)); const want = Math.atan2(mx, mz); my.r += Math.atan2(Math.sin(want - my.r), Math.cos(want - my.r)) * Math.min(1, dt * 12); if (my.act) { my.act = 0; my.dance = null; send(true); } }
+    const sprintOn = !my.cr && !my.pr && (keys.has('ShiftLeft') || keys.has('ShiftRight') || spHeld || (touch && Math.hypot(joy.x, joy.z) > 0.97)), sp0 = my.pr ? 1.3 : my.cr ? 2.2 : sprintOn ? 7 : 4.2;
+    if (ml > 0.12) { const k = Math.min(1, ml) / ml; mx *= k; mz *= k; spd = sp0 * Math.min(1, ml); my.x = Math.max(-HX, Math.min(HX, my.x + mx * sp0 * dt)); my.z = Math.max(-HZ, Math.min(HZ, my.z + mz * sp0 * dt)); const want = Math.atan2(mx, mz); my.r += Math.atan2(Math.sin(want - my.r), Math.cos(want - my.r)) * Math.min(1, dt * 12); if (my.act) { my.act = 0; my.dance = null; send(true); } }
     my.spd = spd; send(false);
     for (const a of actors.values()) {
       const me2 = a === my;
       if (!me2) { const dx = a.tx - a.x, dz = a.tz - a.z; a.spd = Math.hypot(dx, dz) / Math.max(dt, 0.001) * Math.min(1, dt * 10); a.x += dx * Math.min(1, dt * 10); a.z += dz * Math.min(1, dt * 10); a.r += Math.atan2(Math.sin(a.tr - a.r), Math.cos(a.tr - a.r)) * Math.min(1, dt * 10); if (a.spd < 0.5) a.spd = 0; a.spd = Math.min(a.spd, 4.6); }
       if (a.dance) { a.t += dt; if (me2 && a.t >= a.until) { a.act = 0; a.dance = null; send(true); } }
       let punch = 0; if (a.punchT >= 0) { a.punchT += dt; if (a.punchT >= 0.55) a.punchT = -1; else punch = a.punchT / 0.55 * 0.95 + 0.001; }
-      a.c.group.position.set(a.x, 0, a.z); a.c.group.rotation.y = a.r;
+      if (a.y > 0 || a.vy > 0) { a.vy -= 17 * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; a.vy = 0; } }
+      a.c.group.position.set(a.x, a.y, a.z); a.c.group.rotation.y = a.r;
       if (a.ph) { const sh = !a.c.ready; if (a.ph.visible !== sh) a.ph.visible = sh; if (sh) { a.ph.position.set(a.x, 0, a.z); a.ph.rotation.y = a.r; } }
-      try { a.c.update(dt, { grounded: true, speed: a.spd, vy: 0, dance: a.dance || undefined, punch }); } catch (e) { /* the clip files may still be loading */ }
+      try { a.c.update(dt, { grounded: !(a.y > 0.03), speed: a.spd, vy: a.vy, crouch: !!a.cr, prone: !!a.pr, dance: a.dance || undefined, punch }); } catch (e) { /* the clip files may still be loading */ }
     }
     // camera: the match camera: 3.5 m behind me, pitched 0.17 rad, over the right shoulder
-    { const hx = Math.sin(camYaw), hz = Math.cos(camYaw); const rx = -hz, rz = hx, py = 1.45, D = 3.5, pc = 0.17;
+    { const hx = Math.sin(camYaw), hz = Math.cos(camYaw); const rx = -hz, rz = hx, py = 1.45 - (my.cr ? 0.45 : 0) - (my.pr ? 1.0 : 0) + my.y * 0.85, D = 3.5, pc = 0.17;
       camT.set(my.x + rx * 0.62 - hx * D * Math.cos(pc), py + D * Math.sin(pc), my.z + rz * 0.62 - hz * D * Math.cos(pc)); if (!camInit) { cam.position.copy(camT); camInit = true; } cam.position.lerp(camT, Math.min(1, dt * 14));
       cam.lookAt(my.x + rx * 0.62 + hx * 8, py - 0.2, my.z + rz * 0.62 + hz * 8); }
     cam.updateMatrixWorld();
@@ -224,7 +234,7 @@ export function startHall(o) {
     setReady(r, n) { st.ready = true; if (r !== undefined) st.rN = r; if (n) st.nN = n; },
     setCount(r, n) { st.rN = r; if (n) st.nN = n; },
     setProg(p) { st.prog = Math.max(st.prog, Math.min(0.97, p)); },
-    onPos(m) { const a = actors.get(m.id); if (!a || a === my) return; a.tx = Math.max(-HX, Math.min(HX, +m.x || 0)); a.tz = Math.max(-HZ, Math.min(HZ, +m.z || 0)); a.tr = +m.r || 0; const code = (m.a | 0); if (code !== a.act) { a.act = code; a.dance = ACT_NAMES[code] || null; a.t = 0; } if (((m.pc | 0) & 255) !== a.pc) { a.pc = (m.pc | 0) & 255; if (a.punchT < 0) { a.punchT = 0; a.dance = null; try { A.sfx.swing && A.sfx.swing(false); } catch (e) { /* noop */ } } } },
+    onPos(m) { const a = actors.get(m.id); if (!a || a === my) return; a.tx = Math.max(-HX, Math.min(HX, +m.x || 0)); a.tz = Math.max(-HZ, Math.min(HZ, +m.z || 0)); a.tr = +m.r || 0; { const sb = m.s | 0; a.cr = !!(sb & 1); a.pr = !!(sb & 2); const j = !!(sb & 4); if (j && !a.jmp && a.y <= 0.02) a.vy = 6.2; a.jmp = j; } const code = (m.a | 0); if (code !== a.act) { a.act = code; a.dance = ACT_NAMES[code] || null; a.t = 0; } if (((m.pc | 0) & 255) !== a.pc) { a.pc = (m.pc | 0) & 255; if (a.punchT < 0) { a.punchT = 0; a.dance = null; try { A.sfx.swing && A.sfx.swing(false); } catch (e) { /* noop */ } } } },
     chat(m) { const row = document.createElement('div'); if (m.id === o.myId) row.className = 'me'; row.innerHTML = '<b>' + esc(m.nm || '') + ':</b> ' + esc(m.x || ''); logEl.appendChild(row); while (logEl.children.length > 6) logEl.removeChild(logEl.firstChild); setTimeout(() => { try { row.remove(); } catch (e) { /* noop */ } }, 14000); },
   };
 }
