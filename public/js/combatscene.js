@@ -502,7 +502,7 @@ export class CombatScene {
     if (!D.alive || this.respDrop) { const g = this.mates.get(-777); if (g) { this.group.remove(g.m.group); this.group.remove(g.ch); if (g.tg) this.group.remove(g.tg); this.mates.delete(-777); } return; }   /* v529: a DEAD droid is not copied onto the parachute / plane any more */
     if (src.ph === 5 || src.ph === 6) {   // v467: I drive / ride in a vehicle: INTELLIDROID rides in a free seat of the same vehicle (a passenger seat; not in a tractor, which has one seat)
       const R = this.R, car = R.cars[src.vi | 0], ci = src.vi | 0; let seat = -1;
-      if (car && !car.st.wreck && (ci < 12 || ci >= 16)) { const cap = R.seatCap(car), pp = car.st.paxs || [], used = this.paxSeats(ci); if (src.ph === 6) used.push(src.ps | 0); for (let k = 0; k < cap - 1; k++) if ((pp[k] === undefined || pp[k] === -1) && !used.includes(k)) { seat = k; break; } }
+      if (car && !car.st.wreck && (ci < 12 || ci >= 16)) { const cap = R.seatCap(car), pp = car.st.paxs || [], used = this.paxSeats(ci, -777); if (src.ph === 6) used.push(src.ps | 0); const dg = this.mates.get(-777), keep = dg && dg.ph === 6 && dg.vi === ci ? dg.ps | 0 : -1; if (keep >= 0 && keep < cap - 1 && (pp[keep] === undefined || pp[keep] === -1) && !used.includes(keep)) seat = keep; else for (let k = 0; k < cap - 1; k++) if ((pp[k] === undefined || pp[k] === -1) && !used.includes(k)) { seat = k; break; } }
       if (seat >= 0) { if (T.seatOf && T.seatOf[-777] === undefined) T.seatOf[-777] = Object.keys(T.seatOf).length; this.onMate({ ...src, ph: 6, vi: ci, ps: seat, id: -777, c: 0, sk: 4, nm: 'INTELLIDROID', tm: T.tm, x: src.x, z: src.z, al: 1, dd: 0, wp: '', ai: 0, st: 0, hn: 0, rv: 0, iv: undefined }); return; }
     }
     if (src.ph >= 4 || !this.on) { const g = this.mates.get(-777); if (g) { this.group.remove(g.m.group); this.group.remove(g.ch); if (g.tg) this.group.remove(g.tg); this.mates.delete(-777); } return; }
@@ -740,7 +740,7 @@ export class CombatScene {
     if (cd > 170) return;
     const v = Math.max(0.22, 1 - cd / 170), pn = this.panOf(m.x, m.z); m.w === 1 ? A.sfx.akShot && A.sfx.akShot(pn, v) : m.w === 2 && A.sfx.sniperShot ? A.sfx.sniperShot(pn, v) : A.sfx.shot(pn, v);
   }
-  paxSeats(ci) { const o = []; for (const [, g] of this.mates) if (g.ph === 6 && g.vi === ci && performance.now() - g.at < 2500) o.push(g.ps | 0); return o; }   // v242: seats of the jeep taken by other players
+  paxSeats(ci, skip) { const o = []; for (const [id, g] of this.mates) if (id !== skip && g.ph === 6 && g.vi === ci && performance.now() - g.at < 2500) o.push(g.ps | 0); return o; }   // v242: seats of the jeep taken by other players
   /* v687 FOOTSTEPS: ONE rule for every walker you can hear (bots, teammates, opponents): within 62 m, louder when running (> 3.5 m/s) than walking, quieter crouched (x0.55) and lying (x0.3), slower steps the lower he is, duller + from the right side (pan / in front vs behind) and the sound follows the ground under him. They no longer need the walker's model to be drawn or animated, and they are kept alive in a firefight (audio.js stepAt). o = anything that can hold a step timer; x, z = WORLD place; lx, lz = map-local place (default x - CMB.x) for the surface. */
   footTick(o, x, z, spd, stn, dt, lx, lz) {
     const c = this.R.camera.position, dx = x - c.x, dz = z - c.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 62) { o.stT = 0.5; return; }
