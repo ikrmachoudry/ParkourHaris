@@ -76,7 +76,7 @@ function eagle(M) {
 export class SteelShields {
   constructor(scene) { this.scene = scene; this.list = []; this.sp = []; }
   /* a wall at world (x,y,z), long side along z when ax = 1, standing ttl seconds */
-  spawn(x, y, z, ax, ttl = 25) {
+  spawn(x, y, z, ax, ttl = 20) {
     const M = mats(), g = new THREE.Group(), L = SH_W, T = SH_T, H = SH_H, add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); return m; };
     const frameMat = M.frame.clone();   // its own copy: the frame glows hot in the last seconds
     add(new THREE.Mesh(G('plate', () => new THREE.BoxGeometry(1, 1, 1)), M.plate), 0, H / 2, 0).scale.set(L - 0.2, H - 0.2, T * 0.6);

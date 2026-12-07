@@ -486,13 +486,13 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   }
   /* v672: the selfie photo was removed on Haris's request; only the rock photo stays (east + west). v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
   if (GOJRA && typeof document !== 'undefined') {
-    const PICS = [['models/props/edge-rock3.webp', 1000 / 734, [[1, 0], [-1, 0]]], ['models/props/shield-edge.webp', 0.7, [[0, 1], [0, -1]], true]];   /* v740: the soldier-with-shield poster (IKRMA) on the north and south mountain wall; no fire arch */   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
-    for (const [file, asp, sides, noFire] of PICS) {
+    const PICS = [['models/props/edge-rock3.webp', 1000 / 734, [[1, 0], [-1, 0]]], ['models/props/shield-edge.webp', 1000 / 1180, [[0, 1], [0, -1]], true, 64, 9]];   /* v740: the soldier-with-shield poster (IKRMA) on the north and south mountain wall; no fire arch */   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
+    for (const [file, asp, sides, noFire, len = 48, ext = 0] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 48, WID = LEN * asp, heads = [];
+      const pos = [], uv = [], idx = [], NU = len > 48 ? 20 : 14, NV = len > 48 ? 28 : 20, LEN = len, WID = LEN * asp, heads = [];
       for (const [ox, oz] of sides) {
-        const tx0 = -oz, tz0 = ox, R0 = H - 37, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
+        const tx0 = -oz, tz0 = ox, R0 = H - 37 - ext, rs = [R0];   // tangent (the viewer's right), radial steps that make equal arc length
         let arc = 0, r = R0; const hAt = (rr, t) => cmbH(ox * rr + tx0 * t, oz * rr + tz0 * t);
         const arcAt = [0]; while (arc < LEN && r < H - 2.5) { const r2 = r + 0.5; arc += Math.hypot(0.5, hAt(r2, 0) - hAt(r, 0)); r = r2; arcAt.push(arc); }
         const nr = arcAt.length - 1, base = pos.length / 3;

@@ -938,7 +938,7 @@ export function addSolids(list) { const L = layout(), B = L.B; for (const s of l
 export function removeSolids(list) { const L = layout(), B = L.B, set = new Set(list); L.solids = L.solids.filter((s) => !set.has(s)); for (const s of list) for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j, a = L.bucket.get(k); if (a) { const n = a.filter((q) => q !== s); if (n.length) L.bucket.set(k, n); else L.bucket.delete(k); } } }
 
 /* v739 STEEL SHIELD (a thrown item that unfolds into a scorched steel wall with Haris's photo and an eagle on top): a REAL solid in the same grid as the walls, so bodies, bullets, bots and grenades all stop at it. Every screen and the server place the same wall (keyed by spot, so a local match that shares this module places it once); it stands SH_TTL seconds by the wall clock. ax 1 = the long side runs along z. */
-export const SH_TTL = 25, SH_W = 2.8, SH_T = 0.34, SH_H = 2.15;
+export const SH_TTL = 20, SH_W = 2.8, SH_T = 0.34, SH_H = 2.15;
 const SHIELDS = [];
 export function placeShield(x, z, ax, y, ttl = SH_TTL) {
   for (const s of SHIELDS) if (Math.abs(s.x - x) < 0.6 && Math.abs(s.z - z) < 0.6 && s.t1 > Date.now()) return s;
