@@ -94,6 +94,7 @@ export function yardLootSpots(h) {
     if (!c.open) continue; const it = CONT_LOOT[c.u + ',' + c.v + ',' + c.tier]; if (!it) continue; const dir = c.open, ends = c.ax === 'x' ? [1, 0] : [0, 1];
     it.forEach((k, i) => { const l = -dir * (CL / 2 - 1.4 - i * 1.6), t = i ? 0.35 : -0.35; out.push({ x: c.x + (c.ax === 'x' ? l : t), z: c.z + (c.ax === 'x' ? t : l), force: k }); void ends; });   /* near the closed end, one beside the other */
   }
+  { let n = 0; for (const c of yardContainers()) { if (!c.open || n >= 3) continue; const it = CONT_LOOT[c.u + ',' + c.v + ',' + c.tier] || [], dir = c.open, l = -dir * (CL / 2 - 1.4 - 0.8); out.push({ x: c.x + (c.ax === 'x' ? l : 0), z: c.z + (c.ax === 'x' ? 0 : l), force: 'shield' }); n++; void it; } }   /* v740: a STEEL SHIELD in three of the open containers */
   for (const [k, u, v] of WH_LOOT) { const [x, z] = W(u, v); out.push({ x, z, force: k }); }
   if (h) SILOS.forEach((s, i) => { const [cx, cz] = W(s.u, s.v); [i ? ['sscope', 'helmet'] : ['sniper', 'am300']][0].forEach((k, j) => out.push({ x: cx + (j ? 1.2 : -1.2), z: cz + (j ? 1.0 : -0.6), y: gy + s.h, force: k })); });   /* v732: a sniper perch on each silo roof: the rifle + its ammo on one, the telescope + a helmet on the other */
   return out;

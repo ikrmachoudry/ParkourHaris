@@ -486,8 +486,8 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
   }
   /* v672: the selfie photo was removed on Haris's request; only the rock photo stays (east + west). v670 GOJRA MAP-EDGE PHOTOS: Haris's two photos (background removed, white sticker edge) lie ON the mountain wall that closes the map, one on each side (N selfie, E rock, S selfie, W rock = each picture twice), 56 m tall so they can be seen from the other end of the town. Each is a small grid draped over the real ground (it follows the slope, 2.4 m above it), facing the middle of the map; one draw call per picture. */
   if (GOJRA && typeof document !== 'undefined') {
-    const PICS = [['models/props/edge-rock3.webp', 1000 / 734, [[1, 0], [-1, 0]]]];   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
-    for (const [file, asp, sides] of PICS) {
+    const PICS = [['models/props/edge-rock3.webp', 1000 / 734, [[1, 0], [-1, 0]]], ['models/props/shield-edge.webp', 0.7, [[0, 1], [0, -1]], true]];   /* v740: the soldier-with-shield poster (IKRMA) on the north and south mountain wall; no fire arch */   /* v676: the photo now keeps the BOULDER he sits on (sky, mountains and trees are cut away), so he sits on the hill instead of floating */
+    for (const [file, asp, sides, noFire] of PICS) {
       const tx = new THREE.TextureLoader().load(av(file)); tx.colorSpace = SRGB; tx.anisotropy = q === 0 ? 2 : 4;
       const mat = new THREE.MeshBasicMaterial({ map: tx, color: '#ececec', fog: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
       const pos = [], uv = [], idx = [], NU = 14, NV = 20, LEN = 48, WID = LEN * asp, heads = [];
@@ -507,7 +507,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
       const m = new THREE.Mesh(g, mat); m.name = 'edgePhoto'; m.frustumCulled = false; m.renderOrder = 1; group.add(m);
       /* v691 THE BIG FIRE ARCH: a constant, roaring C-shaped fire (an arch that wraps over his head and opens downwards) in front of each photo. One flat quad per side, flames drawn by a small shader (flickering tongues that rise off the ring, white-yellow root, orange body, red tips), additive, no lights, no particles = one cheap draw call each */
-      { const HS = 28, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
+      if (!noFire) { const HS = 28, fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
           fragmentShader: [
             'varying vec2 vUv; uniform float t;',

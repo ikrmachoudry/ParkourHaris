@@ -46,7 +46,7 @@ import { Voice } from './voice.js';
 import { preloadAssets } from './preload.js';
 import './guide.js';
 import { throwModel } from './weaponmodels.js';
-import { IceShields } from './iceshield.js';   // v739
+import { SteelShields } from './steelshield.js';   // v740
 import { placeShield as cmbPlaceShield, tickShields as cmbTickShields } from './combat.js';
 import { MAPID, GOJRA, setMap } from './mapid.js';
 import { GJ } from './gojra.js';
@@ -1375,7 +1375,7 @@ class Race {
   toggleCrouch() { if (this.over || this.drive || this.downed) return; if (this.prone) { this.prone = false; this.crouch = true; } else this.crouch = !this.crouch; this.syncAct(); }
   toggleProne() { if (this.over || this.drive || !this.meta.city || this.downed) return; this.prone = !this.prone; if (this.prone) { this.crouch = false; this.aiming = this.aiming && !!this.weapon; } this.syncAct(); }
   // equip one weapon by name ('fist' | 'bat' | 'pistol' | 'ak') - only if it is owned
-  equip(k) { if (this.over || (this.drive && (!this.paxMode || k === 'grenade' || k === 'bat')) || !this.wallet || this.downed) return false; if (k !== 'grenade') this.heldThrow = null; this.telescope = false; const w = k === 'fist' ? null : k; if (w && !this.wallet.owns(w) && !(w === 'grenade' && (this.heldThrow === 'smoke' || this.heldThrow === 'molotov') && this.heldCount() > 0)) return false; this.weapon = w;   /* v578: a SMOKE or a MOLOTOV alone (no frag grenade in the bag) could not be taken in the hand: key 3 / tapping slot 3 only showed the toast */ if (!w || w === 'bat' || w === 'grenade') { this.aiming = false; this.aimT = 0; } this.reloadT = 0; this.syncAct(); return true; }
+  equip(k) { if (this.over || (this.drive && (!this.paxMode || k === 'grenade' || k === 'bat')) || !this.wallet || this.downed) return false; if (k !== 'grenade') this.heldThrow = null; this.telescope = false; const w = k === 'fist' ? null : k; if (w && !this.wallet.owns(w) && !(w === 'grenade' && (this.heldThrow === 'smoke' || this.heldThrow === 'molotov' || this.heldThrow === 'shield') && this.heldCount() > 0)) return false; this.weapon = w;   /* v578: a SMOKE or a MOLOTOV alone (no frag grenade in the bag) could not be taken in the hand: key 3 / tapping slot 3 only showed the toast */ if (!w || w === 'bat' || w === 'grenade') { this.aiming = false; this.aimT = 0; } this.reloadT = 0; this.syncAct(); return true; }
   // PUBG style weapon wheel: a ring of the four weapons round the middle of the screen; tap one to swap at once
   toggleWheel(force) {
     const el = $('wheel'); if (!el || !this.wallet) return; const open = force === undefined ? el.classList.contains('hidden') : !!force;
@@ -1596,7 +1596,7 @@ class Race {
       if (this.faceCam) { let d = this.camYaw + Math.PI - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * (this.aimOn || this.fireHeld ? 16 : 11)); } }
   }
   // ---- GRENADES: the throw plays the baked Mixamo clip (nadeThrow standing, nadeToss crouching); the grenade leaves the hand at the clip's release frame, bounces, and blows up 2.6 s later
-  heldCount() { const k = this.heldThrow, cb = this.wallet && this.wallet.cb; return k === 'molotov' || k === 'smoke' ? ((cb && cb.inv && cb.inv[k]) | 0) : ((this.wallet && this.wallet.nades) | 0); }   // v443: how many of the throwable in the hand are left
+  heldCount() { const k = this.heldThrow, cb = this.wallet && this.wallet.cb; return k === 'molotov' || k === 'smoke' || k === 'shield' ? ((cb && cb.inv && cb.inv[k]) | 0) : ((this.wallet && this.wallet.nades) | 0); }   // v443: how many of the throwable in the hand are left
   throwNade() {
     if (this.downed) return false;
     if (this.weapon === 'grenade' && this.heldThrow && this.heldThrow !== 'grenade' && !this.nadeKind) this.nadeKind = this.heldThrow;   // v443: the throwable in the hand (molotov / smoke) is thrown with FIRE
@@ -1651,7 +1651,7 @@ class Race {
     return g;
   }
   nadeLook(n) {   // smoke bomb = the M67 in grey, molotov = the bottle (v392)
-    if (!n || !(n.smoke || n.molo || n.shd)) return; for (const c of [...n.m.children]) n.m.remove(c); n.m.add(throwModel(n.molo ? 'molotov' : 'smoke', n.smoke ? '#9aa6ae' : n.shd ? '#bfe6ff' : null));
+    if (!n || !(n.smoke || n.molo || n.shd)) return; for (const c of [...n.m.children]) n.m.remove(c); n.m.add(throwModel(n.molo ? 'molotov' : 'smoke', n.smoke ? '#9aa6ae' : n.shd ? '#6a7078' : null));
   }
   // the TARGET SIGN: where the crosshair meets the ground (at most 38 m away); the grenade is thrown so that it lands exactly there
   /* v599 ROOFTOP THROW: the first point under the crosshair on a roof is its FRONT LIP, so the sign sat on the wall face and the arc skimmed the edge (the grenade hit the wall and fell back). When the target is a roof / platform clearly higher than my feet and the ground just before it is lower (= a lip), the target moves 1-2 m ONTO the roof, along the look direction, as far as there is still roof. Throw and red arc both use this. */
@@ -1816,14 +1816,14 @@ class Race {
     const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.sim && (mine || !cs.shared)) { cs.sim.addSmoke(x - CMB.x, z - CMB.z, 6.5, 15); }   /* v603: only the thrower tells the server (every screen used to send one) */
     this.fxs().smoke(x, y, z, 15); A.sfx.click && A.sfx.click();
   }
-  /* v739 ICE SHIELD: where it lands a snow wall rises (long side across the throw); every screen puts the same solid in its own grid, only the thrower tells the server */
+  /* v740 STEEL SHIELD: where it lands a steel wall rises (long side across the throw); every screen puts the same solid in its own grid, only the thrower tells the server */
   shieldBoom(x, y, z, mine = true, d0) {
     const dx = d0 ? d0[0] : 0, dz = d0 ? d0[1] : 1, ax = Math.abs(dx) > Math.abs(dz) ? 1 : 0, lx = x - CMB.x, lz = z - CMB.z, gy = Math.max(cmbHt(lx, lz), y - 0.15);
     cmbPlaceShield(lx, lz, ax, gy); const cs = this.mission && this.mission.cs; if (mine && cs && cs.on && cs.sim && cs.sim.addShield && cs.shared) cs.sim.addShield(lx, lz, ax, gy);
-    (this._ice || (this._ice = new IceShields(this.scene, this.particles))).spawn(x, gy, z, ax, 25); A.sfx.click && A.sfx.click();
+    (this._stl || (this._stl = new SteelShields(this.scene))).spawn(x, gy, z, ax, 25); A.sfx.click && A.sfx.click();
   }
   fxs() { return this._fxs || (this._fxs = new FireSmokeFX(this.scene, IS_TOUCH)); }
-  smokeTick(dt) { if (this._fxs) this._fxs.update(dt, this.camera); if (this._ice) this._ice.update(dt, this.camera); cmbTickShields(); }   // v416: smoke + fire visuals live in fire.js
+  smokeTick(dt) { if (this._fxs) this._fxs.update(dt, this.camera); if (this._stl) this._stl.update(dt); cmbTickShields(); }   // v416: smoke + fire visuals live in fire.js
   grenadeBoom(x, y, z, mine = true, from, bot = false) {
     const W = WEAPONS.grenade, R = W.radius, cp = this.camera.position, dd = Math.hypot(cp.x - x, cp.z - z), b = this.me.body;
     { const fx = this.fxs(); fx.blast(x, y, z, R); }   /* v564: fireball + smoke column + dust ring + shockwave + sparks + scorch (fire.js) */
@@ -3039,7 +3039,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && race && race.bigMapOpen) { race.toggleMap(false); return; }
   { const cs = race && race.mission && race.mission.cs; if (cs && cs.on && cs.inv) { if (e.code === 'Escape' && cs.inv.isOpen()) { cs.inv.toggle(false); return; } if (!e.repeat && !race.menuOpen && !race.over) { if (cs.inv.isOpen()) { const km = { KeyF: 'med', KeyP: 'pills', KeyA: 'inject', KeyS: 'smoke', KeyO: 'molotov', KeyG: 'grenade', KeyV: 'vest', KeyH: 'helmet', KeyB: 'scope' }, ik = km[e.code]; if (ik) { e.preventDefault(); cs.useItem(ik); cs.inv.render(); keys.delete(e.code); return; } }   /* v526: with the BACKPACK open one key uses each item (F first aid, P pain pills, A adrenaline ...) */ if (e.code === 'KeyI') { cs.inv.toggle(); return; } if (e.code === 'KeyJ' && cs.jet) { cs.jet.toggle(); return; } if (e.code === 'KeyF') { cs.swapPick(); return; } if (e.code === 'KeyG') { cs.cycleThrow(); return; } if (e.code === 'KeyN') { cs.cycleThrow('molotov'); return; } if (e.code === 'Digit9') { cs.cycleThrow('smoke'); return; } const k = { Digit6: 'med', Digit7: 'pills', Digit8: 'inject', Digit0: 'scope' }[e.code]; if (k) { cs.useItem(k); return; }
       /* v264 (PUBG): 1 / 2 = the two guns in your hands, 3 = GRENADE, 4 = MOLOTOV (then fire to throw) */
-      if (/^Digit[1-5]$/.test(e.code) && !race.drive) { const n = +e.code.slice(5); if (n <= 2) { const g = cs.guns()[n - 1]; if (g && race.weapon !== g) race.equip(g); } else if (n === 3) cs.cycleThrow(undefined, true, 'molotov'); else cs.cycleThrow('molotov', true);   /* v651: 3 = grenade (smoke when no grenade), 4 = MOLOTOV (5 too) */   /* v596: pressing the number of the weapon already in your hands does nothing (it used to put it away); only another slot changes it */ cs._sk = ''; return; } } } }
+      if (/^Digit[1-5]$/.test(e.code) && !race.drive) { const n = +e.code.slice(5); if (n <= 2) { const g = cs.guns()[n - 1]; if (g && race.weapon !== g) race.equip(g); } else if (n === 3) cs.cycleThrow(undefined, true, 'molotov'); else if (n === 4) cs.cycleThrow('molotov', true); else cs.cycleThrow('shield', true);   /* v651: 3 = grenade (smoke when no grenade), 4 = MOLOTOV; v740: 5 = STEEL SHIELD */   /* v596: pressing the number of the weapon already in your hands does nothing (it used to put it away); only another slot changes it */ cs._sk = ''; return; } } } }
   if (race && race.mission && document.body.classList.contains('m-open')) { if (e.code === 'Enter') { race.mission.pressStart(); return; } if (e.code === 'Escape') { race.mission.panelClosed = true; race.mission.showPanel(false); return; } }
   if (e.code === 'KeyG') press.grab = true;
   if (race && !race.over && !race.menuOpen && race.meta.city) { if (e.code === 'KeyT') $('b-auto').click(); else if (e.code === 'KeyZ') race.toggleCrouch(); else if ((e.code === 'ControlLeft' || e.code === 'KeyX') && !e.repeat) race.toggleProne(); else if (e.code === 'KeyF') race.punch(); else if (e.code === 'KeyV') race.cycleWeapon(); else if (e.code === 'KeyR') race.reload(); else if (e.code === 'KeyX') race.toggleFireMode(); else if (/^Digit[1-5]$/.test(e.code)) { const L = race.wallet.cycle(), n = +e.code.slice(5) - 1; if (L[n] !== undefined) race.equip(L[n]); } else if (e.code === 'Equal' || e.code === 'NumpadAdd') race.zoomScope(1); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') race.zoomScope(-1); }
@@ -3460,7 +3460,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v739'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v740'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
