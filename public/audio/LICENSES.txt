@@ -29,3 +29,7 @@ pk0-pk2.mp3 (soft cloth rustle when you pick an item up) and dr0-dr1.mp3 (short 
 
 --- v732: blue-zone sound ---
 zlaser.mp3: 'RAYO LASER' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised. Played once each time you step out of the safe circle into the blue zone.
+
+--- v743: steel shield sounds ---
+shield_pk.mp3: one page-turn (the 6th sound, about 10.2 s) cut from 'Pickup_item' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised.
+shield_eq.mp3: 'item-equip' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised.
