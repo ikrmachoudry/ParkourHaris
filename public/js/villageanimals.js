@@ -10,6 +10,7 @@ import { voice as sfx } from './audio.js';   // (the zombie / animal voices live
 import { mkLoader } from './gltfload.js';
 import { av } from './assetver.js';
 import { updateVillageParts } from './villagedraw.js';
+import { villageGround } from './village.js';
 
 const GLB_FILES = { cow: 'models/village/cow.glb', hen: 'models/village/chicken.glb' };
 const GLB_H = { cow: 1.45, hen: 0.6 };       // the model is scaled so its height is this many metres (cow: horns to hooves; hen: comb to feet)
@@ -87,9 +88,10 @@ export class VillageAnimals {
   }
   setAct(it, n, ts = 1) { const ac = it.acts && it.acts[n]; if (!ac || (it.cur === ac && it.curN === n)) return; const p = it.cur; ac.reset().setEffectiveTimeScale(n === 'idle' ? 0 : ts).setEffectiveWeight(1).fadeIn(0.25).play(); if (p && p !== ac) p.fadeOut(0.25); it.cur = ac; it.curN = n; }
   /* every frame: place + pose every animal; cam = camera position (x, z) for the distance culling */
-  voice(it, mode, d2, rng, panFn) { const a = it.a, v = Math.max(0, 1 - Math.sqrt(d2) / rng); if (v > 0.03 && sfx && sfx.animal) { try { sfx.animal(a.k, mode, v * v * 1.15 + 0.05, panFn ? panFn(a.x + CMB.x, a.z + CMB.z) : 0); } catch (e) { /* no audio */ } } }
+  voice(it, mode, d2, rng, panFn) { if (!this.hear) return; /* v750: the animals are only HEARD when the listener is in (or at the edge of) the village, never in the plane / sky / elsewhere on the map */ const a = it.a, v = Math.max(0, 1 - Math.sqrt(d2) / rng); if (v > 0.03 && sfx && sfx.animal) { try { sfx.animal(a.k, mode, v * v * 1.15 + 0.05, panFn ? panFn(a.x + CMB.x, a.z + CMB.z) : 0); } catch (e) { /* no audio */ } } }
   update(dt, cx, cz, panFn) {
     this.t += dt; const sim = this.sim, A = sim.animals;
+    this.hear = villageGround(cx, cz) > 0.1 && (this.camY === undefined || this.camY < 30);
     if (this.parts && A.length) updateVillageParts(this.parts, A[0].ph || 0, dt);
     for (const it of this.items) {
       const a = it.a, root = it.root; if (!root) continue;

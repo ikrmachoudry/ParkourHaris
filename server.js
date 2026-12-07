@@ -107,7 +107,7 @@ function buildRes(room, rd) {
   rows.sort((a, b) => b.k - a.k || a.d - b.d);
   bcast(room, { t: 'cres', rd, win: noWin ? -1 : teams[0].tm, rows, teams: teams.map((t) => ({ tm: t.tm, k: t.k, d: t.d, n: String(((room.teams || [])[t.tm] || {}).name || ('TEAM ' + (t.tm + 1))).slice(0, 24) })) });
   for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716
-  room.phase = 'results'; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
+  room.phase = 'results'; room.hall = null; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
 }
 function curRd(room) { for (const q of room.players.values()) if (Number.isFinite(q.jx)) return q.jrn | 0; return 0; }   // v720: the round number the players report (a match where nobody has sent a result yet)
 function evalWin(room, rd, timeUp) {
@@ -182,7 +182,7 @@ const pids = (room, selfId) => [...room.players.values()].filter((q) => q.id ===
 function endRound(room, reason) {
   dropHost(room);
   if (room.phase !== 'race' && room.phase !== 'countdown') return;
-  room.phase = 'results';
+  room.phase = 'results'; room.hall = null;
   clearTimers(room);
   const list = [...room.players.values()];
   const fin = list.filter((p) => p.finished).sort((a, b) => a.finTime - b.finTime);
@@ -223,7 +223,26 @@ const goMsg = (room, meta) => ({
 });
 
 function addDroids(room) { if (room.chost) (room.teams || []).forEach((t, di) => { if (t.droid && t.ids.size === 1) room.chost.addDroid(di); }); }   // v507: one INTELLIDROID for every team that asked for one (it takes the empty seat of a 1-player team); v560: one place, also used when the host's bot count rebuilds the match
+/* v750 THE PRE-MATCH HALL: before a shared Jang match (2+ real players) everybody stands in a big greenhouse hall for at least HALL_MIN ms: they meet (walk, talk, chat, punch without damage, dance / sad) while every phone builds the map + plane in the background and answers 'hready'. The plane starts for everybody at the same moment (the real start below) once all phones are ready, or after HALL_MAX at the latest. A client without the hall (old cached page) never answers: after 8 s it counts as ready and simply builds the match when the real 'go' arrives. */
+const HALL_MIN = 20000, HALL_MAX = 75000;
 function startRound(room) {
+  if (!room.combat || room.players.size < 2 || room.hall) return startRoundReal(room);
+  const meta = LEVEL_META[room.level];
+  clearTimers(room); dropHost(room);
+  room.phase = 'countdown'; room.seed = 1 + Math.floor(Math.random() * 1e9); room.t0 = Date.now();
+  room.hall = { t0: Date.now(), ack: new Set(), ready: new Set() };
+  const ppl = [...room.players.values()].map((q) => ({ id: q.id, name: cleanName(q.name), char: q.char | 0, skin: (q.skin | 0) & 15, tm: Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team)) }));
+  bcast(room, { t: 'hall', ms: HALL_MIN, max: HALL_MAX, ppl, go: goMsg(room, meta) });
+  const poll = () => {
+    const h = room.hall; if (!h || room.phase !== 'countdown') return;
+    const el = Date.now() - h.t0, ids = [...room.players.keys()];
+    const ok = ids.every((id) => h.ready.has(id) || (el > 8000 && !h.ack.has(id)));
+    if (room.players.size < 2 || (el >= HALL_MIN && ok) || el >= HALL_MAX) { room.hall = null; room.hallGo = true; startRoundReal(room); return; }
+    room.timers.push(setTimeout(poll, 400));
+  };
+  room.timers.push(setTimeout(poll, 400));
+}
+function startRoundReal(room) {
   const meta = LEVEL_META[room.level];
   room.cresDone = null; room._bd = 0; room.cwinRd = null; room.cresRd = null; clearTimeout(room.cresT); room.csGone = []; for (const q of room.players.values()) q.csSnap = null; for (const q of room.players.values()) q.cs = null;   // v433: a rematch starts clean
   room.phase = 'countdown';
@@ -232,7 +251,7 @@ function startRound(room) {
   room.firstFinish = false;
   room.cars = {};
   room.busyIds = [];
-  room.seed = 1 + Math.floor(Math.random() * 1e9);
+  if (!room.hallGo) room.seed = 1 + Math.floor(Math.random() * 1e9);   /* v750: after the hall the match keeps the seed the phones already built it with */
   for (const p of room.players.values()) { p.mounted = 0; p.finished = false; p.finTime = 0; p.z = 0; p.y = 0; p.x = 0; }
   room.oilM = new Map();   /* v681: the petrol-can oil lines of this match (late joiners) */
   room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
@@ -242,7 +261,7 @@ function startRound(room) {
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
   room.mTeams = new Set(room.combat ? [...room.players.values()].map((q) => q.jtm & 3) : []);   /* v720: the teams that STARTED this match: a team whose players all left (a crashed phone, a dropped line) still counts as a team that is out, so the last team standing wins */
   addDroids(room);
-  bcast(room, goMsg(room, meta));
+  { const rel = !!room.hallGo; room.hallGo = false; bcast(room, rel ? { ...goMsg(room, meta), rel: 1 } : goMsg(room, meta)); }
   clearTimers(room);
   room.timers.push(setTimeout(() => { if (room.phase === 'countdown') room.phase = 'race'; }, meta.city ? 0 : COUNTDOWN_MS));
   if (false && room.combat) room.timers.push(setTimeout(() => {   // v189: off - every player runs Jang alone on their own map; the server starts no shared mission   // TEAM UP COMBAT: once everybody has loaded the city the mission starts by itself, with the whole team in it
@@ -316,9 +335,16 @@ wss.on('connection', (ws, req) => {
       case 'vc': {   // voice chat connect message (offer / answer / network candidate): relayed to one player of the same room, nothing is stored
         if (!room || (m.k !== 'o' && m.k !== 'a' && m.k !== 'i') || !m.d || typeof m.d !== 'object') return;
         const q = room.players.get(m.to | 0); if (!q || q.id === p.id || !q.ws) return;
-        if ((p.team == null ? null : p.team) !== (q.team == null ? null : q.team)) return;   // v429: voice groups: the main lobby (no team) and every team are separate; nobody can hear another group
+        if (!room.hall && (p.team == null ? null : p.team) !== (q.team == null ? null : q.team)) return;   // v750: in the pre-match hall everybody hears everybody   // v429: voice groups: the main lobby (no team) and every team are separate; nobody can hear another group
         const out = { t: 'vc', from: p.id, k: m.k, d: m.d }, js = JSON.stringify(out); if (js.length > 7000) return;
         if (q.ws.readyState === 1) q.ws.send(js); break;
+      }
+      case 'hready': {   // v750: hall: ph 0 = I am in the hall (this page knows it), ph 1 = my map and plane are built
+        if (!room || !room.hall) return; room.hall.ack.add(p.id); if (m.ph === 1 && !room.hall.ready.has(p.id)) { room.hall.ready.add(p.id); bcast(room, { t: 'hs', r: room.hall.ready.size, n: room.players.size }); } break;
+      }
+      case 'hp': {   // v750: hall: my place / pose, shown to everybody else (no damage, nothing to hit: it is just a pose)
+        if (!room || !room.hall || !num(m.x, -60, 60) || !num(m.z, -60, 60)) return; const t = Date.now(); if (t - (p.lastHp || 0) < 50) return; p.lastHp = t;
+        bcast(room, { t: 'hp', id: p.id, x: +m.x.toFixed(2), z: +m.z.toFixed(2), r: num(m.r, -7, 7) ? +m.r.toFixed(2) : 0, a: (m.a | 0) & 15, pc: (m.pc | 0) & 255 }, p.id); break;
       }
       case 'rooms': { const open = [...rooms.values()].filter((x) => x.players.size < capOf(x) && !!x.combat === !!m.combat); send(ws, { t: 'rooms', n: open.length, l: open.slice(0, 8).map((x) => x.code) }); break; }   // lets the JOIN button know whether a room exists
 
@@ -467,11 +493,11 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'emote': {   // v227: a lobby gesture (wave, salute...) is shown to everybody in the room
-        if (!room || (room.phase !== 'lobby' && room.phase !== 'results') || !['wave', 'hi', 'salute', 'cheer', 'dance0', 'dance1', 'dance2', 'dance3', 'dance4', 'sad0', 'sad1', 'sad3'].includes(m.g)) return;
+        if (!room || (room.phase !== 'lobby' && room.phase !== 'results' && !room.hall) || !['wave', 'hi', 'salute', 'cheer', 'dance0', 'dance1', 'dance2', 'dance3', 'dance4', 'sad0', 'sad1', 'sad3'].includes(m.g)) return;
         bcast(room, { t: 'emote', char: p.char | 0, id: p.id, g: m.g }); break;   // v672: also the player id (two players can wear the same soldier: the gesture belongs to the PLAYER)
       }
       case 'lchat': {   // v672: MAIN LOBBY text chat: everybody in the room (any team or none) reads it; only while the room is in the lobby, never during a match. v731: the lobby screen is also shown in phase 'results' (after a match, before 'again'), the chat was silently dead there
-        if (!room || (room.phase !== 'lobby' && room.phase !== 'results')) return;
+        if (!room || (room.phase !== 'lobby' && room.phase !== 'results' && !room.hall)) return;
         const nowC = Date.now(); if (nowC - (p.lchatAt || 0) < 600) return; p.lchatAt = nowC;
         const txt = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120); if (!txt) return;
         bcast(room, { t: 'lchat', id: p.id, nm: String(p.name || '').slice(0, 14), x: txt }); break;
