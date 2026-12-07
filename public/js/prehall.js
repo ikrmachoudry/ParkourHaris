@@ -109,7 +109,7 @@ export function startHall(o) {
     + '<div class="ph-chat"><div class="ph-log" id="ph-log"></div><div class="ph-in"><input id="ph-ci" maxlength="120" placeholder="Say something..." autocomplete="off"><button id="ph-cs">SEND</button></div></div>'
     + '<div class="ph-btns"><button class="ph-b" id="ph-pu">\u{1F44A} PUNCH</button><button class="ph-b" id="ph-da">\u{1F483} DANCE</button><button class="ph-b" id="ph-sa">\u{1F622} SAD</button></div>';
   document.body.appendChild(el);
-  renderer.setPixelRatio(Math.min(touch ? 1.5 : 2, window.devicePixelRatio || 1)); el.insertBefore(renderer.domElement, el.firstChild);
+  renderer.setPixelRatio(Math.min(touch ? 1 : 2, window.devicePixelRatio || 1)); el.insertBefore(renderer.domElement, el.firstChild);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, 0.1, 160);
   buildHall(scene);
   try { Promise.all([loadDance(), loadSad(), preloadActors([...HERO_GLB, ...JANG_GLB])]).catch(() => {}); } catch (e) { /* noop */ }
@@ -121,8 +121,13 @@ export function startHall(o) {
     const sk = p.skin | 0, jsOld = isJangSet(); setJangSet(true); let c; try { c = sk >= 4 && sk <= 8 ? makeSkin(sk, undefined, false) : makeHero((p.char | 0) % 4, undefined, false); } finally { setJangSet(jsOld); }   /* v753: the SAME characters as in the match: the Jang models (the hall opens before the match switches the Jang set on, so skins 0-3 used to be the old city heroes) */ const ang = (i / Math.max(1, ppl.length)) * 6.283 + 0.4, rr = 4 + (i % 2) * 2.2;
     const x = Math.cos(ang) * rr, z = Math.sin(ang) * rr * 0.7 + 1;
     c.group.position.set(x, 0, z); scene.add(c.group);
+    /* v754: a simple soldier shown at once while the real model is still loading (a phone can take a long time: nothing used to show) */
+    const phG = new THREE.Group(), tcol = TCOL[p.tm & 3], pm = new THREE.MeshLambertMaterial({ color: '#5b6b57' }), tm2 = new THREE.MeshLambertMaterial({ color: tcol }), sm = new THREE.MeshLambertMaterial({ color: '#d9a87c' });
+    for (const sx of [-0.13, 0.13]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.85, 0.24), pm); lg.position.set(sx, 0.43, 0); phG.add(lg); }
+    { const bd = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.7, 0.3), tm2); bd.position.y = 1.2; phG.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), sm); hd.position.y = 1.72; phG.add(hd); const hl = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 6, 0, 6.3, 0, 1.6), pm); hl.position.y = 1.74; phG.add(hl); for (const sx of [-0.37, 0.37]) { const ar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.16), pm); ar.position.set(sx, 1.2, 0); phG.add(ar); } }
+    phG.position.set(x, 0, z); scene.add(phG);
     const lab = document.createElement('div'); lab.className = 'ph-nm'; lab.innerHTML = '<i style="background:' + TCOL[p.tm & 3] + '"></i>' + esc(p.name) + (p.id === o.myId ? ' (YOU)' : ''); el.appendChild(lab);
-    const a = { id: p.id, c, lab, x, z, tx: x, tz: z, r: p.id === o.myId ? 3.14 : ang + 3.14, tr: 0, act: 0, dance: null, until: 0, t: 0, punchT: -1, pc: 0, spd: 0 };
+    const a = { id: p.id, c, ph: phG, lab, x, z, tx: x, tz: z, r: p.id === o.myId ? 3.14 : ang + 3.14, tr: 0, act: 0, dance: null, until: 0, t: 0, punchT: -1, pc: 0, spd: 0 };
     c.group.rotation.y = a.r; actors.set(p.id, a); return a;
   };
   ppl.forEach(mk); if (!actors.has(o.myId)) mk(me, ppl.length);
@@ -195,6 +200,7 @@ export function startHall(o) {
       if (a.dance) { a.t += dt; if (me2 && a.t >= a.until) { a.act = 0; a.dance = null; send(true); } }
       let punch = 0; if (a.punchT >= 0) { a.punchT += dt; if (a.punchT >= 0.55) a.punchT = -1; else punch = a.punchT / 0.55 * 0.95 + 0.001; }
       a.c.group.position.set(a.x, 0, a.z); a.c.group.rotation.y = a.r;
+      if (a.ph) { const sh = !a.c.ready; if (a.ph.visible !== sh) a.ph.visible = sh; if (sh) { a.ph.position.set(a.x, 0, a.z); a.ph.rotation.y = a.r; } }
       try { a.c.update(dt, { grounded: true, speed: a.spd, vy: 0, dance: a.dance || undefined, punch }); } catch (e) { /* the clip files may still be loading */ }
     }
     // camera: the match camera: 3.5 m behind me, pitched 0.17 rad, over the right shoulder
@@ -214,6 +220,7 @@ export function startHall(o) {
   cur = st;
   return {
     close: closeHall,
+    actorsReady() { for (const a of actors.values()) if (!a.c.ready && !a.c.failed) return false; return true; },
     setReady(r, n) { st.ready = true; if (r !== undefined) st.rN = r; if (n) st.nN = n; },
     setCount(r, n) { st.rN = r; if (n) st.nN = n; },
     setProg(p) { st.prog = Math.max(st.prog, Math.min(0.97, p)); },
