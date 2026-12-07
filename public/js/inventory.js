@@ -2,12 +2,13 @@
 // Tap an item (or its green USE button) to use it (heal / throw / zoom), tap a gun (or its USE button) to hold it; ONLY the red DROP button (kept well apart from USE, v677) leaves it on the ground. Keyboard: I opens and closes it, 6-0 use items, E swaps a gun on the ground.
 import { WEAPONS } from './economy.js';
 
-export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3, gas: 3, oil: 3, flare: 1, silp: 1, silr: 1, sils: 1, comp: 1, extm: 1, grip: 1, stock: 1, sc4: 1 };
+export const CAP = { med: 4, inject: 4, pills: 6, smoke: 4, shield: 2, molotov: 4, scope: 1, sscope: 1, grenade: 5, vest: 1, helmet: 1, skin: 1, jet: 1, jfuel: 3, gas: 3, oil: 3, flare: 1, silp: 1, silr: 1, sils: 1, comp: 1, extm: 1, grip: 1, stock: 1, sc4: 1 };
 const ITEMS = [
   { k: 'med', icon: '✚', name: 'FIRST AID', info: 'up to 75 health, 4 s', key: 'F', col: '#ff5c5c' },
   { k: 'pills', icon: '💊', name: 'PAIN PILLS', info: '+60 boost, 5 s', key: 'P', col: '#ffa94d' },
   { k: 'inject', icon: '💉', name: 'ADRENALINE', info: '+100 boost, 4 s', key: 'A', col: '#5ec8ff' },
   { k: 'smoke', icon: '☁', name: 'SMOKE BOMB', info: 'throw: cover for 15 s', key: 'S', col: '#cfd6dc' },
+  { k: 'shield', icon: '❄', name: 'ICE SHIELD', info: 'throw: a snow wall that stops bullets, 25 s', key: '', col: '#8fdcff' },
   { k: 'molotov', icon: '🔥', name: 'MOLOTOV', info: 'throw: fire on the ground for 8 s', key: 'O', col: '#ff9a3c' },
   { k: 'grenade', icon: '💣', name: 'GRENADE', info: 'hold, then throw', key: 'G', col: '#8dff6b' },
   { k: 'sscope', icon: '🎯', name: 'TELESCOPE', info: 'Kar98 uses it by itself', key: '', col: '#7fe0ff' },

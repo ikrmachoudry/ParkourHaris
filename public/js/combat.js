@@ -931,6 +931,17 @@ export const layout = () => _L || (_L = build());
 export function addSolids(list) { const L = layout(), B = L.B; for (const s of list) { L.solids.push(s); for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j; let a = L.bucket.get(k); if (!a) L.bucket.set(k, a = []); a.push(s); } } }
 export function removeSolids(list) { const L = layout(), B = L.B, set = new Set(list); L.solids = L.solids.filter((s) => !set.has(s)); for (const s of list) for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j, a = L.bucket.get(k); if (a) { const n = a.filter((q) => q !== s); if (n.length) L.bucket.set(k, n); else L.bucket.delete(k); } } }
 
+/* v739 ICE SHIELD (a thrown item that unfolds into a snow-white wall with Haris's photo): a REAL solid in the same grid as the walls, so bodies, bullets, bots and grenades all stop at it. Every screen and the server place the same wall (keyed by spot, so a local match that shares this module places it once); it stands SH_TTL seconds by the wall clock. ax 1 = the long side runs along z. */
+export const SH_TTL = 25, SH_W = 3.2, SH_T = 0.34, SH_H = 2.15;
+const SHIELDS = [];
+export function placeShield(x, z, ax, y, ttl = SH_TTL) {
+  for (const s of SHIELDS) if (Math.abs(s.x - x) < 0.6 && Math.abs(s.z - z) < 0.6 && s.t1 > Date.now()) return s;
+  const hw = ax ? SH_T / 2 : SH_W / 2, hd = ax ? SH_W / 2 : SH_T / 2, sd = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: y - 0.1, y1: y + SH_H, k: 'wall', shield: 1 };
+  addSolids([sd]); const o = { x, z, ax, y, sd, t1: Date.now() + ttl * 1000 }; SHIELDS.push(o); return o;
+}
+export function tickShields() { if (!SHIELDS.length) return; const t = Date.now(); for (let i = SHIELDS.length - 1; i >= 0; i--) if (SHIELDS[i].t1 <= t) { removeSolids([SHIELDS[i].sd]); SHIELDS.splice(i, 1); } }
+export function clearShields() { for (const s of SHIELDS) removeSolids([s.sd]); SHIELDS.length = 0; }
+
 // ---- geometry helpers (map-local coordinates, y is absolute height)
 export function hitsSolid(L, x, z, r, gy) {
   if (gy === undefined) gy = cmbH(x, z); const B = L.B, i0 = Math.floor((x - r) / B), i1 = Math.floor((x + r) / B), j0 = Math.floor((z - r) / B), j1 = Math.floor((z + r) / B);
@@ -1075,7 +1086,7 @@ export function findPath(L, ax, az, bx, bz) {
 /* v604 PUBG FRAG GRENADE (patch notes, Update 14): lethal damage within 3.5 m, moderate 3.5-8.5 m, light 8.5-10 m. 100 = a full-health player dies; a vest takes 40% off, a helmet does nothing, prone takes 20% less. */
 export const FRAG_REACH = 10;
 export const fragDmg = (d) => (d <= 3.5 ? 100 : d <= 8.5 ? 60 - 40 * (d - 3.5) / 5 : d <= 10 ? 20 - 12 * (d - 8.5) / 1.5 : 0);
-export const LOOT_KINDS = ['pistol', 'pistol', 'revolver', 'revolver', 'smg', 'smg', 'ak', 'ak', 'ak49', 'm4', 'm4', 'shotgun', 'shotgun', 'sniper', 'vest', 'vest', 'helmet', 'helmet', 'grenade', 'grenade', 'grenade', 'ammo', 'ammo', 'ammo', 'ammo', 'ammo', 'med', 'med', 'med', 'inject', 'inject', 'inject', 'inject', 'pills', 'pills', 'pills', 'smoke', 'molotov', 'scope', 'scope', 'sscope', 'sscope', 'sscope'];   /* v543: scope loot 3 -> 5 of the table (+67%) */
+export const LOOT_KINDS = ['pistol', 'pistol', 'revolver', 'revolver', 'smg', 'smg', 'ak', 'ak', 'ak49', 'm4', 'm4', 'shotgun', 'shotgun', 'sniper', 'vest', 'vest', 'helmet', 'helmet', 'grenade', 'grenade', 'grenade', 'ammo', 'ammo', 'ammo', 'ammo', 'ammo', 'med', 'med', 'med', 'inject', 'inject', 'inject', 'inject', 'pills', 'pills', 'pills', 'smoke', 'shield', 'molotov', 'scope', 'scope', 'sscope', 'sscope', 'sscope'];   /* v543: scope loot 3 -> 5 of the table (+67%) */
 export const WEAPON_KINDS = ['smg', 'ak', 'm4', 'ak49', 'shotgun', 'sniper', 'revolver', 'pistol', 'ak', 'm4', 'smg', 'ammo', 'ammo', 'med'];
 /* v694 AMMO BY CALIBER + SILENCERS BY CLASS (PUBG): a box fits only the guns that shoot it, a silencer only its class of gun (the shotgun has none) */
 export const AMMO_OF = { pistol: 'am9', smg: 'am9', revolver: 'am762', ak: 'am762', ak49: 'am762', m4: 'am556', shotgun: 'am12', sniper: 'am300' };
@@ -1092,7 +1103,7 @@ const silByPos = (x, z) => { const h = posH(x, z, 0x2b6e1a53) % 100; return h < 
 export const HOT = (GOJRA && VILLAGE_ON) ? [{ x: 0, z: 0, r: 95 }, { x: -286, z: -263, r: 85 }] : [];
 export const hotAt = (x, z) => { for (const h of HOT) if ((x - h.x) * (x - h.x) + (z - h.z) * (z - h.z) < h.r * h.r) return true; return false; };
 const HOT_UP = ['m4', 'ak49', 'sniper', 'vest', 'helmet', 'helmet', 'vest', 'sscope', 'sc4', 'extm', 'comp', 'grip', 'stock', 'ak', 'smg', 'm4'];
-const HOT_COMMON = new Set(['am9', 'am762', 'am556', 'am12', 'am300', 'ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'pistol', 'revolver']);
+const HOT_COMMON = new Set(['am9', 'am762', 'am556', 'am12', 'am300', 'ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'shield', 'pistol', 'revolver']);
 export const LOOT_COUNT = 220, LOOT_RESPAWN = 22;   /* v629: twice the items (was 110) and every building gets some: see seedLoot() */
 const LOOT_FAR = { vest: 45, helmet: 45, sniper: 70, ak49: 45, sscope: 35, scope: 35, molotov: 35 };   /* v629: the same RARE item is never closer than this (m) to another one of its kind; everything else keeps at least 12 m from its own kind */
 
@@ -1252,6 +1263,7 @@ export class CombatSim {
   /* v313 MOLOTOV: a fire patch burns the ground for 8 s; bots standing in it lose health every half second */
   addFire(x, z, r = 3.4, t = 8, by, nb) { (this.fires || (this.fires = [])).push({ x, z, r, t, by, tk: 0.5, nb }); }
   addSmoke(x, z, r = 6.5, t = 15) { (this.smokes || (this.smokes = [])).push({ x, z, r, t }); }
+  addShield(x, z, ax, y) { placeShield(x, z, ax, Number.isFinite(y) ? y : cmbH(x, z)); }   // v739
   smoked(ax, az, bx, bz) { if (!this.smokes) return false; for (const s of this.smokes) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; let u = ((s.x - ax) * dx + (s.z - az) * dz) / l2; u = Math.max(0, Math.min(1, u)); if ((ax + dx * u - s.x) ** 2 + (az + dz * u - s.z) ** 2 < s.r * s.r) return true; } return false; }
   // a bullet from (ox,oz) along (fx,fz): the nearest bot it reaches before a wall.  returns the distance or -1
   setDiff(d) { if (DIFFS[d]) { this.diff = d; for (const b of this.bots) b.thw = d === 'hard' || (d === 'medium' && b.id < 5); } }
@@ -1343,6 +1355,7 @@ export class CombatSim {
     { const M = this._pv || (this._pv = new Map()); for (const p of PL) { if (p.id === undefined || p.bt) continue; let q = M.get(p.id); if (!q) { q = { x: p.x, z: p.z, t: this.t, vx: 0, vz: 0, lc: this.t }; M.set(p.id, q); } if (p.x !== q.x || p.z !== q.z) { const w = Math.max(0.03, this.t - q.t); q.vx = Math.max(-9, Math.min(9, (p.x - q.x) / w)); q.vz = Math.max(-9, Math.min(9, (p.z - q.z) / w)); q.x = p.x; q.z = p.z; q.t = this.t; q.lc = this.t; } else if (this.t - q.lc > 0.4) { q.vx = q.vz = 0; } p.ex = p.x + q.vx * 0.3; p.ez = p.z + q.vz * 0.3; } }   /* v541: where a REMOTE player is probably standing NOW (the server only knows where he was ~0.3 s ago: ping) - a bot's bullet must also have a clear line to that spot, so you no longer take hits a moment after you slipped behind a wall */
     for (let i = this.nades.length - 1; i >= 0; i--) { const n = this.nades[i]; n.t -= dt; if (n.t <= 0) { this.nades.splice(i, 1); if (n.mo) this.addFire(n.x, n.z, 3.4, 8, undefined, true); else this.nadeBang(n, PL); } }
     if (this.smokes) { for (const sm of this.smokes) sm.t -= dt; this.smokes = this.smokes.filter((sm) => sm.t > 0); }
+    tickShields();   // v739
     if (this.fires) { for (const f of this.fires) { f.t -= dt; f.tk -= dt; if (f.tk <= 0) { f.tk += 0.5; if (!f.nb) for (const b of this.bots) if (b.alive && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < (f.r + 0.4) ** 2) this.hurt(b, 5.6, f.x, f.z, f.by, 'molotov'); for (const a of this.animals) if (a.alive && (a.x - f.x) ** 2 + (a.z - f.z) ** 2 < (f.r + 0.4 + ANIMAL[a.k].r) ** 2) { this.hurtAnimal(a, ANIMAL[a.k].fire, f.by); a.burn = 3.5; a.bBy = f.by; } } } this.fires = this.fires.filter((f) => f.t > 0); }   /* v696: standing in a fire burns an animal (cow 150 hp: about 6 ticks / 3 s, goat 45 hp: 2 ticks) */
     if (this.animals.length) { const near = (q) => Math.abs(q.x + 290) < 120 && Math.abs(q.z + 265) < 110, actors = []; for (const p of PL) if (p && p.alive !== false && !(p.hp <= 0) && near(p)) actors.push(p); for (const b of this.bots) if (b.alive && near(b)) actors.push(b);   /* v697: everybody an animal could bump into */
     const actx = { rnd: this.aRnd, fires: this.fires, actors, step: (o, dx, dz, r) => this.step(o, dx, dz, r), free: (x, z, r) => !hitsSolid(L, x, z, r + 0.2) }; stepAnimals(this.animals, dt, actx); separateAnimals(this.animals, actors, actx); for (const a of this.animals) { if (!a.alive) { a.dieT += dt; a.burn = 0; a.fl = 0; continue; } if (a.burn > 0) { a.burn -= dt; a.bt = (a.bt || 0) - dt; if (a.bt <= 0) { a.bt += 0.5; this.hurtAnimal(a, 20, a.bBy); } } a.fl = a.burn > 0 ? 1 : 0; } }   /* an animal that stood in a fire keeps BURNING for 3.5 s (20 hp every half second) while it runs about: a cow does not survive it */

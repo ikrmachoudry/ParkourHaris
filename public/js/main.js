@@ -46,6 +46,8 @@ import { Voice } from './voice.js';
 import { preloadAssets } from './preload.js';
 import './guide.js';
 import { throwModel } from './weaponmodels.js';
+import { IceShields } from './iceshield.js';   // v739
+import { placeShield as cmbPlaceShield, tickShields as cmbTickShields } from './combat.js';
 import { MAPID, GOJRA, setMap } from './mapid.js';
 import { GJ } from './gojra.js';
 import { IGPU } from './gpuinfo.js';
@@ -1598,7 +1600,7 @@ class Race {
   throwNade() {
     if (this.downed) return false;
     if (this.weapon === 'grenade' && this.heldThrow && this.heldThrow !== 'grenade' && !this.nadeKind) this.nadeKind = this.heldThrow;   // v443: the throwable in the hand (molotov / smoke) is thrown with FIRE
-    const b = this.me.body, cbk = this.wallet && this.wallet.cb; if (this.nadeT > 0 || this.healing() || !this.wallet || (this.nadeKind === 'smoke' || this.nadeKind === 'molotov' ? !(cbk && cbk.inv && cbk.inv[this.nadeKind] > 0) : this.wallet.nades <= 0) || this.drive || b.stun > 0) return false;
+    const b = this.me.body, cbk = this.wallet && this.wallet.cb; if (this.nadeT > 0 || this.healing() || !this.wallet || (this.nadeKind === 'smoke' || this.nadeKind === 'molotov' || this.nadeKind === 'shield' ? !(cbk && cbk.inv && cbk.inv[this.nadeKind] > 0) : this.wallet.nades <= 0) || this.drive || b.stun > 0) return false;
     if (Number.isFinite(this.camYaw)) b.yaw = this.camYaw + Math.PI;
     this.nadeT = 0.001; this.nadeRel = false; this.nadeToss = this.prone ? 4 : this.crouch ? 3 : Math.hypot(b.vx, b.vz) < 1.2 ? 2 : 0; A.sfx.click(); this.punchCd = 0.4;   // 0 = throwing on the move, 1 = crouched toss, 2 = standing throw
     this.nadeCook = !!this.fireHeld && !!(this.mission && this.mission.cs); this.nadeHeld = 0; this.nadeHolding = false;   /* v615: fire button still down = the pin is out and the grenade is COOKED in the cocked hand until the button is released */
@@ -1627,7 +1629,7 @@ class Race {
   }
   // one flying grenade (mine = I threw it; the others are simulated the same way from the 'gr' message, so everybody sees it fly, bounce and blow up)
   spawnNade(x, y, z, vx, vy, vz, mine) {
-    const m = this.nadeVisual(), n = { m, x, y, z, vx, vy, vz, t: WEAPONS.grenade.fuse, py: y, noSnap: 0, grounded: false, ground: null, spin: 9, mine, rad: 0.08, hgt: 0.16 };
+    const m = this.nadeVisual(), n = { d0: [vx, vz], m, x, y, z, vx, vy, vz, t: WEAPONS.grenade.fuse, py: y, noSnap: 0, grounded: false, ground: null, spin: 9, mine, rad: 0.08, hgt: 0.16 };
     m.position.set(x, y, z); this.scene.add(m); (this.nades || (this.nades = [])).push(n); return n;
   }
   onGrenade(m) {   // another player winds up (k 0) or lets go (k 1)
@@ -1638,7 +1640,7 @@ class Race {
     if (!['x', 'y', 'z', 'vx', 'vy', 'vz'].every((k) => Number.isFinite(+m[k]))) return;
     if (r && r.nadeA && r.nadeHd) { r.nadeHd = false; r.nadeA = performance.now() - (NADE_REL[r.nadeToss | 0] || 0.64) * NADE_HOLDK * (NADE_DUR[r.nadeToss | 0] || 1.12) * 1000; }   // v615: he let go: the arm carries on from the cocked pose
     else if (r && !r.nadeA) { r.nadeA = performance.now() - 700; r.nadeToss = 0; }
-    { const n = this.spawnNade(+m.x, +m.y, +m.z, +m.vx, +m.vy, +m.vz, false); n.from = m.id; n.aim = !!m.aim; n.smoke = !!m.sm; n.molo = !!m.mo; if (n.smoke || n.molo) { n.t = 1.3; this.nadeLook(n); } else if (Number.isFinite(+m.ft) && +m.ft > 0.1 && +m.ft <= WEAPONS.grenade.fuse) n.t = +m.ft; } A.sfx.swing && A.sfx.swing(false);   // v615: the fuse left after he cooked it
+    { const n = this.spawnNade(+m.x, +m.y, +m.z, +m.vx, +m.vy, +m.vz, false); n.from = m.id; n.aim = !!m.aim; n.smoke = !!m.sm; n.molo = !!m.mo; n.shd = !!m.sh; if (n.smoke || n.molo || n.shd) { n.t = 1.3; this.nadeLook(n); } else if (Number.isFinite(+m.ft) && +m.ft > 0.1 && +m.ft <= WEAPONS.grenade.fuse) n.t = +m.ft; } A.sfx.swing && A.sfx.swing(false);   // v615: the fuse left after he cooked it
   }
   nadeVisual() {
     if (!this.nadeMats) this.nadeMats = { body: new THREE.MeshStandardMaterial({ color: '#4d6128', roughness: 0.6, metalness: 0.25 }), lever: new THREE.MeshStandardMaterial({ color: '#2b2f2a', roughness: 0.5, metalness: 0.6 }) };
@@ -1649,7 +1651,7 @@ class Race {
     return g;
   }
   nadeLook(n) {   // smoke bomb = the M67 in grey, molotov = the bottle (v392)
-    if (!n || !(n.smoke || n.molo)) return; for (const c of [...n.m.children]) n.m.remove(c); n.m.add(throwModel(n.molo ? 'molotov' : 'smoke', n.smoke ? '#9aa6ae' : null));
+    if (!n || !(n.smoke || n.molo || n.shd)) return; for (const c of [...n.m.children]) n.m.remove(c); n.m.add(throwModel(n.molo ? 'molotov' : 'smoke', n.smoke ? '#9aa6ae' : n.shd ? '#bfe6ff' : null));
   }
   // the TARGET SIGN: where the crosshair meets the ground (at most 38 m away); the grenade is thrown so that it lands exactly there
   /* v599 ROOFTOP THROW: the first point under the crosshair on a roof is its FRONT LIP, so the sign sat on the wall face and the arc skimmed the edge (the grenade hit the wall and fell back). When the target is a roof / platform clearly higher than my feet and the ground just before it is lower (= a lip), the target moves 1-2 m ONTO the roof, along the look direction, as far as there is still roof. Throw and red arc both use this. */
@@ -1743,7 +1745,7 @@ class Race {
     el.style.transform = 'translate(' + ((v.x * 0.5 + 0.5) * innerWidth - 20).toFixed(0) + 'px,' + ((0.5 - v.y * 0.5) * innerHeight - 20).toFixed(0) + 'px)';
   }
   fuseTagsFlying() {   /* the countdown diamonds over the grenades in the air */
-    let k = 1; for (const n of this.nades || []) { if (n.smoke || n.molo || k > 4) continue; this.fuseTag(k++, { x: n.x, y: n.y + 0.4, z: n.z, s: Math.ceil(Math.max(0, n.t)) }); } for (; k <= 4; k++) this.fuseTag(k, null);
+    let k = 1; for (const n of this.nades || []) { if (n.smoke || n.molo || n.shd || k > 4) continue; this.fuseTag(k++, { x: n.x, y: n.y + 0.4, z: n.z, s: Math.ceil(Math.max(0, n.t)) }); } for (; k <= 4; k++) this.fuseTag(k, null);
   }
   updateNades(dt, b) {
     this.nadeMarkTick(); this.smokeTick(dt); this.fireTick(dt);
@@ -1756,14 +1758,14 @@ class Race {
       } else { this.nadeHolding = false; this.nadeT += dt / dur; }
       if (!this.nadeRel && this.nadeT >= rel) {
         this.nadeRel = true;
-        const nk = this.nadeKind, smk = nk === 'smoke', mol = nk === 'molotov', cbk = this.wallet.cb; this.nadeKind = null;
-        if (smk || mol ? !!(cbk && cbk.inv && cbk.inv[nk]-- > 0) : this.wallet.useNade()) {
+        const nk = this.nadeKind, smk = nk === 'smoke', mol = nk === 'molotov', shd = nk === 'shield', cbk = this.wallet.cb; this.nadeKind = null;
+        if (smk || mol || shd ? !!(cbk && cbk.inv && cbk.inv[nk]-- > 0) : this.wallet.useNade()) {
           const yaw = b.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
           const x = b.x + fx * 0.55, y = b.y + (this.prone ? 0.55 : this.crouch ? 1.05 : 1.55), z = b.z + fz * 0.55, tg = this.nadeTarget();
           const { vx, vy, vz } = this.nadeFlight(x, y, z, tg);   // flies in an arc that lands ON the target sign (the SAME formula as the red line)
-          const n = this.spawnNade(x, y, z, vx, vy, vz, true); n.aim = true; n.smoke = smk; n.molo = mol; if (smk || mol) { n.t = 1.3; this.nadeLook(n); } else if (this.nadeHeld > 0) n.t = Math.max(0.35, FZ - this.nadeHeld); this.updateAmmoHud();   /* v615: the time it was cooked in the hand is gone from the fuse */
+          const n = this.spawnNade(x, y, z, vx, vy, vz, true); n.aim = true; n.smoke = smk; n.molo = mol; n.shd = shd; if (smk || mol || shd) { n.t = 1.3; this.nadeLook(n); } else if (this.nadeHeld > 0) n.t = Math.max(0.35, FZ - this.nadeHeld); this.updateAmmoHud();   /* v615: the time it was cooked in the hand is gone from the fuse */
           this.nadeCook = false; this.nadeHolding = false;
-          if (this.multi || (this.jangTeam && this.jangTeam.net)) app.net.send({ t: 'gr', k: 1, aim: 1, sm: smk ? 1 : 0, mo: mol ? 1 : 0, ft: +n.t.toFixed(2), x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) });   // the same throw is simulated on every screen
+          if (this.multi || (this.jangTeam && this.jangTeam.net)) app.net.send({ t: 'gr', k: 1, aim: 1, sm: smk ? 1 : 0, mo: mol ? 1 : 0, sh: shd ? 1 : 0, ft: +n.t.toFixed(2), x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) });   // the same throw is simulated on every screen
           A.sfx.swing && A.sfx.swing(false);
         }
       }
@@ -1780,7 +1782,7 @@ class Race {
         if (g && n.y <= g.top + 0.06 && n.vy <= 0) { n.y = g.top + 0.06; if (n.aim) { n.aim = false; n.vx *= 0.1; n.vz *= 0.1; n.vy = 0; A.sfx.click(); n.spin *= 0.3; continue; } if (n.vy < -2.5) { A.sfx.click(); n.vx *= 0.65; n.vz *= 0.65; } else { n.vx *= Math.max(0, 1 - 4 * h); n.vz *= Math.max(0, 1 - 4 * h); } n.vy = n.vy < -2.5 ? -n.vy * 0.38 : 0; n.spin *= 0.6; }
       }
       n.m.position.set(n.x, n.y, n.z); n.m.rotation.x += n.spin * dt; n.m.rotation.z += n.spin * 0.6 * dt;
-      if (n.t <= 0) { this.scene.remove(n.m); this.nades.splice(i, 1); if (n.smoke) this.smokeBoom(n.x, n.y, n.z, n.mine); else if (n.molo) this.fireBoom(n.x, n.y, n.z, n.mine, n.bot, n.from); else this.grenadeBoom(n.x, n.y, n.z, n.mine, n.from, n.bot); }
+      if (n.t <= 0) { this.scene.remove(n.m); this.nades.splice(i, 1); if (n.smoke) this.smokeBoom(n.x, n.y, n.z, n.mine); else if (n.shd) this.shieldBoom(n.x, n.y, n.z, n.mine, n.d0); else if (n.molo) this.fireBoom(n.x, n.y, n.z, n.mine, n.bot, n.from); else this.grenadeBoom(n.x, n.y, n.z, n.mine, n.from, n.bot); }
     }
   }
   /* v313 MOLOTOV: the bottle breaks, the ground burns in a 3.4 m circle for 8 s: flames + smoke, bots in it lose health (the server does it in a shared match), and so do YOU (and teammates) while standing in it */
@@ -1814,8 +1816,14 @@ class Race {
     const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.sim && (mine || !cs.shared)) { cs.sim.addSmoke(x - CMB.x, z - CMB.z, 6.5, 15); }   /* v603: only the thrower tells the server (every screen used to send one) */
     this.fxs().smoke(x, y, z, 15); A.sfx.click && A.sfx.click();
   }
+  /* v739 ICE SHIELD: where it lands a snow wall rises (long side across the throw); every screen puts the same solid in its own grid, only the thrower tells the server */
+  shieldBoom(x, y, z, mine = true, d0) {
+    const dx = d0 ? d0[0] : 0, dz = d0 ? d0[1] : 1, ax = Math.abs(dx) > Math.abs(dz) ? 1 : 0, lx = x - CMB.x, lz = z - CMB.z, gy = Math.max(cmbHt(lx, lz), y - 0.15);
+    cmbPlaceShield(lx, lz, ax, gy); const cs = this.mission && this.mission.cs; if (mine && cs && cs.on && cs.sim && cs.sim.addShield && cs.shared) cs.sim.addShield(lx, lz, ax, gy);
+    (this._ice || (this._ice = new IceShields(this.scene, this.particles))).spawn(x, gy, z, ax, 25); A.sfx.click && A.sfx.click();
+  }
   fxs() { return this._fxs || (this._fxs = new FireSmokeFX(this.scene, IS_TOUCH)); }
-  smokeTick(dt) { if (this._fxs) this._fxs.update(dt, this.camera); }   // v416: smoke + fire visuals live in fire.js
+  smokeTick(dt) { if (this._fxs) this._fxs.update(dt, this.camera); if (this._ice) this._ice.update(dt, this.camera); cmbTickShields(); }   // v416: smoke + fire visuals live in fire.js
   grenadeBoom(x, y, z, mine = true, from, bot = false) {
     const W = WEAPONS.grenade, R = W.radius, cp = this.camera.position, dd = Math.hypot(cp.x - x, cp.z - z), b = this.me.body;
     { const fx = this.fxs(); fx.blast(x, y, z, R); }   /* v564: fireball + smoke column + dust ring + shockwave + sparks + scorch (fire.js) */
@@ -3452,9 +3460,9 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v738'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v739'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
-window.__ph = { renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
+window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
 
 // ------------------------------------------------------------------ touch controls
