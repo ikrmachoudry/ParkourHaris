@@ -15,7 +15,7 @@ WEAPONS.revolver = { name: 'REVOLVER', cls: 'pistol', combatOnly: true, mag: 6, 
 WEAPONS.smg = { name: 'SMG', cls: 'ak', combatOnly: true, mag: 25, ammoPack: 50, dmg: 0.85, rate: 0.06, range: 38, spread: 0.1, auto: true, recoil: 0.009, reload: 1.8, desc: 'Fast and close.' };
 WEAPONS.m4 = { name: 'M4 RIFLE', cls: 'ak', combatOnly: true, mag: 30, ammoPack: 60, dmg: 1.4, rate: 0.085, range: 85, spread: 0.045, auto: true, recoil: 0.011, reload: 2.1, desc: 'Accurate full auto.' };
 WEAPONS.ak49 = { name: 'AK-49', cls: 'ak', combatOnly: true, mag: 40, ammoPack: 80, dmg: 2.2, rate: 0.08, range: 95, spread: 0.05, auto: true, recoil: 0.014, reload: 2.4, desc: 'Rare. Hits harder than the AK-47.' };
-WEAPONS.shotgun = { name: 'SHOTGUN', cls: 'ak', combatOnly: true, mag: 6, ammoPack: 12, dmg: 3.4, rate: 0.85, range: 28, spread: 0.07, auto: false, recoil: 0.06, reload: 2.8, desc: 'Devastating up close.' };
+WEAPONS.shotgun = { name: 'SHOTGUN', cls: 'ak', combatOnly: true, mag: 6, ammoPack: 12, dmg: 3.4, rate: 0.75, range: 50, spread: 0.07, auto: false, recoil: 0.06, reload: 2.8, desc: 'Devastating up close.' };
 export const wcls = (w) => (WEAPONS[w] && WEAPONS[w].cls) || w;   // the pose / sound family of a weapon: pistol | ak | sniper
 export const WEAPON_ORDER = ['bat', 'pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper', 'grenade'];
 

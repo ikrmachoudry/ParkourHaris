@@ -69,7 +69,7 @@ const TRAIN_INFO = {   // v442: training yard text: [title, what it is / how to 
   ak: ['AK-47', '30 rounds, full auto, strong damage but it kicks up. Fire short bursts and pull down against the recoil.'],
   ak49: ['AK-49  (RARE)', '40 rounds and hits harder than the AK-47. The best all-round rifle. You will not find many.'],
   m4: ['M4 RIFLE', '30 rounds, full auto, the most accurate rifle with low recoil. Good at medium range.'],
-  shotgun: ['SHOTGUN', '6 shells, DOUBLE damage point-blank (under about 5 m), still strong to about 25 m, useless far away. Slow pump: one shot at a time.'],
+  shotgun: ['SHOTGUN', '6 shells, PUBG pellets: one blast kills up to about 15 m, two shots up to about 30 m, weak beyond. Slow pump: one shot at a time.'],
   sniper: ['SNIPER RIFLE (Kar98)', '5 rounds, one very powerful slow shot, range 400 m+. Hold AIM (right mouse) to look through the scope. Fit a TELESCOPE first for zoom.'],
   am9: ['9MM AMMO', 'A box of 9mm bullets: fills the spare ammo of your PISTOL and your SMG. Other guns cannot use it. If you have no matching gun yet it waits in your backpack for one.'],
   am762: ['7.62 AMMO', 'A box of 7.62 bullets: fills the spare ammo of your AK-47, AK-49 and REVOLVER. Other guns cannot use it. If you have no matching gun yet it waits for one.'],
