@@ -226,7 +226,7 @@ export class CombatScene {
     if (this._winT || this._winAt) { clearTimeout(this._winFade); if (this._fadeEl) { this._fadeEl.remove(); this._fadeEl = null; } clearTimeout(this._winT); this._winT = 0; this._winAt = 0; cancelWinSong(); }
     if (this._jtTimer) { clearInterval(this._jtTimer); this._jtTimer = 0; } for (const [, g] of this.mates) { if (g.tg) this.group.remove(g.tg); if (g.bd) this.group.remove(g.bd); this.group.remove(g.m.group); this.group.remove(g.ch); g.m.dispose && g.m.dispose(); } this.mates.clear(); A.remoteEngineStop && A.remoteEngineStop(); A.remoteHorn && A.remoteHorn(false); if (this.R.mateCars) this.R.mateCars.clear();
     for (const [, l] of this.loot) this.group.remove(l.g); this.loot.clear(); if (this.gas) this.gas.clear(); if (this.oil) this.oil.clear(); for (const [, sm] of this.dsm) this.group.remove(sm.g); this.dsm.clear(); for (const q of this.tr) this.group.remove(q); this.tr.length = 0;
-    this.down = false; this.reviving = null; if (this.reviveBtn) this.reviveBtn.style.display = 'none'; this.spec = null; this.specHide();
+    this.down = false; this.reviving = null; this.rvHide(); if (this.reviveBtn) this.reviveBtn.style.display = 'none'; this.spec = null; this.specHide();
     if (this.bw) { this.group.remove(this.bw); for (const q of this.bombs) this.group.remove(q.m); this.bw = null; this.bombs = null; } if (this.airs) { for (const a of this.airs) { this.group.remove(a.plane); this.group.remove(a.crate); } A.planeSound(null); this.airs = null; } this._bk = -1; this._bmsg = 0;
     if (this.flFx) { for (const f of this.flFx) { this.group.remove(f.sm); this.group.remove(f.star); this.group.remove(f.halo); for (const q of f.tr) this.group.remove(q); } this.flFx = null; } this.flareHold = 0; this._flPend = 0; this._flT = 0;
     zoneFx(false); zoneNear(0, 0, false); if (this.zw) { this.group.remove(this.zw); this.zw = null; } if (this.zl) { this.group.remove(this.zl); this.zl = null; } this.Z = null; this.z = null; if (this.R.minimap) { this.R.minimap.zone = null; this.R.minimap.droidPin = null; this.R.minimap.bomb = null; this.R.minimap.air = null; }
@@ -235,6 +235,7 @@ export class CombatScene {
   }
   // back to the city (the mission is over for everybody): the backpack is emptied, the saved weapons come back, you stand outside the mission lobby
   leave() {
+    this.rvHide();
     if (this.edgeEl) this.edgeEl.style.display = 'none'; if (this.glideEl) this.glideEl.style.display = 'none'; if (this.ddEl) this.ddEl.style.display = 'none'; this._ddOn = false; clearTimeout(this._songT); this._songT = 0;
     if (this.hitRing) { this.hitRing.remove(); this.hitRing = null; this.hitArr = []; }
     if (this.chuteBadge) { this.chuteBadge.remove(); this.chuteBadge = null; } this.ownChute = false;
@@ -917,6 +918,7 @@ export class CombatScene {
     }
   }
   update(dt) {
+    if (!this.reviving || !this.on) this.rvHide();   /* v758 */
     this.hitUpd(dt); this.pinTick(dt); if (this.on && this.oil) { try { this.oil.update(dt); } catch (e) { /* noop */ } }
     const R = this.R; if (!this.on || !this.sim) return; if (this.gate && !loadScreen.visible && !window.__hallHold) this.gate = false;   /* v750: the pre-match hall holds the plane until the server's real go */ if (R.jangTeam || this.soloT) this.stepMates(dt); const nwT = performance.now(), rdt = Math.min(30, Math.max(dt, this._tw ? (nwT - this._tw) / 1000 : dt)); this._tw = nwT; this.rdt = rdt;   /* v354: the match clock follows the real clock (a frame stall or a hidden tab used to make the clock run slow) */ this.t += rdt; if (this.shared && this.sim.srvAt) this.t = this.sim.srvT + (performance.now() - this.sim.srvAt) / 1000; this.stepZone(dt); this.stepBomb(dt); this.stepAir(dt); const sim = this.sim, b = R.me.body, M = R.mission;
     const P = { mv: Math.hypot(b.vx || 0, b.vz || 0), stn: R.prone ? 2 : R.crouch ? 1 : 0, x: b.x - CMB.x, z: b.z - CMB.z, y: b.y, hp: this.hp, tm: 0, alive: this.hp > 0 && this.deadT <= 0 && !this.dropping, dn: !!this.down, rd: !!this.respDrop };
@@ -1174,7 +1176,7 @@ export class CombatScene {
     try { prepareVictory(true); } catch (e) { /* noop */ }   // v417: the defeat clips load while the verdict is on its way
     const was = !!this.spec; this.spec = null; this.specHide(); this.deadT = 0;
     if (!was) { this.recDeath(); this.ejectCar(); }
-    this.hp = 0; this.down = false; this.reviving = null; if (!was) { this.deaths++; try { this.dropAll(); } catch (e) { /* noop */ } A.voice.death(1); } this.R.fireHeld = false; this.R.aiming = false;
+    this.hp = 0; this.down = false; this.reviving = null; this.rvHide(); if (!was) { this.deaths++; try { this.dropAll(); } catch (e) { /* noop */ } A.voice.death(1); } this.R.fireHeld = false; this.R.aiming = false;
     this.R.toast && this.R.toast('TEAM ' + nm + ' LOST', 6); this.finish('TEAM ' + nm + ' LOST', 'out');
   }
   // v292: knocked down or killed inside a car / jeep / Civic: you are thrown out beside it (the others see you lying there, and the car coasts to a stop) - before this you stayed seated, hidden inside the car
@@ -1202,6 +1204,7 @@ export class CombatScene {
     if (this.reviving && this.reviving.rv !== undefined && this.ov) { this.ov.style.display = 'none'; }
     { let rp = this.rvRing; if (!rp) { rp = this.rvRing = document.createElement('div'); rp.id = 'c-rvp'; document.body.appendChild(rp); } const on = !!this.reviving; if (on) { const k = Math.min(1, (this.reviving.rv || 0) / 7); rp.style.background = 'conic-gradient(#ffd23f ' + (k * 360) + 'deg, rgba(0,0,0,0.55) 0)'; rp.dataset.t = (7 - (this.reviving.rv || 0)).toFixed(1); } if ((rp.style.display === 'flex') !== on) rp.style.display = on ? 'flex' : 'none'; }   /* the PUBG revive ring with the seconds left */
   }
+  rvHide() { const rp = this.rvRing || document.getElementById('c-rvp'); if (rp) { rp.style.display = 'none'; rp.dataset.t = ''; } }   // v758: the revive ring never stays on screen
   startRevive() { const g = this.nearDown; if (!g || this.reviving || this.down || this.hp <= 0) return false; g.rv = 0; this.reviving = g;
     { const b = this.R.me.body, dx = b.x - g.x, dz = b.z - g.z, d = Math.hypot(dx, dz) || 1, nx = g.x + dx / d * 0.65, nz = g.z + dz / d * 0.65; if (!hitsSolid(layout(), nx - CMB.x, nz - CMB.z, 0.38, b.y)) { b.x = nx; b.z = nz; } b.vx = b.vz = 0; this.rvAt = { x: b.x, z: b.z }; }   /* v279: you kneel right beside him (0.9 m), facing him - the CPR pose used to play where you stood, 3 m away */ this.R.toast && this.R.toast('REVIVING... stay next to him', 4); return true; }
   // ---------------------------------------------------------------- inventory: 1 bat + 2 guns in the hands, everything else in the backpack
