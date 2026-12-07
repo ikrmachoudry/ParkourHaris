@@ -1,4 +1,4 @@
-/* v731 THE CONTAINER YARD (Gojra map only): a 64 x 64 m shipping yard in the open south-east of the map, built after the PUBG container yard.
+/* v731 THE CONTAINER YARD (Gojra map only): a 64 x 64 m shipping yard in open grass on the west side of the town (v749), built after the PUBG container yard.
    ONE self-contained module: pure data + collision, no THREE and no import of combat.js (yarddraw.js draws it).
    REMOVE IT: set YARD_ON = false below (nothing is built, drawn or seeded; the map is exactly as before).
    What is in it: 20 shipping containers (red / yellow / blue) in two rows of four, a block of four in the south-east and singles, 3 of them stacked 2 high; 5 of the 20 (one in four) stand OPEN with a rifle / armor / scope inside;
@@ -8,7 +8,7 @@
 import { GOJRA } from './mapid.js';
 
 export const YARD_ON = GOJRA && true;   // <<< THE ONE SWITCH
-export const YARD = { x: 240, z: 285, half: 32 };
+export const YARD = { x: -184, z: -12, half: 32 };   /* v749: moved from the far south-east corner into open grass beside the west road of the town (nearer the map centre); nothing there to remove (checked: no building, lane, tree or prop in the pad) */
 
 export const yardAt = (x, z, m = 0) => {   // 1 on the concrete pad and on the silo aprons (no grass, concrete-coloured ground there)
   if (!YARD_ON) return 0; if (Math.abs(x - YARD.x) < YARD.half + m && Math.abs(z - YARD.z) < YARD.half + m) return 1;
