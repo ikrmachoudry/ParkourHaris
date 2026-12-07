@@ -344,7 +344,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'hp': {   // v750: hall: my place / pose, shown to everybody else (no damage, nothing to hit: it is just a pose)
         if (!room || !room.hall || !num(m.x, -60, 60) || !num(m.z, -60, 60)) return; const t = Date.now(); if (t - (p.lastHp || 0) < 50) return; p.lastHp = t;
-        bcast(room, { t: 'hp', id: p.id, x: +m.x.toFixed(2), z: +m.z.toFixed(2), r: num(m.r, -7, 7) ? +m.r.toFixed(2) : 0, a: (m.a | 0) & 15, pc: (m.pc | 0) & 255 }, p.id); break;
+        bcast(room, { t: 'hp', id: p.id, x: +m.x.toFixed(2), z: +m.z.toFixed(2), r: num(m.r, -7, 7) ? +m.r.toFixed(2) : 0, a: (m.a | 0) & 15, pc: (m.pc | 0) & 255, s: (m.s | 0) & 7 }, p.id); break;
       }
       case 'rooms': { const open = [...rooms.values()].filter((x) => x.players.size < capOf(x) && !!x.combat === !!m.combat); send(ws, { t: 'rooms', n: open.length, l: open.slice(0, 8).map((x) => x.code) }); break; }   // lets the JOIN button know whether a room exists
 
