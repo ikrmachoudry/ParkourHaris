@@ -1289,7 +1289,7 @@ export class CombatSim {
     if (b.rvCd > 0) b.rvCd -= dt;
     let M = null; for (const q of PL) if (q.dn && q.tm === b.dtm) { M = q; break; }
     const nearM = !!M && (M.x - b.x) ** 2 + (M.z - b.z) ** 2 < 16;   /* v718: beside him the droid keeps kneeling even when it is hit (it used to stand up and run for 8 s every time a bullet touched it, so a downed player bled out in the middle of every fight) */
-    if (!M || b.y != null || b.cl || b.pendN || (!nearM && b.hp < 120 && (b.retT > 0 || b.hurtT > 0)) || (nearM && b.hp < 70)) { b.rvP = 0; b.rv = 0; b.rvT = 0; return false; }
+    if (!M || b.y != null || b.cl || b.pendN || (!nearM && b.hp < 60 && (b.retT > 0 || b.hurtT > 0)) || (nearM && b.hp < 70)) { b.rvP = 0; b.rv = 0; b.rvT = 0; return false; }
     const kn = (b.rvP || 0) > 0.5, rAl = kn ? 5 : 9, rQ = kn ? 3 : 5;   /* v719: the droid only stops for an enemy that is right on top of it (9 m if he is alert / 5 m if he is not; 5 m / 3 m while kneeling) - fights 15-25 m away no longer keep it from you (in the town map it spent the whole 40 s bleed-out shooting bots) */
     for (const q of PL) if (q.tm !== b.dtm && q.alive && (q.x - b.x) ** 2 + (q.z - b.z) ** 2 < (kn ? 7 : 12) ** 2) { b.rvP = 0; b.rv = 0; return false; }
     for (const e of this.bots) if (e !== b && !e.droid && e.alive) { const d2 = (e.x - b.x) ** 2 + (e.z - b.z) ** 2; if (d2 < rQ * rQ || (d2 < rAl * rAl && e.alert > 0)) { b.rvP = 0; b.rv = 0; return false; } }
@@ -1297,10 +1297,10 @@ export class CombatSim {
     if (b.rvCd > 0) { b.speed = 0; b.stn = 1; return true; }
     if (d > 1.6) {
       b.rvP = 0; b.rv = 0; b.stn = 0; b.walk = false; b.rvT = (b.rvT || 0) + dt;
-      if (b.rvT > 22) { b.rvT = 0; for (let k = 0; k < 30; k++) { const a = this.R() * 6.283, r = 1.4 + this.R() * 1.6, x = M.x + Math.cos(a) * r, z = M.z + Math.sin(a) * r; if (!hitsSolid(L, x, z, 0.55) && cmbH(x, z) > -0.3 && this.clearHop(b, x, z)) { b.x = x; b.z = z; b.path = null; break; } } return true; }   /* last resort: stuck for 22 s */
+      if (b.rvT > (d > 30 ? 4 : 9)) { b.rvT = 0; for (let k = 0; k < 40; k++) { const a = this.R() * 6.283, r = 1.4 + this.R() * (d > 30 ? 4 : 1.6), x = M.x + Math.cos(a) * r, z = M.z + Math.sin(a) * r; if (!hitsSolid(L, x, z, 0.55) && cmbH(x, z) > -0.3 && this.clearHop(b, x, z)) { b.x = x; b.z = z; b.path = null; break; } } return true; }   /* last resort: stuck for 22 s */
       b.think -= dt; if (!b.path || b.pi >= b.path.length || b.think <= 0) { b.path = findPath(L, b.x, b.z, M.x, M.z); b.pi = 0; b.think = 0.8; }
       let mx = dx / d, mz = dz / d; if (b.path && b.pi < b.path.length) { const [wx, wz] = b.path[b.pi], ex = wx - b.x, ez = wz - b.z, ed = Math.hypot(ex, ez); if (ed < 1.4) b.pi++; else { mx = ex / ed; mz = ez / ed; } }
-      const sp = 6.5, want = Math.atan2(mx, mz); b.yaw += Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)) * Math.min(1, dt * 8);
+      const sp = d > 14 ? 9 : 7, want = Math.atan2(mx, mz); b.yaw += Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)) * Math.min(1, dt * 8);
       this.step(b, mx * sp * dt, mz * sp * dt); b.speed = sp; return true;
     }
     b.speed = 0; b.walk = false; b.stn = 1; b.path = null; b.rvT = 0; b.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - b.yaw), Math.cos(Math.atan2(dx, dz) - b.yaw)) * Math.min(1, dt * 8);
@@ -1312,7 +1312,7 @@ export class CombatSim {
   droidFollow1(PL, D) {   // v458: the droid starts next to its human teammate and stays within ~10 m of him (it is teleported back to a free spot beside him only if it falls 60 m behind)
     if (!D || !D.alive) return; let q0 = null, qd = 1e18; for (const q of PL) { if (q.tm !== D.dtm || !q.alive) continue; const dd = (q.x - D.x) ** 2 + (q.z - D.z) ** 2; if (dd < qd) { qd = dd; q0 = q; } } if (!q0) { D.farMate = false; return; }
     const d = Math.sqrt(qd); D.farMate = d > 12; D.mateD = d; D.mate = q0;
-    if (!D.placed || (d > 60 && !q0.rd)) for (let k = 0; k < 40; k++) {   /* v568: after YOUR respawn parachute (q0.rd) it is never teleported to you: it stays where it is and walks to you */   /* v482: 60 m (was 40) - with the faster run the jump back to you is a last resort */ const a = this.R() * 6.283, r = 3 + this.R() * (k < 16 ? 4 : 9), x = q0.x + Math.cos(a) * r, z = q0.z + Math.sin(a) * r; if (!hitsSolid(this.L, x, z, 0.55) && cmbH(x, z) > -0.3) { D.x = x; D.z = z; D.y = null; D.cl = null; D.bld = null; D.path = null; D.placed = true; D.seen = false; D.alert = 0; break; } } }
+    if (!D.placed || (d > 45 && !q0.rd)) for (let k = 0; k < 40; k++) {   /* v568: after YOUR respawn parachute (q0.rd) it is never teleported to you: it stays where it is and walks to you */   /* v482: 60 m (was 40) - with the faster run the jump back to you is a last resort */ const a = this.R() * 6.283, r = 3 + this.R() * (k < 16 ? 4 : 9), x = q0.x + Math.cos(a) * r, z = q0.z + Math.sin(a) * r; if (!hitsSolid(this.L, x, z, 0.55) && cmbH(x, z) > -0.3) { D.x = x; D.z = z; D.y = null; D.cl = null; D.bld = null; D.path = null; D.placed = true; D.seen = false; D.alert = 0; break; } } }
   pseudo(e) { const q = e._ps || (e._ps = { bt: e, id: -10 - e.id }); q.x = e.x; q.z = e.z; q.y = e.y == null ? undefined : e.y; q.alive = e.alive; q.hp = e.hp; q.mv = e.speed || 0; q.stn = e.stn | 0; q.tm = e.droid ? e.dtm : -1; return q; }
   candsFor(b, PL) {   // who this bot may shoot: normal bots = every player + the droid; the droid = the players of the OTHER teams + the normal bots
     const DS = this.droids || []; if (!DS.length) return PL;
