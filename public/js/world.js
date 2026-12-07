@@ -109,6 +109,10 @@ export class World {
     for (let i = Math.floor((x0 - 0.7) / 16); i <= Math.floor((x1 + 0.7) / 16); i++) for (let j = Math.floor((z0 - 0.7) / 16); j <= Math.floor((z1 + 0.7) / 16); j++) { const k = i * 100003 + j; let a = g.get(k); if (!a) g.set(k, a = []); a.push(s); }
     return s;
   }
+  removeStatic(s) {   // v744: a solid that was added at run time (the steel shield) leaves the player's grid again
+    s.active = false; const g = this.sgrid; if (!g) return;
+    for (let i = Math.floor((s.x0 - 0.7) / 16); i <= Math.floor((s.x1 + 0.7) / 16); i++) for (let j = Math.floor((s.z0 - 0.7) / 16); j <= Math.floor((s.z1 + 0.7) / 16); j++) { const k = i * 100003 + j, a = g.get(k); if (a) { const n = a.indexOf(s); if (n >= 0) a.splice(n, 1); } }
+  }
   sl(x, z) { if (!this.sgrid || x < 1100 || z < 1100) return this.solids; return this.sgrid.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16)) || NOSOLIDS; }
   add(mesh, cast = true, receive = true) {
     mesh.castShadow = cast; mesh.receiveShadow = receive;

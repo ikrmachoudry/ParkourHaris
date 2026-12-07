@@ -940,15 +940,16 @@ export function removeSolids(list) { const L = layout(), B = L.B, set = new Set(
 /* v739 STEEL SHIELD (a thrown item that unfolds into a scorched steel wall with Haris's photo and an eagle on top): a REAL solid in the same grid as the walls, so bodies, bullets, bots and grenades all stop at it. Every screen and the server place the same wall (keyed by spot, so a local match that shares this module places it once); it stands SH_TTL seconds by the wall clock. ax 1 = the long side runs along z. */
 export const SH_TTL = 40, SH_W = 2.8, SH_T = 0.34, SH_H = 2.15;
 const SHIELDS = [];
+export const shieldHooks = { add: null, rem: null };   /* v744: the PLAYER's physics world (world.js) holds its own copy of the walls, built once: main.js hooks in here so a new steel shield is a wall for the player's body and his grenades too (before, only bullets and bots stopped at it: you walked through it) */
 /* v741: ang = the wall's yaw (three.js rotation.y: its long side runs along (cos ang, -sin ang)), any angle, facing the thrower. The solid grid only knows axis-aligned boxes, so a slanted wall is a row of small overlapping boxes along its line (a staircase 0.28 m apart): bullets, bodies, grenades and bots all stop at it. */
 export function placeShield(x, z, ang, y, ttl = SH_TTL) {
   for (const s of SHIELDS) if (Math.abs(s.x - x) < 0.6 && Math.abs(s.z - z) < 0.6 && s.t1 > Date.now()) return s;
   const ux = Math.cos(ang), uz = -Math.sin(ang), h = 0.2, sds = [], n = Math.ceil((SH_W - 2 * h) / 0.28);
   for (let i = 0; i <= n; i++) { const t = -SH_W / 2 + h + (SH_W - 2 * h) * i / n, cx = x + ux * t, cz = z + uz * t; sds.push({ x0: cx - h, x1: cx + h, z0: cz - h, z1: cz + h, y0: y - 0.1, y1: y + SH_H, k: 'wall', shield: 1 }); }
-  addSolids(sds); const o = { x, z, ang, y, sds, t1: Date.now() + ttl * 1000 }; SHIELDS.push(o); return o;
+  addSolids(sds); if (shieldHooks.add) { try { shieldHooks.add(sds); } catch (e) { /* noop */ } } const o = { x, z, ang, y, sds, t1: Date.now() + ttl * 1000 }; SHIELDS.push(o); return o;
 }
-export function tickShields() { if (!SHIELDS.length) return; const t = Date.now(); for (let i = SHIELDS.length - 1; i >= 0; i--) if (SHIELDS[i].t1 <= t) { removeSolids(SHIELDS[i].sds); SHIELDS.splice(i, 1); } }
-export function clearShields() { for (const s of SHIELDS) removeSolids(s.sds); SHIELDS.length = 0; }
+export function tickShields() { if (!SHIELDS.length) return; const t = Date.now(); for (let i = SHIELDS.length - 1; i >= 0; i--) if (SHIELDS[i].t1 <= t) { removeSolids(SHIELDS[i].sds); if (shieldHooks.rem) { try { shieldHooks.rem(SHIELDS[i].sds); } catch (e) { /* noop */ } } SHIELDS.splice(i, 1); } }
+export function clearShields() { for (const s of SHIELDS) { removeSolids(s.sds); if (shieldHooks.rem) { try { shieldHooks.rem(s.sds); } catch (e) { /* noop */ } } } SHIELDS.length = 0; }
 
 // ---- geometry helpers (map-local coordinates, y is absolute height)
 export function hitsSolid(L, x, z, r, gy) {

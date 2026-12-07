@@ -1332,7 +1332,7 @@ export class CombatScene {
   pickup(it) {
     if (this.train && it.tk) { const tk = it.tk; setTimeout(() => { if (this.on && this.train && this.sim) { const n = this.sim.addLootAt(it.k, it.x, it.z, {}); n.y = it.y; n.tk = tk; } }, 2500); }   // v442: a training item comes back 2.5 s after you take it
     this.feed('+ ' + iname(it));
-    try { if (it.k === 'shield' && A.sfx.shieldPick) A.sfx.shieldPick(); else A.sfx.pickup && A.sfx.pickup(); } catch (e) { /* noop */ }   // v743: the steel shield has its own pick-up sound; v733: the ORIGINAL pick-up chime for every item (the v729 cloth rustle was dropped)
+    try { if (A.sfx.shieldPick) A.sfx.shieldPick(); else A.sfx.pickup && A.sfx.pickup(); } catch (e) { /* noop */ }   // v744: the NEW pick-up sound (the 6th page-turn of Pickup_item) for EVERY item; v733: the ORIGINAL pick-up chime for every item (the v729 cloth rustle was dropped)
     const R = this.R, W = R.wallet, cb = W && W.cb; if (!cb) return; if (!cb.inv) cb.inv = { med: 0, inject: 0, pills: 0, smoke: 0, molotov: 0, scope: 0, sscope: 0 }; const k = it.k, A_ = (m) => { R.toast && R.toast(m); };
     const gun = (w) => { const S = WEAPONS[w]; if (!cb.owned[w]) { cb.owned[w] = true; cb.mag[w] = it.am ? it.am.mag : S.mag; cb.ammo[w] = (it.am ? it.am.res : S.ammoPack) + (cb.spare | 0) * (S.ammoPack || 0) + ((cb.spareA && cb.spareA[AMMO_OF[w]]) | 0) * (S.ammoPack || 0); cb.spare = 0; if (cb.spareA) cb.spareA[AMMO_OF[w]] = 0;   /* v694: boxes of its caliber that waited for it */ if (!R.weapon || R.weapon === 'bat' || R.weapon === 'fist' || it.am) R.equip(w); A_('PICKED UP ' + LOOT_NAME[w]); } else { cb.ammo[w] = (cb.ammo[w] || 0) + S.ammoPack; A_(LOOT_NAME[w] + ' - EXTRA AMMO'); } };
     if (isGunK(k)) gun(k);
