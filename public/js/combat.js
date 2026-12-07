@@ -938,15 +938,17 @@ export function addSolids(list) { const L = layout(), B = L.B; for (const s of l
 export function removeSolids(list) { const L = layout(), B = L.B, set = new Set(list); L.solids = L.solids.filter((s) => !set.has(s)); for (const s of list) for (let i = Math.floor((s.x0 - 1) / B); i <= Math.floor((s.x1 + 1) / B); i++) for (let j = Math.floor((s.z0 - 1) / B); j <= Math.floor((s.z1 + 1) / B); j++) { const k = i * 4099 + j, a = L.bucket.get(k); if (a) { const n = a.filter((q) => q !== s); if (n.length) L.bucket.set(k, n); else L.bucket.delete(k); } } }
 
 /* v739 STEEL SHIELD (a thrown item that unfolds into a scorched steel wall with Haris's photo and an eagle on top): a REAL solid in the same grid as the walls, so bodies, bullets, bots and grenades all stop at it. Every screen and the server place the same wall (keyed by spot, so a local match that shares this module places it once); it stands SH_TTL seconds by the wall clock. ax 1 = the long side runs along z. */
-export const SH_TTL = 20, SH_W = 2.8, SH_T = 0.34, SH_H = 2.15;
+export const SH_TTL = 40, SH_W = 2.8, SH_T = 0.34, SH_H = 2.15;
 const SHIELDS = [];
-export function placeShield(x, z, ax, y, ttl = SH_TTL) {
+/* v741: ang = the wall's yaw (three.js rotation.y: its long side runs along (cos ang, -sin ang)), any angle, facing the thrower. The solid grid only knows axis-aligned boxes, so a slanted wall is a row of small overlapping boxes along its line (a staircase 0.28 m apart): bullets, bodies, grenades and bots all stop at it. */
+export function placeShield(x, z, ang, y, ttl = SH_TTL) {
   for (const s of SHIELDS) if (Math.abs(s.x - x) < 0.6 && Math.abs(s.z - z) < 0.6 && s.t1 > Date.now()) return s;
-  const hw = ax ? SH_T / 2 : SH_W / 2, hd = ax ? SH_W / 2 : SH_T / 2, sd = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: y - 0.1, y1: y + SH_H, k: 'wall', shield: 1 };
-  addSolids([sd]); const o = { x, z, ax, y, sd, t1: Date.now() + ttl * 1000 }; SHIELDS.push(o); return o;
+  const ux = Math.cos(ang), uz = -Math.sin(ang), h = 0.2, sds = [], n = Math.ceil((SH_W - 2 * h) / 0.28);
+  for (let i = 0; i <= n; i++) { const t = -SH_W / 2 + h + (SH_W - 2 * h) * i / n, cx = x + ux * t, cz = z + uz * t; sds.push({ x0: cx - h, x1: cx + h, z0: cz - h, z1: cz + h, y0: y - 0.1, y1: y + SH_H, k: 'wall', shield: 1 }); }
+  addSolids(sds); const o = { x, z, ang, y, sds, t1: Date.now() + ttl * 1000 }; SHIELDS.push(o); return o;
 }
-export function tickShields() { if (!SHIELDS.length) return; const t = Date.now(); for (let i = SHIELDS.length - 1; i >= 0; i--) if (SHIELDS[i].t1 <= t) { removeSolids([SHIELDS[i].sd]); SHIELDS.splice(i, 1); } }
-export function clearShields() { for (const s of SHIELDS) removeSolids([s.sd]); SHIELDS.length = 0; }
+export function tickShields() { if (!SHIELDS.length) return; const t = Date.now(); for (let i = SHIELDS.length - 1; i >= 0; i--) if (SHIELDS[i].t1 <= t) { removeSolids(SHIELDS[i].sds); SHIELDS.splice(i, 1); } }
+export function clearShields() { for (const s of SHIELDS) removeSolids(s.sds); SHIELDS.length = 0; }
 
 // ---- geometry helpers (map-local coordinates, y is absolute height)
 export function hitsSolid(L, x, z, r, gy) {
@@ -1269,7 +1271,7 @@ export class CombatSim {
   /* v313 MOLOTOV: a fire patch burns the ground for 8 s; bots standing in it lose health every half second */
   addFire(x, z, r = 3.4, t = 8, by, nb) { (this.fires || (this.fires = [])).push({ x, z, r, t, by, tk: 0.5, nb }); }
   addSmoke(x, z, r = 6.5, t = 15) { (this.smokes || (this.smokes = [])).push({ x, z, r, t }); }
-  addShield(x, z, ax, y) { placeShield(x, z, ax, Number.isFinite(y) ? y : cmbH(x, z)); }   // v739
+  addShield(x, z, ang, y) { placeShield(x, z, ang, Number.isFinite(y) ? y : cmbH(x, z)); }   // v739
   smoked(ax, az, bx, bz) { if (!this.smokes) return false; for (const s of this.smokes) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; let u = ((s.x - ax) * dx + (s.z - az) * dz) / l2; u = Math.max(0, Math.min(1, u)); if ((ax + dx * u - s.x) ** 2 + (az + dz * u - s.z) ** 2 < s.r * s.r) return true; } return false; }
   // a bullet from (ox,oz) along (fx,fz): the nearest bot it reaches before a wall.  returns the distance or -1
   setDiff(d) { if (DIFFS[d]) { this.diff = d; for (const b of this.bots) b.thw = d === 'hard' || (d === 'medium' && b.id < 5); } }

@@ -1,7 +1,7 @@
 // v740 STEEL SHIELD (PUBG-style deployable cover): the thrown item lands and a wall of scorched riot-shield steel rises out of the ground: dark gunmetal plate with
 // bullet holes, scratches and soot, a riveted frame, Haris's soldier photo (models/props/shield-pic.webp) on BOTH faces, and a steel EAGLE statue with spread wings on top.
 // Sparks and dust when it rises, a bigger burst when it breaks; the frame glows hot orange in the last seconds. No lights, one rivet draw call, shared geometries and textures.
-// The collision (bullets, bodies, bots) is a plain box made by combat.js placeShield(); this file is only the picture. ax 1 = the long side runs along z.
+// The collision (bullets, bodies, bots) is a plain box made by combat.js placeShield(); this file is only the picture. ax is the wall's yaw (long side along (cos ax, -sin ax)), turned to face the thrower.
 import * as THREE from 'three';
 import { SH_W, SH_T, SH_H } from './combat.js';
 
@@ -76,7 +76,7 @@ function eagle(M) {
 export class SteelShields {
   constructor(scene) { this.scene = scene; this.list = []; this.sp = []; }
   /* a wall at world (x,y,z), long side along z when ax = 1, standing ttl seconds */
-  spawn(x, y, z, ax, ttl = 20) {
+  spawn(x, y, z, ax, ttl = 40) {
     const M = mats(), g = new THREE.Group(), L = SH_W, T = SH_T, H = SH_H, add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); return m; };
     const frameMat = M.frame.clone();   // its own copy: the frame glows hot in the last seconds
     add(new THREE.Mesh(G('plate', () => new THREE.BoxGeometry(1, 1, 1)), M.plate), 0, H / 2, 0).scale.set(L - 0.2, H - 0.2, T * 0.6);
@@ -96,7 +96,7 @@ export class SteelShields {
       add(new THREE.Mesh(G('box', () => new THREE.BoxGeometry(1, 1, 1)), M.steel), 0, H / 2 - 0.02 - ph / 2 - bw / 2, bz).scale.set(pw + bw * 2, bw, 0.03);
       for (const s2 of [1, -1]) add(new THREE.Mesh(G('box', () => new THREE.BoxGeometry(1, 1, 1)), M.steel), s2 * (pw / 2 + bw / 2), H / 2 - 0.02, bz).scale.set(bw, ph, 0.03); }
     const eg = eagle(M); eg.position.set(0, H, 0); g.add(eg);
-    g.position.set(x, y, z); if (ax) g.rotation.y = Math.PI / 2; g.scale.set(1, 0.001, 1); this.scene.add(g);
+    g.position.set(x, y, z); g.rotation.y = ax; g.scale.set(1, 0.001, 1);   /* ax = the yaw (turned to face the thrower) */ this.scene.add(g);
     const o = { g, x, y, z, ax, t: 0, life: ttl, dying: 0, frame: frameMat }; this.list.push(o);
     this.burst(x, y + 0.15, z, ax, 22, 3.4, true); this.burst(x, y + 0.1, z, ax, 10, 1.6, false);
     return o;
@@ -105,7 +105,7 @@ export class SteelShields {
   burst(x, y, z, ax, n, v, spark) {
     const M = mats(); for (let i = 0; i < n; i++) {
       const m = new THREE.SpriteMaterial({ map: M.dot, color: spark ? '#ffae42' : '#8b9096', transparent: true, opacity: spark ? 1 : 0.55, depthWrite: false, blending: spark ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true }), sp = new THREE.Sprite(m), u = (Math.random() - 0.5) * SH_W, a = Math.random() * 6.28;
-      sp.position.set(x + (ax ? 0 : u), y + Math.random() * (spark ? 1.6 : 0.5), z + (ax ? u : 0)); const s = spark ? 0.07 + Math.random() * 0.1 : 0.5 + Math.random() * 0.7; sp.scale.set(s, s, s); this.scene.add(sp);
+      sp.position.set(x + Math.cos(ax) * u, y + Math.random() * (spark ? 1.6 : 0.5), z - Math.sin(ax) * u); const s = spark ? 0.07 + Math.random() * 0.1 : 0.5 + Math.random() * 0.7; sp.scale.set(s, s, s); this.scene.add(sp);
       this.sp.push({ sp, spark, vx: Math.cos(a) * v * Math.random(), vy: spark ? 1.5 + Math.random() * v : 0.4 + Math.random() * 0.8, vz: Math.sin(a) * v * Math.random(), t: 0, life: spark ? 0.5 + Math.random() * 0.8 : 1.2 + Math.random() * 0.9 });
     }
   }

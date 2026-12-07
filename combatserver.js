@@ -56,7 +56,7 @@ export class CombatHost {
   fire(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addFire(m.x, m.z, 3.4, 8, p.id); }
   /* v727 FLARE GUN: the player fired it where he stands (within 30 m of his real place); the server decides (inside the blue circle, at most 2 a match) and answers only him with cfr */
   flare(p, m) { const good = Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 30) && p.jal; const r = good ? this.sim.callFlare(m.x, m.z, p.id) : { ok: 0, why: 'YOU CANNOT FIRE A FLARE NOW' }; this.sendTo(p.id, { t: 'cfr', ok: r.ok ? 1 : 0, why: r.why || '' }); }
-  shield(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addShield(m.x, m.z, m.ax ? 1 : 0, +m.y); }   // v739
+  shield(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && Number.isFinite(+m.ang) && this.near(p, m.x, m.z, 60)) this.sim.addShield(m.x, m.z, +m.ang, +m.y); }   // v739
   smoke(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addSmoke(m.x, m.z, 6.5, 15); }
 }
 void LOOT_KINDS;

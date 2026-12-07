@@ -8,7 +8,7 @@ const ITEMS = [
   { k: 'pills', icon: '💊', name: 'PAIN PILLS', info: '+60 boost, 5 s', key: 'P', col: '#ffa94d' },
   { k: 'inject', icon: '💉', name: 'ADRENALINE', info: '+100 boost, 4 s', key: 'A', col: '#5ec8ff' },
   { k: 'smoke', icon: '☁', name: 'SMOKE BOMB', info: 'throw: cover for 15 s', key: 'S', col: '#cfd6dc' },
-  { k: 'shield', icon: '🛡', name: 'STEEL SHIELD', info: 'throw: a steel wall that stops bullets, 20 s', key: '', col: '#c0c6cc' },
+  { k: 'shield', icon: '🛡', name: 'STEEL SHIELD', info: 'throw: a steel wall that stops bullets, 40 s', key: '', col: '#c0c6cc' },
   { k: 'molotov', icon: '🔥', name: 'MOLOTOV', info: 'throw: fire on the ground for 8 s', key: 'O', col: '#ff9a3c' },
   { k: 'grenade', icon: '💣', name: 'GRENADE', info: 'hold, then throw', key: 'G', col: '#8dff6b' },
   { k: 'sscope', icon: '🎯', name: 'TELESCOPE', info: 'Kar98 uses it by itself', key: '', col: '#7fe0ff' },
