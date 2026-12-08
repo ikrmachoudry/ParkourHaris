@@ -2836,7 +2836,15 @@ async function ensureNet() {
   { let wake = null; const take = async () => { try { if (navigator.wakeLock && race && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { wake = null; } };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) take(); });
     setInterval(() => { if (race) take(); else if (wake) { try { wake.release(); } catch { /* noop */ } wake = null; } }, 3000); }
-  net.on('close', () => { crashEv('ws-close', race ? (race.jang ? 'in a Jang match' : 'in a match') : app.screen); voiceStop(); gtoast('Disconnected from server'); if (race) { race.destroy(); race = null; } app.room = null; exitLock(); stage.setTitle(); show('title'); });
+  net.on('close', () => { crashEv('ws-close', race ? (race.jang ? 'in a Jang match' : 'in a match') : app.screen); voiceStop();
+    /* v772 AUTO-REJOIN: an iPhone drops the connection whenever Safari goes to the background (sending the room code on WhatsApp...) and every server update drops everybody. While the player is only in the team / lobby screen the game now reconnects by itself and joins the SAME room again (8 tries) instead of throwing him to the main menu. */
+    const inLobby = !race && app.room && (app.screen === 'lobby' || app.screen === 'mp') && !app.rejoining;
+    if (inLobby) { const wasHost = app.room.hostId === app.myId; app.rejoining = true; const t0 = Date.now(); gtoast('Connection lost - reconnecting...');
+      (async () => { let ok = false; for (let i = 0; i < 8 && !ok; i++) { await new Promise((r) => setTimeout(r, i ? 2500 : 700)); try { await mpAction(wasHost && i % 2 === 1 ? 'create' : 'join', false); } catch (e) { /* retry */ } await new Promise((r) => setTimeout(r, 1800)); ok = (app.lobbyAt || 0) > t0; }
+        app.rejoining = false; if (ok) { gtoast('Reconnected'); return; }
+        gtoast('Disconnected from server'); app.room = null; exitLock(); stage.setTitle(); show('title'); })();
+      return; }
+    gtoast('Disconnected from server'); if (race) { race.destroy(); race = null; } app.room = null; exitLock(); stage.setTitle(); show('title'); });
   await net.connect();
   app.net = net; voice = new Voice(net); voice.onChange = voiceUI;
   return net;
@@ -2893,7 +2901,7 @@ async function mpAction(kind, spec) {
   } catch (e) { st.textContent = 'Could not connect to the game server. Is it running?'; gtoast('Could not connect to the game server'); }
 }
 function onLobby(m) {
-  stopJoin();
+  app.lobbyAt = Date.now(); stopJoin();
   const first = !app.room;
   const prev = app.room; app.room = m;
   { const tm = new Map(); for (const t of (m.teams || [])) for (const id of (t.ids || [])) tm.set(id, t.id); for (const q of m.players) q.team = tm.has(q.id) ? tm.get(q.id) : null; }   /* v664 VOICE FIX: the lobby message lists the teams separately and the players carry no team, so voiceMates() thought everybody was ONE group while the server (v429) only relays voice inside a group: as soon as a team was made the connect messages between different groups were thrown away, the connections stayed stuck on 'new' and nobody heard anybody. Every player now carries his team id (null = main lobby). */
@@ -3516,7 +3524,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v771'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v772'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
