@@ -1289,6 +1289,15 @@ export class CombatSim {
   droidRv(b, PL, dt) {
     if (b.rvCd > 0) b.rvCd -= dt;
     let M = null; for (const q of PL) if (q.dn && q.tm === b.dtm) { M = q; break; }
+    if (b.fRv) {   /* v780 FORCE REVIVE: the player pressed the button - the droid drops everything, appears beside the downed player and kneels over him for 5 s (enemies near him do not stop it) */
+      if (!M) { b.fRv = 0; b.fRvA = 0; b.rvP = 0; b.rv = 0; return false; }
+      if (!b.fRvA) { b.fRvA = 1; b.cl = null; b.pendN = null; b.thr = 0; b.path = null; b.rvP = 0; b.y = null; b.bld = null; const dd = Math.hypot(M.x - b.x, M.z - b.z);
+        if (dd > 1.9) { let ok = false; for (let k = 0; k < 48 && !ok; k++) { const a = this.R() * 6.283, r = 1.2 + this.R() * 1.0 + (k > 24 ? 1.5 : 0), x = M.x + Math.cos(a) * r, z = M.z + Math.sin(a) * r; if (!hitsSolid(this.L, x, z, 0.55) && cmbH(x, z) > -0.3) { b.x = x; b.z = z; ok = true; } } if (!ok) { b.x = M.x + 1.2; b.z = M.z; } } }
+      const fx = M.x - b.x, fz = M.z - b.z; b.speed = 0; b.walk = false; b.stn = 1; b.path = null; b.yaw += Math.atan2(Math.sin(Math.atan2(fx, fz) - b.yaw), Math.cos(Math.atan2(fx, fz) - b.yaw)) * Math.min(1, dt * 8);
+      b.rvP = (b.rvP || 0) + dt; b.rv = Math.min(1, b.rvP / 5);
+      if (b.rvP >= 5) { b.rvP = 0; b.rv = 0; b.rvCd = 4; b.fRv = 0; b.fRvA = 0; this.events.push({ k: 'drev', to: M.id }); }
+      return true;
+    }
     const nearM = !!M && (M.x - b.x) ** 2 + (M.z - b.z) ** 2 < 16;   /* v718: beside him the droid keeps kneeling even when it is hit (it used to stand up and run for 8 s every time a bullet touched it, so a downed player bled out in the middle of every fight) */
     if (!M || b.y != null || b.cl || b.pendN || (!nearM && b.hp < 60 && (b.retT > 0 || b.hurtT > 0)) || (nearM && b.hp < 70)) { b.rvP = 0; b.rv = 0; b.rvT = 0; return false; }
     const kn = (b.rvP || 0) > 0.5, rAl = kn ? 5 : 9, rQ = kn ? 3 : 5;   /* v719: the droid only stops for an enemy that is right on top of it (9 m if he is alert / 5 m if he is not; 5 m / 3 m while kneeling) - fights 15-25 m away no longer keep it from you (in the town map it spent the whole 40 s bleed-out shooting bots) */
@@ -1309,6 +1318,8 @@ export class CombatSim {
     if (b.rvP >= 7) { b.rvP = 0; b.rv = 0; b.rvCd = 4; this.events.push({ k: 'drev', to: M.id }); }
     return true;
   }
+  /* v780: the FORCE REVIVE button: the INTELLIDROID of team tm (alive, placed) is ordered to the downed player at once */
+  forceDroid(tm) { const D = this.bots.find((q) => q.droid && q.dtm === tm && q.alive && q.placed !== false); if (!D || D.fRv) return false; D.fRv = 1; D.fRvA = 0; D.rvP = 0; D.rvT = 0; return true; }
   droidFollow(PL) { for (const D of this.droids || []) this.droidFollow1(PL, D); }
   droidFollow1(PL, D) {   // v458: the droid starts next to its human teammate and stays within ~10 m of him (it is teleported back to a free spot beside him only if it falls 60 m behind)
     if (!D || !D.alive) return; let q0 = null, qd = 1e18; for (const q of PL) { if (q.tm !== D.dtm || !q.alive) continue; const dd = (q.x - D.x) ** 2 + (q.z - D.z) ** 2; if (dd < qd) { qd = dd; q0 = q; } } if (!q0) { D.farMate = false; return; }

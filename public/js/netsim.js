@@ -57,6 +57,7 @@ export class NetSim extends CombatSim {
   addShield(x, z, ang, y) { this.net.send({ t: 'cshield', x: +x.toFixed(2), z: +z.toFixed(2), ang: +ang.toFixed(2), y: +y.toFixed(2) }); }   // v739
   addSmoke(x, z) { this.net.send({ t: 'csmoke', x: +x.toFixed(2), z: +z.toFixed(2) }); }
   reviveDroid(b) { if (!b || !b.droid || b.alive) return false; this.net.send({ t: 'cdrev' }); return true; }   // v653: the server revives the dead droid of my team
+  forceDroid() { this.net.send({ t: 'cfdrv' }); return true; }   // v780: FORCE REVIVE: the server orders the droid of my team to me
   callFlare(x, z) { this.net.send({ t: 'cflare', x: +x.toFixed(2), z: +z.toFixed(2) }); return { ok: 2, why: '' }; }   // v727: the SERVER decides (circle, 2 a match) and answers cfr; ok 2 = asked, waiting
   addFire(x, z) { this.net.send({ t: 'cfire', x: +x.toFixed(2), z: +z.toFixed(2) }); }
 }

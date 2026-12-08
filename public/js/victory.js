@@ -22,12 +22,12 @@ function chips(o, who) {
   return e.length ? e.map(([w, n]) => '<b>' + esc(w) + '</b> ' + n + who).join(' &nbsp; ') : '<i>-</i>';
 }
 function statsTable(rows, winTm) {
-  let h = '<table class="vt"><thead><tr><th>#</th><th>PLAYER</th><th>KILLS</th><th>DEATHS</th><th>KILLED WITH (bots / players)</th><th>DIED TO</th></tr></thead><tbody>';
+  let h = '<table class="vt"><thead><tr><th>#</th><th>PLAYER</th><th>KILLS</th><th>DEATHS</th><th>LIVES LEFT</th><th>KILLED WITH (bots / players)</th><th>DIED TO</th></tr></thead><tbody>';
   rows.forEach((r, i) => {
     const bots = Object.values(r.bots || {}).reduce((a, b) => a + b, 0), ply = Object.values(r.ply || {}).reduce((a, b) => a + b, 0);
     const ws = new Set([...Object.keys(r.bots || {}), ...Object.keys(r.ply || {})]);
     const wl = [...ws].sort((a, b) => ((r.bots[b] || 0) + (r.ply[b] || 0)) - ((r.bots[a] || 0) + (r.ply[a] || 0))).map((w) => '<b>' + esc(w) + '</b> ' + (r.bots[w] ? r.bots[w] + ' bots' : '') + (r.bots[w] && r.ply[w] ? ' + ' : '') + (r.ply[w] ? r.ply[w] + ' players' : '')).join('<br>') || '<i>-</i>';
-    h += '<tr' + (r.tm === winTm ? ' class="w"' : '') + (r.me ? ' style="outline:1px solid #fff"' : '') + '><td>' + (i + 1) + '</td><td><span style="color:' + TCOL[r.tm & 3] + '">●</span> ' + esc(r.name) + '</td><td><b>' + r.k + '</b><br><small>' + bots + ' bots • ' + ply + ' players</small></td><td>' + r.d + '</td><td>' + wl + '</td><td>' + chips(r.dby, '×') + '</td></tr>';
+    h += '<tr' + (r.tm === winTm ? ' class="w"' : '') + (r.me ? ' style="outline:1px solid #fff"' : '') + '><td>' + (i + 1) + '</td><td><span style="color:' + TCOL[r.tm & 3] + '">●</span> ' + esc(r.name) + '</td><td><b>' + r.k + '</b><br><small>' + bots + ' bots • ' + ply + ' players</small></td><td>' + r.d + '</td><td>' + (r.lf === undefined ? '-' : r.lf | 0) + '</td><td>' + wl + '</td><td>' + chips(r.dby, '×') + '</td></tr>';
   });
   return h + '</tbody></table>';
 }
