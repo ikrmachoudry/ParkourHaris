@@ -12,6 +12,7 @@ export class NetSim extends CombatSim {
     this.applyBots(m.b, true); this.applyAnimals(m.an, true); this.loot = []; for (const a of m.l || []) this.addLoot(a); this.ready = true; }
   addLoot(a) { const [id, k, x, z, spot, am, al, gold, yy] = a; let it = this.loot.find((l) => l.id === id); if (!it) { it = { id }; this.loot.push(it); } Object.assign(it, { k, x, z, y: yy === null || yy === undefined ? undefined : yy, spot: -1, am: Array.isArray(am) ? { mag: am[0], res: am[1] } : undefined, alive: !!al, gold: gold | 0 }); return it; }
   applyBots(arr, snap) {
+    while (this.bots.length < arr.length) { this.bots.push(this.newBot(this.bots.length)); this.tgt.push(null); }   /* v771: if the first full list (cinit) was missed, the bots still grow to the server's count (the HUD showed 8/8) */
     this.lastBotsAt = this.t;
     for (let i = 0; i < arr.length && i < this.bots.length; i++) { const a = arr[i], b = this.bots[i], was = b.alive;
       b.hp = a[3]; b.alive = !!a[4]; b.speed = a[5]; b.walk = !!a[6]; b.weapon = a[7] ? 'ak' : 'pistol'; b.id = i; b.y = a[8] == null ? null : a[8]; b.stn = a[9] | 0; b.thr = a[10] || 0; b.droid = a[11] ? 1 : 0; b.dtm = (a[11] | 0) - 1;   /* v457 INTELLIDROID */
