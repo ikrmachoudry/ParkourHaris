@@ -114,7 +114,7 @@ function buildRes(room, rd) {
   const noWin = teams.length === 1 && teams[0].out;   // v446: a lone team that was wiped out (everybody eliminated) has NOT won: it gets the DEFEAT page and song
   rows.sort((a, b) => b.k - a.k || a.d - b.d);
   bcast(room, { t: 'cres', rd, win: noWin ? -1 : teams[0].tm, rows, teams: teams.map((t) => ({ tm: t.tm, k: t.k, d: t.d, n: String(((room.teams || [])[t.tm] || {}).name || ('TEAM ' + (t.tm + 1))).slice(0, 24) })) });
-  for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716
+  for (const q of room.players.values()) { q.watch = 0; q.spec = false; q.vw = null; }   // v716
   room.phase = 'results'; room.hall = null; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
 }
 function curRd(room) { for (const q of room.players.values()) if (Number.isFinite(q.jx)) return q.jrn | 0; return 0; }   // v720: the round number the players report (a match where nobody has sent a result yet)
@@ -265,7 +265,7 @@ function startRoundReal(room) {
   room.oilM = new Map();   /* v681: the petrol-can oil lines of this match (late joiners) */
   room.gasM = new Map();   /* v680: the gas cylinders lying around in this match (so a player who joins late still sees them) */
   dropHost(room); room.chost = mkChost(room);   // v245: the shared Jang match: the server runs the bots + loot
-  for (const q of room.players.values()) { q.watch = 0; q.spec = false; }   // v716: nobody spectates at the start of a match
+  for (const q of room.players.values()) { q.watch = 0; q.spec = false; q.vw = null; }   // v716: nobody spectates at the start of a match
   for (const q of room.players.values()) { q.jx = q.jy = q.jz = undefined; q.jal = 0; q.jdn = 0; q.jrd = 0; q.jsp = 0; q.jst = 0; }   /* v724: the last position / 'landed and alive' of the PREVIOUS match is wiped: it stayed on the server, so in the next match (before anybody had even jumped) the INTELLIDROID was put beside that old landing spot, outside the circle, and the storm / bots hurt it while its human was still in the plane */
   if (room.combat) for (const q of room.players.values()) q.jtm = Math.max(0, (room.teams || []).findIndex((t) => t.id === q.team));
   room.mTeams = new Set(room.combat ? [...room.players.values()].map((q) => q.jtm & 3) : []);   /* v720: the teams that STARTED this match: a team whose players all left (a crashed phone, a dropped line) still counts as a team that is out, so the last team standing wins */
@@ -284,7 +284,7 @@ function notifyWatchers(room, id) { if (!room || !id) return; const q = room.pla
 function removePlayer(p) {
   const room = p.room;
   if (!room) return;
-  { const w0 = p.watch; p.watch = 0; p.spec = false; if (w0) setTimeout(() => notifyWatchers(room, w0), 0); }
+  { const w0 = p.watch; p.watch = 0; p.spec = false; if (p.vw != null) { p.vw = null; bcast(room, { t: 'vw', id: p.id, tm: null }, p.id); } if (w0) setTimeout(() => notifyWatchers(room, w0), 0); }
   const gone = p.cs || p.csSnap; if (gone) { room.csGone = (room.csGone || []).filter((g) => g.id !== p.id); room.csGone.push({ id: p.id, ...gone }); }   // v456: a teammate who died and pressed LEAVE (or dropped) still appears on the victory / defeat table
   leaveTeam(room, p); room.players.delete(p.id);
   p.room = null;
@@ -344,7 +344,7 @@ wss.on('connection', (ws, req) => {
       case 'vc': {   // voice chat connect message (offer / answer / network candidate): relayed to one player of the same room, nothing is stored
         if (!room || (m.k !== 'o' && m.k !== 'a' && m.k !== 'i') || !m.d || typeof m.d !== 'object') return;
         const q = room.players.get(m.to | 0); if (!q || q.id === p.id || !q.ws) return;
-        if (!room.hall && (p.team == null ? null : p.team) !== (q.team == null ? null : q.team)) return;   // v750: in the pre-match hall everybody hears everybody   // v429: voice groups: the main lobby (no team) and every team are separate; nobody can hear another group
+        if (!room.hall && (p.team == null ? null : p.team) !== (q.team == null ? null : q.team) && !(p.vw != null && p.vw === q.team) && !(q.vw != null && q.vw === p.team)) return;   // v750: in the pre-match hall everybody hears everybody   // v429: voice groups: the main lobby (no team) and every team are separate; nobody can hear another group
         const out = { t: 'vc', from: p.id, k: m.k, d: m.d }, js = JSON.stringify(out); if (js.length > 7000) return;
         if (q.ws.readyState === 1) q.ws.send(js); break;
       }
@@ -414,7 +414,9 @@ wss.on('connection', (ws, req) => {
       }
       case 'spw': {   // v716: I watch player m.id (0 = nobody)
         if (!room || !room.combat) return;
-        const old = p.watch | 0, nw = room.players.has(m.id | 0) && (m.id | 0) !== p.id ? m.id | 0 : 0; if (old === nw) return; p.watch = nw; notifyWatchers(room, old); notifyWatchers(room, nw); break;
+        const old = p.watch | 0, nw = room.players.has(m.id | 0) && (m.id | 0) !== p.id ? m.id | 0 : 0; if (old === nw) return; p.watch = nw; notifyWatchers(room, old); notifyWatchers(room, nw);
+        { const wt = nw ? room.players.get(nw) : null, vw = wt && wt.team != null ? wt.team : null; if (vw !== (p.vw == null ? null : p.vw)) { p.vw = vw; bcast(room, { t: 'vw', id: p.id, tm: vw }); } }   /* v774: a spectator HEARS the voice chat of the team he watches (and that team hears him) */
+        break;
       }
       case 'zom': {   // zombie skin on / off (looks only)
         if (!room || room.phase === 'race' || room.phase === 'countdown') return;
@@ -426,7 +428,7 @@ wss.on('connection', (ws, req) => {
         const t = Date.now(); if (t - (p.lastJt || 0) < 60) return; p.lastJt = t;
         if (!num(m.x, -2000, 2000) || !num(m.y, -300, 600) || !num(m.z, -2000, 2000) || !num(m.r, -1e4, 1e4)) return;
         p.jx = m.x; p.jy = m.y; p.jz = m.z; p.jal = (m.ph | 0) >= 4 && m.al ? 1 : 0; p.jtm = m.tm & 3; p.jrn = (m.rn | 0) & 1023; p.jsp = num(m.sp, 0, 100) ? m.sp : 0; p.jst = (m.st | 0) & 3; p.jdn = (m.ph | 0) === 7 && !m.dd ? 1 : 0; p.jrd = m.rd ? 1 : 0;   /* v568: I am DOWN (the droid may revive me) / I came down on a respawn parachute (the droid never teleports to me) */   // v245: where I am and whether the bots may shoot me
-        bcast(room, { t: 'jt', id: p.id, ph: m.ph & 7, x: m.x, y: m.y, z: m.z, r: m.r, sp: num(m.sp, 0, 100) ? m.sp : 0, c: p.char | 0, sk: (p.skin | 0) & 15, nm: p.name, tm: m.tm & 3, vi: (m.vi | 0) & 15, ps: m.ps & 3, wp: typeof m.wp === 'string' && m.wp.length < 12 ? m.wp : '', ai: m.ai ? 1 : 0, hn: m.hn ? 1 : 0, rv: m.rv ? 1 : 0, jp: (m.jp | 0) & 3, al: m.al ? 1 : 0, dd: m.dd ? 1 : 0, hp: num(m.hp, 0, 100) ? m.hp | 0 : 100, st: (m.st | 0) & 32767, sl: (m.sl | 0) & 7, lv: num(m.lv, -1, 1) ? m.lv : 0, rl: num(m.rl, 0, 1) ? m.rl : 0, cp: num(m.cp, -2, 2) ? m.cp : 0, nt: (m.nt | 0) & 7, vy: num(m.vy, -60, 60) ? m.vy : 0, pg: (m.pg | 0) & 7, uk: (m.uk | 0) & 3, up: num(m.up, 0, 100) ? m.up | 0 : 0, uz: m.uz ? 1 : 0, dl: num(m.dl, 0, 60) ? m.dl : 0, bv: m.bv ? 1 : 0, fg: num(m.fg, 0, 1500) ? m.fg | 0 : 0, iv: typeof m.iv === 'string' && m.iv.length < 160 && /^[\w,]*$/.test(m.iv) ? m.iv : undefined, ...(Array.isArray(m.cq) && m.cq.length === 4 && m.cq.every((v) => num(v, -1.01, 1.01)) && num(m.cx, -400, 400) && num(m.cy, -400, 400) && num(m.cz, -400, 400) ? { cx: m.cx, cy: m.cy, cz: m.cz, cq: m.cq, cf: num(m.cf, 3, 130) ? m.cf : 62, cm: (m.cm | 0) & 7, ca: typeof m.ca === 'string' && m.ca.length < 12 && /^\w*$/.test(m.ca) ? m.ca : '', cl: (m.cl | 0) & 15 } : {}) }, p.id); break;
+        bcast(room, { t: 'jt', id: p.id, ph: m.ph & 7, x: m.x, y: m.y, z: m.z, r: m.r, sp: num(m.sp, 0, 100) ? m.sp : 0, c: p.char | 0, sk: (p.skin | 0) & 15, nm: p.name, tm: m.tm & 3, vi: (m.vi | 0) & 15, ps: m.ps & 3, wp: typeof m.wp === 'string' && m.wp.length < 12 ? m.wp : '', ai: m.ai ? 1 : 0, hn: m.hn ? 1 : 0, rv: m.rv ? 1 : 0, jp: (m.jp | 0) & 3, al: m.al ? 1 : 0, dd: m.dd ? 1 : 0, hp: num(m.hp, 0, 100) ? m.hp | 0 : 100, st: (m.st | 0) & 65535, sl: (m.sl | 0) & 7, lv: num(m.lv, -1, 1) ? m.lv : 0, rl: num(m.rl, 0, 1) ? m.rl : 0, cp: num(m.cp, -2, 2) ? m.cp : 0, nt: (m.nt | 0) & 7, vy: num(m.vy, -60, 60) ? m.vy : 0, pg: (m.pg | 0) & 7, uk: (m.uk | 0) & 3, up: num(m.up, 0, 100) ? m.up | 0 : 0, uz: m.uz ? 1 : 0, dl: num(m.dl, 0, 60) ? m.dl : 0, bv: m.bv ? 1 : 0, fg: num(m.fg, 0, 1500) ? m.fg | 0 : 0, iv: typeof m.iv === 'string' && m.iv.length < 160 && /^[\w,]*$/.test(m.iv) ? m.iv : undefined, ...(Array.isArray(m.cq) && m.cq.length === 4 && m.cq.every((v) => num(v, -1.01, 1.01)) && num(m.cx, -400, 400) && num(m.cy, -400, 400) && num(m.cz, -400, 400) ? { cx: m.cx, cy: m.cy, cz: m.cz, cq: m.cq, cf: num(m.cf, 3, 130) ? m.cf : 62, cm: (m.cm | 0) & 7, ca: typeof m.ca === 'string' && m.ca.length < 12 && /^\w*$/.test(m.ca) ? m.ca : '', cl: (m.cl | 0) & 15 } : {}) }, p.id); break;
       }
       case 'jr': {   // v244: a teammate revives me (relay only)
         if (!room || !room.combat || room.phase !== 'race') return;
