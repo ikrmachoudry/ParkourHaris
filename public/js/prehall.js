@@ -210,7 +210,7 @@ export function startHall(o) {
       const me2 = a === my;
       if (!me2) { const dx = a.tx - a.x, dz = a.tz - a.z; a.spd = Math.hypot(dx, dz) / Math.max(dt, 0.001) * Math.min(1, dt * 10); a.x += dx * Math.min(1, dt * 10); a.z += dz * Math.min(1, dt * 10); a.r += Math.atan2(Math.sin(a.tr - a.r), Math.cos(a.tr - a.r)) * Math.min(1, dt * 10); if (a.spd < 0.5) a.spd = 0; a.spd = Math.min(a.spd, 4.6); }
       if (a.dance) { a.t += dt; if (me2 && a.t >= a.until) { a.act = 0; a.dance = null; send(true); } }
-      let punch = 0; if (a.punchT >= 0) { a.punchT += dt; if (a.punchT >= 0.55) a.punchT = -1; else punch = a.punchT / 0.55 * 0.95 + 0.001; }
+      let punch = 0; if (a.punchT >= 0) { a.punchT += dt; if (a.punchT >= 0.72) a.punchT = -1; else punch = Math.max(0.001, a.punchT / 0.72); }   /* v763: the same 0..1 punch progress over 0.72 s as the match (the hangar used 0..0.95 over 0.55 s) */
       if (a.y > 0 || a.vy > 0) { a.vy -= 17 * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; a.vy = 0; } }
       a.c.group.position.set(a.x, a.y, a.z); a.c.group.rotation.y = a.r;
       if (a.ph) { const sh = !a.c.ready; if (a.ph.visible !== sh) a.ph.visible = sh; if (sh) { a.ph.position.set(a.x, 0, a.z); a.ph.rotation.y = a.r; } }
@@ -218,7 +218,7 @@ export function startHall(o) {
     }
     // camera: the match camera: 3.5 m behind me, pitched 0.17 rad, over the right shoulder
     { const hx = Math.sin(camYaw), hz = Math.cos(camYaw); const rx = -hz, rz = hx, py = 1.45 - (my.cr ? 0.45 : 0) - (my.pr ? 1.0 : 0) + my.y * 0.85, D = 3.5, pc = 0.17;
-      camT.set(my.x + rx * 0.62 - hx * D * Math.cos(pc), py + D * Math.sin(pc), my.z + rz * 0.62 - hz * D * Math.cos(pc)); if (!camInit) { cam.position.copy(camT); camInit = true; } cam.position.lerp(camT, Math.min(1, dt * 14));
+      camT.set(my.x + rx * 0.62 - hx * D * Math.cos(pc), py + D * Math.sin(pc), my.z + rz * 0.62 - hz * D * Math.cos(pc)); if (!camInit) { cam.position.copy(camT); camInit = true; } cam.position.lerp(camT, Math.min(1, dt * 30));   /* v763: the camera follows almost instantly (it trailed far behind on slow PCs) */
       cam.lookAt(my.x + rx * 0.62 + hx * 8, py - 0.2, my.z + rz * 0.62 + hz * 8); }
     cam.updateMatrixWorld();
     for (const a of actors.values()) { v.set(a.x, 2.15, a.z).project(cam); const l = a.lab; if (v.z > 1) { l.style.display = 'none'; continue; } l.style.display = ''; l.style.left = ((v.x + 1) / 2 * el.clientWidth) + 'px'; l.style.top = ((1 - v.y) / 2 * el.clientHeight) + 'px'; }
