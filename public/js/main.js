@@ -2458,7 +2458,25 @@ class Race {
       const w = clamp(Math.max((1 - (this.camK === undefined ? 1 : this.camK)) * 3, dl < 1.6 ? 1 - (dl - 0.6) / 1.0 : 0), 0, 1);
       if (w <= 0.001) this.camera.lookAt(this.camTarget.x, this.camTarget.y + 0.2, this.camTarget.z);
       else { let vx = tx0 / dl * (1 - w) + bx * w, vy = ty0 / dl * (1 - w) + by * w, vz = tz0 / dl * (1 - w) + bz * w; const vl = Math.hypot(vx, vy, vz) || 1; this.camera.lookAt(cc.x + vx / vl * 10, cc.y + vy / vl * 10, cc.z + vz / vl * 10); } }
+    { const cs8 = this.mission && this.mission.cs; if (cs8 && cs8.spec && !this.drive) this.mirrorCam(cs8, dt); else if (this._mirOn) this.mirrorOff(cs8); }   // v773: a spectator sees EXACTLY the screen of the player he watches
   }
+  /* v773: SPECTATOR MIRROR. The watched player streams his real camera (offset from his body, orientation, zoom, scope kind); the spectator applies it smoothly on top of the watched player's own (already smooth) body position. Not fresh / no data (old client, droid, plane) = the old camera behind him. */
+  mirrorCam(cs, dt) {
+    const g = cs.spec && cs.spec.id != null ? cs.mates.get(cs.spec.id) : null, cm = g && g.cm, now = performance.now();
+    if (!cm || now - cm.t > 3000 || (g.ph | 0) < 2 || !(g.y > -90) || !Number.isFinite(g.x + g.y + g.z)) { if (this._mirOn) this.mirrorOff(cs); return; }
+    const k = this._mirOn && this._mirId === g.id ? 1 - Math.exp(-Math.min(dt, 0.1) * 22) : 1, q = this._mQ || (this._mQ = new THREE.Quaternion()), qt = this._mQt || (this._mQt = new THREE.Quaternion());
+    qt.set(cm.q[0], cm.q[1], cm.q[2], cm.q[3]); if (qt.lengthSq() < 0.5) return; qt.normalize();
+    if (k >= 1) { this._mO = { x: cm.ox, y: cm.oy, z: cm.oz }; q.copy(qt); this._mF = cm.f; } else { const o = this._mO; o.x += (cm.ox - o.x) * k; o.y += (cm.oy - o.y) * k; o.z += (cm.oz - o.z) * k; q.slerp(qt, k); this._mF += (cm.f - this._mF) * k; }
+    this._mirOn = true; this._mirId = g.id; const o = this._mO, c = this.camera;
+    c.position.set(g.x + o.x, g.y + o.y, g.z + o.z); c.quaternion.copy(q); if (Math.abs(c.fov - this._mF) > 0.01) { c.fov = this._mF; c.updateProjectionMatrix(); }
+    const fl = cm.fl | 0, sco = !!(fl & 1), acg = !!(fl & 2) && sco, bn = !!(fl & 4) && sco, bd = document.body.classList;
+    this.scoped = sco; this.acog = acg; this.scopeLvl = cm.sz; if (bd.contains('scoped') !== sco) bd.toggle('scoped', sco); if (bd.contains('acog') !== acg) bd.toggle('acog', acg);
+    const ad = this._adsEl || document.getElementById('ads'); if (ad) { const ak = acg ? cm.ak : ''; if (ad.dataset.k !== ak) ad.dataset.k = ak; const on = acg && !!ak; if (bd.contains('ads') !== on) bd.toggle('ads', on); if (on) { const t = 'rotate(' + (cm.lv * 11.5).toFixed(2) + 'deg)'; if (t !== this._mAdsT) { this._mAdsT = t; ad.style.transform = t; } } }
+    if (bd.contains('binoc') !== bn) bd.toggle('binoc', bn);
+    const sc = this._scEl || (this._scEl = document.getElementById('scope')); if (sc) { const r = sco && !acg ? cm.lv * 11.5 : 0; if (r !== this._scR) { this._scR = r; sc.style.rotate = r ? r.toFixed(2) + 'deg' : ''; } }
+    cs._mirHide = sco || Math.hypot(c.position.x - g.x, c.position.y - (g.y + 1.2), c.position.z - g.z) < 1.1 ? g.id : null;   // first person / scope: his own body is not drawn around the camera
+  }
+  mirrorOff(cs) { this._mirOn = false; this._mirId = null; if (cs) { const id = cs._mirHide; cs._mirHide = null; const g = id != null && cs.mates ? cs.mates.get(id) : null; if (g && g.m) g.m.group.visible = true; } this.camInit = false; this._mAdsT = ''; }
   updateLights() {
     if (this.dn && this._tOpt !== OPT.time) { this._tOpt = OPT.time; if (window.applyTime) window.applyTime(); }
     const t = this.camTarget; this.cullFar(this.lastDt || 0.016);
@@ -3524,7 +3542,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v772'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v773'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
