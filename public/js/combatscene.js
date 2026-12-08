@@ -918,7 +918,8 @@ export class CombatScene {
     }
   }
   update(dt) {
-    if (!this.reviving || !this.on) this.rvHide();   /* v758 */
+    if (this.reviving && (this.down || this.hp <= 0 || this.deadT > 0 || this.spectator || this.over || this.dropping || !this.on)) this.reviving = null;   /* v759: down / dead / spectating / match over cancels the revive */
+    if (!this.reviving) this.rvHide();   /* v758 */
     this.hitUpd(dt); this.pinTick(dt); if (this.on && this.oil) { try { this.oil.update(dt); } catch (e) { /* noop */ } }
     const R = this.R; if (!this.on || !this.sim) return; if (this.gate && !loadScreen.visible && !window.__hallHold) this.gate = false;   /* v750: the pre-match hall holds the plane until the server's real go */ if (R.jangTeam || this.soloT) this.stepMates(dt); const nwT = performance.now(), rdt = Math.min(30, Math.max(dt, this._tw ? (nwT - this._tw) / 1000 : dt)); this._tw = nwT; this.rdt = rdt;   /* v354: the match clock follows the real clock (a frame stall or a hidden tab used to make the clock run slow) */ this.t += rdt; if (this.shared && this.sim.srvAt) this.t = this.sim.srvT + (performance.now() - this.sim.srvAt) / 1000; this.stepZone(dt); this.stepBomb(dt); this.stepAir(dt); const sim = this.sim, b = R.me.body, M = R.mission;
     const P = { mv: Math.hypot(b.vx || 0, b.vz || 0), stn: R.prone ? 2 : R.crouch ? 1 : 0, x: b.x - CMB.x, z: b.z - CMB.z, y: b.y, hp: this.hp, tm: 0, alive: this.hp > 0 && this.deadT <= 0 && !this.dropping, dn: !!this.down, rd: !!this.respDrop };
