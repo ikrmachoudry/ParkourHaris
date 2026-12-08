@@ -2503,7 +2503,8 @@ class Race {
     if (this.multi) $('hud-net').textContent = `ping ${Math.round(app.net.rtt)} ms`;
   }
 
-  render() { const sm = renderer.shadowMap; if (this._plSh) { sm.autoUpdate = false; } else if (Q.shHalf && Q.shadows) {   /* v652: inside the plane the sun's shadow map is FROZEN (it was switched back on here every frame, and on a laptop redrawn every 2nd frame while the light moved 34 m/s = the soldier's self-shadow flickered) */ sm.autoUpdate = false; sm.needsUpdate = ((Q.shN = (Q.shN | 0) + 1) & 1) === 0; } else if (!sm.autoUpdate) sm.autoUpdate = true;   /* v513: laptop under 40 fps: the sun's shadow map is redrawn every 2nd frame (about a third less drawing) */
+  render() { if (window.__hallHold && hallS) { if (!hallS.built || ((this._hh = (this._hh | 0) + 1) % 90)) return; }   /* v761: while the hangar is on screen the hidden match is NOT drawn every frame (it doubled the work and made the hangar hang on laptops); one frame now and then keeps its shaders warm */
+    const sm = renderer.shadowMap; if (this._plSh) { sm.autoUpdate = false; } else if (Q.shHalf && Q.shadows) {   /* v652: inside the plane the sun's shadow map is FROZEN (it was switched back on here every frame, and on a laptop redrawn every 2nd frame while the light moved 34 m/s = the soldier's self-shadow flickered) */ sm.autoUpdate = false; sm.needsUpdate = ((Q.shN = (Q.shN | 0) + 1) & 1) === 0; } else if (!sm.autoUpdate) sm.autoUpdate = true;   /* v513: laptop under 40 fps: the sun's shadow map is redrawn every 2nd frame (about a third less drawing) */
     renderer.render(this.scene, this.camera); }
 
   destroy() { document.body.classList.remove('aa-lock');
@@ -3020,8 +3021,8 @@ function localHall(run) {
   h.iv = setInterval(() => {
     if (hallS !== h) { clearInterval(h.iv); return; }
     const now = performance.now(), el = (now - h.t0) / 1000; h.api.setProg(el / 8);
-    if (h.built && !h.readySent) { const cs = race && race.mission && race.mission.cs; if ((cs && cs.on && !loadScreen.visible) || now - h.t1 > 70000) { h.readySent = true; h.api.setReady(1, 1); } }
-    if (h.readySent && el >= 10) { clearInterval(h.iv); hallS = null; window.__hallHold = false; closeHall(); }
+    if (h.built && !h.readySent) { const cs = race && race.mission && race.mission.cs; if ((cs && cs.on && !loadScreen.visible) || now - h.t1 > 70000) { h.readySent = true; h.rAt = now; h.api.setReady(1, 1); } }
+    if (h.readySent && el >= 10 && now - h.rAt >= 8000) { clearInterval(h.iv); hallS = null; window.__hallHold = false; closeHall(); }
   }, 250);
 }
 function hallRelease() {
@@ -3512,7 +3513,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v760'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v761'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

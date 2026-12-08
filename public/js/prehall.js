@@ -110,7 +110,7 @@ export function startHall(o) {
     + '<div class="ph-chat"><div class="ph-in" id="ph-in"><input id="ph-ci" maxlength="120" placeholder="Say something..." autocomplete="off"><button id="ph-cs">SEND</button></div><div class="ph-log" id="ph-log"></div></div>'
     + '<button class="ph-r" id="ph-ju">' + ico('a-jump', '<b>\u2B06</b>') + '</button><button class="ph-r" id="ph-cr">' + ico('a-crouch', '<b>\u{1F9CE}</b>') + '</button><button class="ph-r" id="ph-pr">' + ico('a-prone', '<b>\u{1F6CC}</b>') + '</button><button class="ph-r" id="ph-sp"><b>\u{1F3C3}</b></button><button class="ph-r" id="ph-pu">' + ico('a-punch', '<b>\u{1F44A}</b>') + '</button><button class="ph-r" id="ph-da"><b>\u{1F483}</b></button><button class="ph-r" id="ph-sa"><b>\u{1F622}</b></button>';
   document.body.appendChild(el);
-  renderer.setPixelRatio(Math.min(touch ? 1 : 2, window.devicePixelRatio || 1)); el.insertBefore(renderer.domElement, el.firstChild);
+  renderer.setPixelRatio(1);   /* v761: the hangar is drawn at 1x (a laptop at 2x was far too slow) */ el.insertBefore(renderer.domElement, el.firstChild);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, 0.1, 160);
   buildHall(scene);
   try { Promise.all([loadDance(), loadSad(), preloadActors([...HERO_GLB, ...JANG_GLB])]).catch(() => {}); } catch (e) { /* noop */ }
