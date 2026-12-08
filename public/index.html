@@ -47,7 +47,7 @@
         <button class="btn purple" id="b-settings">&#9881; SETTINGS</button>
       </div>
     </div>
-    <div class="verbadge">VERSION v765</div>
+    <div class="verbadge">VERSION v766</div>
     <div class="made">&copy; HARIS &bull; Punjabi GTA</div>
   </section>
 
@@ -85,7 +85,7 @@
         <button type="button" class="hl-mode" id="b-cmb-sdroid" data-m="sdroid" role="tab"><b>SOLO + AI</b><small>Intellidroid mate</small></button>
         <button type="button" class="hl-mode" id="b-cmb-team" data-m="team" role="tab"><b>TEAM UP</b><small>Friends &middot; room</small></button>
       </div>
-      <div class="dsel" id="solo-dsel"><span>BOT DIFFICULTY</span><button data-d="easy">EASY<small></small></button><button data-d="medium">MEDIUM<small></small></button><button data-d="hard">HARD<small></small></button></div>
+      <div class="dsel" id="solo-dsel"><span>BOT DIFFICULTY</span><button data-d="easy">EASY<small></small></button><button data-d="medium">MEDIUM<small></small></button><button data-d="hard">HARD<small></small></button><button data-d="vhard">VERY HARD<small></small></button></div>
       <p class="hl-desc" id="hl-desc"></p>
       <button type="button" class="hl-start" id="b-cmb-start"><b id="hl-start-t">START</b><small id="hl-start-s"></small></button>
       <div class="hl-sec"><button type="button" id="b-cmb-train">TRAINING ROOM</button><button type="button" id="b-cmb-guide">HOW TO PLAY</button></div>
@@ -119,7 +119,7 @@
       <div class="lobby-block"><h3>Players <em id="lobby-count">1/3</em></h3><div id="lobby-scroll"><div id="lobby-players" class="slots"></div><div id="lobby-teams" style="display:none"></div></div><button class="btn small pink" id="b-tdroid" style="display:none;width:100%;margin:6px 0 0">MY OWN TEAM + INTELLIDROID (AI TEAMMATE)</button><div id="lobby-tbar" style="display:none"><input id="lobby-tname" class="name-in" type="text" maxlength="12" placeholder="TEAM NAME" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:58%;box-sizing:border-box;font-size:16px"><button class="btn small green" id="b-tcreate">CREATE TEAM</button></div></div>
       <div class="lobby-block"><h3>Gestures</h3><div id="lobby-chars" class="cards chars small" style="display:none"></div><div id="lobby-emotes"></div></div>
       <div class="lobby-block" id="lobby-level-block"><h3>Level <em id="lobby-level-note"></em></h3><div id="lobby-levels" class="cards levels small"></div></div>
-      <div class="lobby-block start"><div class="dsel" id="lobby-dsel" style="display:none"><span>BOT DIFFICULTY (host)</span><button data-d="easy">EASY</button><button data-d="medium">MEDIUM</button><button data-d="hard">HARD</button></div><div id="lobby-dnote" class="note" style="display:none;font-weight:800"></div><button class="btn small blue" id="b-shuffle" style="display:none">SHUFFLE TEAMS</button><button class="btn big green" id="b-start"><b>START</b></button><div id="lobby-hint" class="note"></div></div>
+      <div class="lobby-block start"><div class="dsel" id="lobby-dsel" style="display:none"><span>BOT DIFFICULTY (host)</span><button data-d="easy">EASY</button><button data-d="medium">MEDIUM</button><button data-d="hard">HARD</button><button data-d="vhard">VERY HARD</button></div><div id="lobby-dnote" class="note" style="display:none;font-weight:800"></div><button class="btn small blue" id="b-shuffle" style="display:none">SHUFFLE TEAMS</button><button class="btn big green" id="b-start"><b>START</b></button><div id="lobby-hint" class="note"></div></div>
     </div>
     <div id="lchat" class="lchat"><div class="lchat-b" id="lchat-b"><div id="lchat-log" class="lchat-log"></div><div class="lchat-in"><input id="lchat-i" type="text" maxlength="120" placeholder="Type a message..." autocomplete="off" enterkeyhint="send"><button type="button" id="lchat-s">SEND</button></div></div></div>
   </section>
@@ -234,7 +234,7 @@
         <div class="ps-top"><span id="ps-title">BASIC</span><button id="b-settings-close" aria-label="Close settings">&#10005;</button></div>
         <div class="ps-pages">
           <div class="ps-pg on" data-pg="basic">
-            <div class="ps-row dsel" aria-label="Bot difficulty"><span>BOT DIFFICULTY<small>How hard the bots fight (the room HOST decides in multiplayer)</small></span><div class="seg"><button data-d="easy">EASY</button><button data-d="medium">MEDIUM</button><button data-d="hard">HARD</button></div></div>
+            <div class="ps-row dsel" aria-label="Bot difficulty"><span>BOT DIFFICULTY<small>How hard the bots fight (the room HOST decides in multiplayer)</small></span><div class="seg"><button data-d="easy">EASY</button><button data-d="medium">MEDIUM</button><button data-d="hard">HARD</button><button data-d="vhard">VERY HARD</button></div></div>
             <div id="quick" aria-label="Game switches">
               <button class="qrow" data-k="tips"><span>Instructions<small>Show how-to tips while you play</small></span><b class="sw"></b></button>
             </div>
