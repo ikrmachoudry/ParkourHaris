@@ -2475,9 +2475,13 @@ class Race {
     const ad = this._adsEl || document.getElementById('ads'); if (ad) { const ak = acg ? cm.ak : ''; if (ad.dataset.k !== ak) ad.dataset.k = ak; const on = acg && !!ak; if (bd.contains('ads') !== on) bd.toggle('ads', on); if (on) { const t = 'rotate(' + (cm.lv * 11.5).toFixed(2) + 'deg)'; if (t !== this._mAdsT) { this._mAdsT = t; ad.style.transform = t; } } }
     if (bd.contains('binoc') !== bn) bd.toggle('binoc', bn);
     const sc = this._scEl || (this._scEl = document.getElementById('scope')); if (sc) { const r = sco && !acg ? cm.lv * 11.5 : 0; if (r !== this._scR) { this._scR = r; sc.style.rotate = r ? r.toFixed(2) + 'deg' : ''; } }
-    cs._mirHide = sco || Math.hypot(c.position.x - g.x, c.position.y - (g.y + 1.2), c.position.z - g.z) < 1.1 ? g.id : null;   // first person / scope: his own body is not drawn around the camera
+    const hs = cs._mirHide || (cs._mirHide = new Set()); hs.clear(); const near1 = Math.hypot(c.position.x - g.x, c.position.y - (g.y + 1.2), c.position.z - g.z) < 1.1;
+    if (sco || near1) hs.add(g.id);   // first person / scope: his own body is not drawn around the camera
+    for (const [id, q] of cs.mates) { if (id === g.id || !q.m) continue;
+      if (sco || near1) { const dx = c.position.x - q.x, dz = c.position.z - q.z, dy = c.position.y - (q.y + 1.0); if (dx * dx + dz * dz + dy * dy < 5.8) hs.add(id); }   // v776: nobody is drawn right on the lens of a scoped / first-person view (two soldiers stood in the scope picture of the watched player)
+      if (q.nm && q.nm === g.nm && q.at < g.at - 1500) hs.add(id); }   // v776: an old copy of the same player (he reconnected: old id) is not drawn
   }
-  mirrorOff(cs) { this._mirOn = false; this._mirId = null; if (cs) { const id = cs._mirHide; cs._mirHide = null; const g = id != null && cs.mates ? cs.mates.get(id) : null; if (g && g.m) g.m.group.visible = true; } this.camInit = false; this._mAdsT = ''; }
+  mirrorOff(cs) { this._mirOn = false; this._mirId = null; if (cs) { const hs = cs._mirHide; cs._mirHide = null; if (hs && cs.mates) for (const id of hs) { const g = cs.mates.get(id); if (g && g.m) g.m.group.visible = true; } } this.camInit = false; this._mAdsT = ''; }
   updateLights() {
     if (this.dn && this._tOpt !== OPT.time) { this._tOpt = OPT.time; if (window.applyTime) window.applyTime(); }
     const t = this.camTarget; this.cullFar(this.lastDt || 0.016);
@@ -3546,7 +3550,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v775'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v776'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
