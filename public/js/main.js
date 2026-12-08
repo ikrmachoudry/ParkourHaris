@@ -49,6 +49,7 @@ import { preloadAssets } from './preload.js';
 import './guide.js';
 import { throwModel } from './weaponmodels.js';
 import { SteelShields } from './steelshield.js';   // v759
+import { supportY as cmbSupportY } from './combat.js';
 import { placeShield as cmbPlaceShield, tickShields as cmbTickShields, shieldHooks as cmbShieldHooks, rayWalls as cmbRayWalls } from './combat.js';
 import { MAPID, GOJRA, setMap } from './mapid.js';
 import { GJ } from './gojra.js';
@@ -1625,7 +1626,8 @@ class Race {
       const TF = this.world.terrain; for (let it = 0; it < 7; it++) {
         const vyy = (tg.y + 0.07 - y + 0.5 * 18 * TT * TT) / TT; let ok = true;
         for (let i = 1; i <= 12 && ok; i++) { const u = i / 14 * TT, px = x + dx / TT * u, pz = z + dz / TT * u; if (y + vyy * u - 9 * u * u < TF(px, pz) + 0.25) ok = false; }
-        if (ok) break; TT = Math.min(2.8, TT * 1.14); }
+        if (ok) { if (it > 0) { let lo = Math.min(2.8, TT / 1.14), hi = TT; const clr = (T2) => { const v2 = (tg.y + 0.07 - y + 0.5 * 18 * T2 * T2) / T2; for (let i = 1; i <= 12; i++) { const u = i / 14 * T2, px = x + dx / T2 * u, pz = z + dz / T2 * u; if (y + v2 * u - 9 * u * u < TF(px, pz) + 0.25) return false; } return true; }; for (let r = 0; r < 7; r++) { const mid = (lo + hi) / 2; if (clr(mid)) hi = mid; else lo = mid; } TT = hi; } break; }   /* v760: the flight time grows SMOOTHLY (it used to jump in steps of 14%: the red arc rose and then suddenly dropped near the far end) */
+        TT = Math.min(2.8, TT * 1.14); }
     }
     return { T: TT, vx: dx / TT, vz: dz / TT, vy: (tg.y + 0.07 - y + 0.5 * 18 * TT * TT) / TT };
   }
@@ -1784,6 +1786,7 @@ class Race {
         if (g && n.y <= g.top + 0.06 && n.vy <= 0) { n.y = g.top + 0.06; if (n.aim) { n.aim = false; n.vx *= 0.1; n.vz *= 0.1; n.vy = 0; A.sfx.click(); n.spin *= 0.3; continue; } if (n.vy < -2.5) { A.sfx.click(); n.vx *= 0.65; n.vz *= 0.65; } else { n.vx *= Math.max(0, 1 - 4 * h); n.vz *= Math.max(0, 1 - 4 * h); } n.vy = n.vy < -2.5 ? -n.vy * 0.38 : 0; n.spin *= 0.6; }
       }
       n.m.position.set(n.x, n.y, n.z); n.m.rotation.x += n.spin * dt; n.m.rotation.z += n.spin * 0.6 * dt;
+      if (n.t <= 0 && n.shd && n.t > -4) { const sx = n.x - CMB.x, sz = n.z - CMB.z, sg = Math.max(cmbHt(sx, sz), cmbSupportY(cmbLayout(), sx, sz, 0.3, n.y)); if (n.y > sg + 0.35) continue; }   /* v760: the steel shield waits until it really lies on the ground / a roof / a floor */
       if (n.t <= 0) { this.scene.remove(n.m); this.nades.splice(i, 1); if (n.smoke) this.smokeBoom(n.x, n.y, n.z, n.mine); else if (n.shd) this.shieldBoom(n.x, n.y, n.z, n.mine, n.d0); else if (n.molo) this.fireBoom(n.x, n.y, n.z, n.mine, n.bot, n.from); else this.grenadeBoom(n.x, n.y, n.z, n.mine, n.from, n.bot); }
     }
   }
@@ -1820,7 +1823,7 @@ class Race {
   }
   /* v759 STEEL SHIELD: where it lands a steel wall rises (long side across the throw); every screen puts the same solid in its own grid, only the thrower tells the server */
   shieldBoom(x, y, z, mine = true, d0) {
-    const dx = d0 ? d0[0] : 0, dz = d0 ? d0[1] : 1, ax = Math.round(Math.atan2(-dx, -dz) * 50) / 50, lx = x - CMB.x, lz = z - CMB.z, gy = Math.max(cmbHt(lx, lz), y - 0.15);
+    const dx = d0 ? d0[0] : 0, dz = d0 ? d0[1] : 1, ax = Math.round(Math.atan2(-dx, -dz) * 50) / 50, lx = x - CMB.x, lz = z - CMB.z, gy = Math.max(cmbHt(lx, lz), cmbSupportY(cmbLayout(), lx, lz, 0.3, y));   /* v760: always on the surface BELOW it (ground, rooftop, floor), never hanging in the air */
     cmbShieldHooks.add = (sds) => { const w = this.world; if (w && w.addStatic) for (const s of sds) s._ws = w.addStatic(CMB.x + s.x0, s.y0, CMB.z + s.z0, CMB.x + s.x1, s.y1, CMB.z + s.z1, { name: 'building' }); };   /* v759: the player's body + grenades collide with it */
     cmbShieldHooks.rem = (sds) => { const w = this.world; for (const s of sds) if (s._ws && w && w.removeStatic) w.removeStatic(s._ws); };
     cmbPlaceShield(lx, lz, ax, gy); const cs = this.mission && this.mission.cs; if (mine && cs && cs.on && cs.sim && cs.sim.addShield && cs.shared) cs.sim.addShield(lx, lz, ax, gy);
@@ -3509,7 +3512,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v759'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v760'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
