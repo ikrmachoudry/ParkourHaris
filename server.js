@@ -226,7 +226,7 @@ function addDroids(room) { if (room.chost) (room.teams || []).forEach((t, di) =>
 /* v750 THE PRE-MATCH HALL: before a shared Jang match (2+ real players) everybody stands in a big military hangar hall for at least HALL_MIN ms: they meet (walk, talk, chat, punch without damage, dance / sad) while every phone builds the map + plane in the background and answers 'hready'. The plane starts for everybody at the same moment (the real start below) once all phones are ready, or after HALL_MAX at the latest. A client without the hall (old cached page) never answers: after 8 s it counts as ready and simply builds the match when the real 'go' arrives. */
 const HALL_PLAY = 15000, HALL_MIN = 20000, HALL_MAX = +process.env.PH_HALL_MAX || 75000;   // (PH_HALL_MAX: for slow test machines)
 function startRound(room) {
-  if (!room.combat || room.players.size < 1 || room.hall) return startRoundReal(room);   // v751: the hall also opens for ONE real player (team + INTELLIDROID)
+  if (true || !room.combat || room.players.size < 1 || room.hall) return startRoundReal(room);   /* v765: the hangar is switched OFF (everybody starts straight in the plane); remove 'true ||' to bring it back */   // v751: the hall also opens for ONE real player (team + INTELLIDROID)
   const meta = LEVEL_META[room.level];
   clearTimers(room); dropHost(room);
   room.phase = 'countdown'; room.seed = 1 + Math.floor(Math.random() * 1e9); room.t0 = Date.now();
