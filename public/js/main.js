@@ -2997,15 +2997,15 @@ function onHall(m) {
   const room = app.room; if (!room || !room.combat || !m.go) return;
   A.initAudio(); try { if (window.__phCloseVictory) window.__phCloseVictory(); } catch (e) { /* noop */ }
   hallAbort(); closeHall();
-  const api = startHall({ ppl: m.ppl || [], myId: app.myId, ms: m.ms || 10000, isTouch: IS_TOUCH, send: (x) => app.net.send(x), talk: hallTalk, canTalk: () => !!voice });
+  const api = startHall({ ppl: m.ppl || [], myId: app.myId, ms: m.ms || 20000, isTouch: IS_TOUCH, send: (x) => app.net.send(x), talk: hallTalk, canTalk: () => !!voice });
   const h = hallS = { api, go: m.go, built: false, readySent: false, t0: performance.now(), iv: 0 };
   app.net.send({ t: 'hready', ph: 0 });
   try { voiceSync(); } catch (e) { /* noop */ }   // in the hall everybody hears everybody
-  { const w8 = setInterval(() => { if (hallS !== h) { clearInterval(w8); return; } const el = performance.now() - h.t0; if ((h.api && h.api.actorsReady() && el > 600) || el > 9000) { clearInterval(w8); window.__hallHold = true; try { buildCombat(m.go); h.built = true; h.t1 = performance.now(); } catch (e) { console.error(e); } } }, 150); }   /* v759: the match is built only after the hall's characters are loaded (they used to compete with the match build and never appeared on a phone) */
+  { const w8 = setInterval(() => { if (hallS !== h) { clearInterval(w8); return; } const el = performance.now() - h.t0; if ((h.api && h.api.actorsReady() && el > 1500) || el > 9000) { clearInterval(w8); window.__hallHold = true; try { buildCombat(m.go); h.built = true; h.t1 = performance.now(); } catch (e) { console.error(e); } } }, 150); }   /* v759: the match is built only after the hall's characters are loaded (they used to compete with the match build and never appeared on a phone) */
   h.iv = setInterval(() => {
     if (hallS !== h) { clearInterval(h.iv); return; }
     if (!app.room || !app.net || !app.net.connected) { hallAbort(); return; }
-    const el = (performance.now() - h.t0) / 1000; if (h.api) h.api.setProg(el / 14);
+    const el = (performance.now() - h.t0) / 1000; if (h.api) h.api.setProg(el / 20);
     if (h.built && !h.readySent) { const cs = race && race.mission && race.mission.cs; if ((cs && cs.on && !loadScreen.visible) || performance.now() - h.t1 > 70000) { h.readySent = true; if (h.api) h.api.setReady(); app.net.send({ t: 'hready', ph: 1 }); } }
   }, 300);
 }
@@ -3013,16 +3013,16 @@ function onHall(m) {
 function localHall(run) {
   A.initAudio(); hallAbort();
   const me = { id: app.myId || 1, name: String(app.name || 'YOU').slice(0, 14), char: app.char | 0, skin: app.skin | 0, tm: 0 };
-  const api = startHall({ ppl: [me], myId: me.id, ms: 10000, isTouch: IS_TOUCH, send: () => {}, talk: () => {}, canTalk: () => false, solo: true });
+  const api = startHall({ ppl: [me], myId: me.id, ms: 20000, isTouch: IS_TOUCH, send: () => {}, talk: () => {}, canTalk: () => false, solo: true });
   if (!api) { run(); return; }
   const h = hallS = { api, local: true, built: false, readySent: false, t0: performance.now(), iv: 0 };
   window.__hallHold = true;
-  { const w8 = setInterval(() => { if (hallS !== h) { clearInterval(w8); return; } const el = performance.now() - h.t0; if ((h.api.actorsReady() && el > 600) || el > 9000) { clearInterval(w8); try { run(); h.built = true; h.t1 = performance.now(); } catch (e) { console.error(e); } } }, 150); }
+  { const w8 = setInterval(() => { if (hallS !== h) { clearInterval(w8); return; } const el = performance.now() - h.t0; if ((h.api.actorsReady() && el > 1500) || el > 9000) { clearInterval(w8); try { run(); h.built = true; h.t1 = performance.now(); } catch (e) { console.error(e); } } }, 150); }
   h.iv = setInterval(() => {
     if (hallS !== h) { clearInterval(h.iv); return; }
-    const now = performance.now(), el = (now - h.t0) / 1000; h.api.setProg(el / 8);
+    const now = performance.now(), el = (now - h.t0) / 1000; h.api.setProg(el / 18);
     if (h.built && !h.readySent) { const cs = race && race.mission && race.mission.cs; if ((cs && cs.on && !loadScreen.visible) || now - h.t1 > 70000) { h.readySent = true; h.rAt = now; h.api.setReady(1, 1); } }
-    if (h.readySent && el >= 10 && now - h.rAt >= 8000) { clearInterval(h.iv); hallS = null; window.__hallHold = false; closeHall(); }
+    if (h.readySent && el >= 20 && now - h.rAt >= 15000) { clearInterval(h.iv); hallS = null; window.__hallHold = false; closeHall(); }
   }, 250);
 }
 function hallRelease() {
@@ -3513,7 +3513,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v761'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v762'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

@@ -195,7 +195,9 @@ export function startHall(o) {
   const stEl = el.querySelector('#ph-st'), barEl = el.querySelector('#ph-bar');
   function frame() {
     st.raf = requestAnimationFrame(frame);
-    const now = performance.now(), dt = Math.min(0.06, (now - prevT) / 1000); prevT = now;
+    const now = performance.now(), raw = now - prevT, dt = Math.min(0.06, raw / 1000); prevT = now;
+    /* v762: LOW-END PCs: when the hangar itself runs under ~30 fps the picture is drawn smaller (1 -> 0.75 -> 0.55) until it is smooth; freezes of the map build (> 200 ms) are not counted */
+    if (raw < 200) { st.fa = (st.fa || 0) + raw; st.fn = (st.fn || 0) + 1; if (st.fn >= 40) { const avg = st.fa / st.fn; st.fa = 0; st.fn = 0; const pr = st.pr || 1; if (avg > 34 && pr > 0.56) { st.pr = pr > 0.8 ? 0.75 : 0.55; renderer.setPixelRatio(st.pr); resize(); } } }
     // my movement: a plain rectangle, no obstacles, no physics
     let mx = joy.x, mz = joy.z; if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1; if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mz += 1;
     if (keys.has('KeyQ')) camYaw += 1.9 * dt; if (keys.has('KeyE')) camYaw -= 1.9 * dt;
