@@ -108,6 +108,8 @@ const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= 
 function buildRes(room, rd) {
   if (room.cresDone === rd) return; room.cresDone = rd; clearTimeout(room.cresT);
   const rows = [...room.players.values()].filter((q) => q.cs && q.cs.rd === rd).map((q) => ({ id: q.id, ...q.cs })); for (const g of room.csGone || []) if (g.rd === rd && !rows.some((r) => r.id === g.id)) rows.push({ ...g });
+  const had = rows.length; if (!had) return;
+  for (const q of room.players.values()) if (q.jtm !== undefined && !q.spec && !rows.some((r) => r.id === q.id)) rows.push({ id: q.id, rd, name: String(q.name || '').slice(0, 24), tm: q.jtm & 3, ch: q.char | 0, sk: (q.skin | 0) & 15, k: 0, d: 0, bots: {}, ply: {}, dby: {}, out: 1, fin: 0 });   /* v778: a player who is still in the room but never sent his stats is listed too (no row = nobody knew where he was) */
   if (!rows.length) return;
   const T = {}; for (const r of rows) { const t = T[r.tm] = T[r.tm] || { tm: r.tm, k: 0, d: 0, out: 1 }; t.k += r.k; t.d += r.d; if (!r.out) t.out = 0; }
   const teams = Object.values(T).sort((a, b) => (a.out - b.out) || (b.k - a.k) || (a.d - b.d));   // alive teams first, then most kills, then fewest deaths
@@ -285,7 +287,8 @@ function removePlayer(p) {
   const room = p.room;
   if (!room) return;
   { const w0 = p.watch; p.watch = 0; p.spec = false; if (p.vw != null) { p.vw = null; bcast(room, { t: 'vw', id: p.id, tm: null }, p.id); } if (w0) setTimeout(() => notifyWatchers(room, w0), 0); }
-  const gone = p.cs || p.csSnap; if (gone) { room.csGone = (room.csGone || []).filter((g) => g.id !== p.id); room.csGone.push({ id: p.id, ...gone }); }   // v456: a teammate who died and pressed LEAVE (or dropped) still appears on the victory / defeat table
+  const gone = p.cs || p.csSnap || (room.combat && room.phase === 'race' && p.jtm !== undefined && !p.spec ? { rd: p.jrn | 0, name: (String(p.name || '').slice(0, 14) + ' (LEFT)').slice(0, 24), tm: p.jtm & 3, ch: p.char | 0, sk: (p.skin | 0) & 15, k: 0, d: 0, bots: {}, ply: {}, dby: {}, out: 1, fin: 1 } : null);   /* v778: a player whose phone dropped (or who left) in the middle of a running match was NOT on the results table at all (nobody knew where he went): now he is listed as (LEFT) */
+  if (gone) { room.csGone = (room.csGone || []).filter((g) => g.id !== p.id); room.csGone.push({ id: p.id, ...gone }); }   // v456: a teammate who died and pressed LEAVE (or dropped) still appears on the victory / defeat table
   leaveTeam(room, p); room.players.delete(p.id);
   p.room = null;
   if (room.hub) room.hub.drop(p.id, pids(room));
