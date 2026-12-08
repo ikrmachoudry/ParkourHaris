@@ -546,7 +546,7 @@ wss.on('connection', (ws, req) => {
         bcast(room, lobbyMsg(room));
         break;
       }
-      case 'tfriendly': {   // v714 FRIENDLY MODE (team up, 2+ teams): ON = every player has 2 lives, OFF = one chance. Only the room host switches it, only while the room is in the lobby.
+      case 'tfriendly': {   // v714 FRIENDLY MODE (team up, 2+ teams): ON = every player has 3 lives, OFF = one chance. Only the room host switches it, only while the room is in the lobby.
         if (!room || !room.combat || (room.phase !== 'lobby' && room.phase !== 'results') || room.hostId !== p.id) return;
         room.friendly = !!m.on; bcast(room, lobbyMsg(room));
         break;
