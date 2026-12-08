@@ -10,6 +10,7 @@ parentPort.on('message', (m) => {
     if (!host) return;
     switch (m.c) {
       case 'init': host.init(m.id); break;
+      case 'diff': host.sim.setDiff(m.d); break;
       case 'droid': host.addDroid(m.tm); break;
       case 'dd': host.dropDroid(m.tm); break;
       case 'tick': host.tick(m.dt, m.pl); post({ c: 'bots', a: host.sim.bots.map((b) => (b.alive ? 1 : 0) | (b.droid ? 2 : 0)) }); break;

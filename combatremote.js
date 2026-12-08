@@ -2,7 +2,7 @@
 import { Worker } from 'node:worker_threads';
 export class RemoteHost {
   constructor(seed, bcast, sendTo, diff, n, map = 'gojra', users = 1) {
-    this.bcast = bcast; this.sendTo = sendTo; this.sim = { bots: [] }; this.dead = false;
+    this.bcast = bcast; this.sendTo = sendTo; this.sim = { bots: [], setDiff: (d) => this.post({ c: 'diff', d }) }; this.dead = false;
     this.w = new Worker(new URL('./combatworker.js', import.meta.url), { env: { ...process.env, PH_MAP: map } });
     this.w.on('message', (m) => { if (this.dead) return; if (m.c === 'bcast') this.bcast(m.o); else if (m.c === 'send') this.sendTo(m.id, m.o); else if (m.c === 'bots') this.sim.bots = m.a.map((v) => ({ alive: !!(v & 1), droid: !!(v & 2) })); });
     this.w.on('error', (e) => console.error('combat worker error', e)); this.w.unref();
