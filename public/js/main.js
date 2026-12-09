@@ -55,7 +55,7 @@ import { MAPID, GOJRA, setMap } from './mapid.js';
 import { GJ } from './gojra.js';
 import { IGPU } from './gpuinfo.js';
 import { makePoolWater, makeCaustics } from './poolwater.js';
-import { ADS_HTML, ADS_KIND, ADS_FOV } from './ads.js';
+import { ADS_HTML, ADS_KIND, ADS_FOV, ADS_MUZZLE } from './ads.js';
 import { CAR_SPECS, newCar, stepCar, buildCarMesh, animateCar } from './car.js';
 import { addJangJeepPhoto } from './hjeep.js';
 import { GTA_JEEP } from './gtaphoto.js';
@@ -1981,6 +1981,11 @@ class Race {
     return new THREE.Vector3(cp.x + d.x * t, cp.y + d.y * t, cp.z + d.z * t);
   }
   // the tip of the barrel in the world (null when the gun is not in the hand yet)
+  adsMuzzleWorld() {   /* v786: while the sight picture is up the camera is at the eye and the real gun is hidden: the flame / tracer / sparks start at the barrel tip DRAWN in the picture (its screen point turned into a world point 1.2 m ahead of the eye on that line) */
+    try { if (!document.body.classList.contains('ads')) return null; const ad = this._adsEl, k = ad && ad.dataset.k, mp = k && ADS_MUZZLE[k]; if (!mp) return null; const sv = ad.querySelector('svg.k-' + k); if (!sv) return null; const r = sv.getBoundingClientRect(); if (!r.width) return null;
+      const nx = ((r.left + mp[0] / 1000 * r.width) / window.innerWidth) * 2 - 1, ny = -((r.top + mp[1] / 1120 * r.height) / window.innerHeight) * 2 + 1, cam = this.camera; cam.updateMatrixWorld(); const v = new THREE.Vector3(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize();
+      return cam.position.clone().add(v.multiplyScalar(1.2)); } catch { return null; }
+  }
   muzzleWorld() {
     try { const m = this.me.model, W = m && m.ch && m.ch.wmesh && m.ch.wmesh[this.weapon]; if (!W || !m.ch.gun || !m.ch.gun.visible) return null;
       W.updateWorldMatrix(true, true); const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(W.getWorldQuaternion(new THREE.Quaternion())), o = W.getWorldPosition(new THREE.Vector3()), box = new THREE.Box3().setFromObject(W);
@@ -2003,7 +2008,7 @@ class Race {
     this.camYaw += (this._rcDir * 0.35 + (Math.random() - 0.5) * 0.7) * rh * (W.auto ? 0.9 : 0.6);
   } this.fireCd = W.rate; this.shootT = 0.55; this.aimT = 1.8; this.updateAmmoHud();
     const b = this.me.body; if (Number.isFinite(this.camYaw)) b.yaw = this.camYaw + Math.PI;
-    const aimP = this.crosshairPoint(W.range), mz = this.muzzleWorld();
+    const aimP = this.crosshairPoint(W.range), amz = this.adsMuzzleWorld(), mz = amz || this.muzzleWorld();
     let lnx = Math.cos(this.camYaw) * (this.leanV || 0) * 0.6, lnz = -Math.sin(this.camYaw) * (this.leanV || 0) * 0.6;   /* v352: the bullet leaves 0.6 m to the side (was 0.9: too far out of cover) */
     if ((lnx || lnz) && this.mission && this.mission.cs && this.mission.cs.sim) { try { if (cmbHitsSolid(this.mission.cs.sim.L, b.x + lnx - CMB.x, b.z + lnz - CMB.z, 0.15, b.y)) { lnx = 0; lnz = 0; } } catch (e) { /* noop */ } }   /* v295: leaning INTO a wall: the leaned point would be inside it and every bullet died there (you could not fire while peeking next to a wall): shoot from the body instead */   /* v264: leaning out round a corner: the bullet leaves from the LEANED body, not from behind the wall */
     /* v295: the lean offset is known BEFORE the aim is worked out, so every aim (crosshair, auto-aim lock) is computed from where the bullet really starts */
@@ -2063,7 +2068,7 @@ class Race {
     const sx = mz ? mz.x : ox, sy = mz ? mz.y : oy, sz = mz ? mz.z : oz, ex = ox + fx * len, ez = oz + fz * len, hd = Math.max(0.5, Math.hypot(ex - sx, ez - sz));
     let ey = sy; if (aimP) { const ah = Math.max(1, Math.hypot(aimP.x - sx, aimP.z - sz)); ey = sy + (aimP.y - sy) / ah * hd; } ey = Math.max(this.world && this.world.terrain ? this.world.terrain(ex, ez) + 0.05 : 0.05, Math.min(sy + 40, ey));
     const tl = Math.max(0.5, Math.hypot(ex - sx, ey - sy, ez - sz)), q = this.tracers.find((t) => t.t <= 0) || this.tracers[0];
-    if (q) { q.t = 0.07; q.m.visible = true; q.m.rotation.order = 'YXZ'; q.m.position.set((sx + ex) / 2, (sy + ey) / 2, (sz + ez) / 2); q.m.rotation.set(-Math.atan2(ey - sy, hd), Math.atan2(ex - sx, ez - sz), 0); q.m.scale.set(1, 1, Math.min(tl, 60)); }
+    if (q) { q.t = 0.07; q.m.visible = true; q.m.rotation.order = 'YXZ'; q.m.position.set((sx + ex) / 2, (sy + ey) / 2, (sz + ez) / 2); q.m.rotation.set(-Math.atan2(ey - sy, hd), Math.atan2(ex - sx, ez - sz), 0); q.m.scale.set(1, 1, Math.min(tl, 60)); if (amz && (ex - sx) * fx + (ez - sz) * fz < 0.2) q.m.visible = false; }   /* v786: a hit closer than the drawn muzzle: no streak running backwards */
     { const cs = this.mission && this.mission.cs; if (cs && cs.on && cs.glassShot) {   /* v702: a window right in front of you did not break: the glass line started at the BARREL, which can already be past the pane (arms forward, 0.7 m ahead of the body), so the pane was never crossed; far panes were. The line now starts at the body (same bullet line, extended back) and runs 0.35 m past the stop point (a wall hit ends the bullet at the frame, just before the glass plane) */
           const gdx = ex - sx, gdz = ez - sz, gl2 = gdx * gdx + gdz * gdz || 1, bx0 = b.x + lnx, bz0 = b.z + lnz, tb = Math.min(0, ((bx0 - sx) * gdx + (bz0 - sz) * gdz) / gl2), gl = Math.sqrt(gl2), te = 0.35 / gl;
           cs.glassShot(sx + gdx * tb, sy + (ey - sy) * tb, sz + gdz * tb, sx + gdx * (1 + te), ey + (ey - sy) * te, sz + gdz * (1 + te)); } if (cs && cs.on && cs.hall && cs.trainShot) cs.trainShot(ex, ey, ez); }   /* v688: the training hall counts my hits on the target signs */   /* v351: JANG: my bullet shatters the windows it crosses */
@@ -2072,8 +2077,8 @@ class Race {
         if (rawEy < gE - 0.05 && sy > gE) { const t = Math.max(0.02, Math.min(1, (sy - gE) / (sy - rawEy))); cs.impactFx(sx + (ex - sx) * t, cmbHt(sx + (ex - sx) * t - CMB.x, sz + (ez - sz) * t - CMB.z) + 0.05, sz + (ez - sz) * t, 0); }
         else if (len < W.range - 0.6 && !cs._hitB) cs.impactFx(ex, ey, ez, 1); } }
     const SUPP = !!(this.mission && this.mission.cs && this.mission.cs.silMine);   /* v687: a suppressor is fitted on my gun */
-    const scF = !!(this.scoped && !this.drive);   /* v502: looking THROUGH a scope the camera is at the gun, so the flash / sparks filled the view: they are tiny there */
-    if (!SUPP) this.particles.emit(sx, sy, sz, scF ? 1 : 4, { color: '#ffd23f', speed: 3, up: 0.5, life: 0.12, size: scF ? 0.06 : 0.3 }); if (this.mflash && mz && !SUPP) { const f = this.mflash; f.sp.position.set(sx, sy, sz); const k = (w === 'sniper' ? 0.7 : w === 'pistol' ? 0.38 : 0.55) * (scF ? 0.08 : 1); f.sp.scale.setScalar(k * (0.8 + Math.random() * 0.4)); f.sp.material.rotation = Math.random() * 6; f.sp.visible = true; f.t = 0.06; } { const wk = wcls(w); this.shake = Math.max(this.shake || 0, w === 'shotgun' ? 0.2 : wk === 'sniper' ? 0.16 : wk === 'ak' ? 0.07 : 0.05);
+    const scF = !!(this.scoped && !this.drive && !amz);   /* v502: looking THROUGH a scope the camera is at the gun, so the flash / sparks filled the view: they are tiny there */
+    if (!SUPP) this.particles.emit(sx, sy, sz, scF ? 1 : amz ? 2 : 4, { color: '#ffd23f', speed: 3, up: 0.5, life: 0.12, size: scF ? 0.06 : amz ? 0.04 : 0.3 }); if (this.mflash && mz && !SUPP) { const f = this.mflash; f.sp.position.set(sx, sy, sz); const k = (w === 'sniper' ? 0.7 : w === 'pistol' ? 0.38 : 0.55) * (scF ? 0.08 : amz ? 0.12 : 1); f.sp.scale.setScalar(k * (0.8 + Math.random() * 0.4)); f.sp.material.rotation = Math.random() * 6; f.sp.visible = true; f.t = 0.06; } { const wk = wcls(w); this.shake = Math.max(this.shake || 0, w === 'shotgun' ? 0.2 : wk === 'sniper' ? 0.16 : wk === 'ak' ? 0.07 : 0.05);
     SUPP && A.sfx.supShot ? A.sfx.supShot(0, 1.4, wk === 'sniper' ? 2 : wk === 'ak' ? 1 : 0) : wk === 'sniper' ? A.sfx.sniperShot() : wk === 'ak' ? A.sfx.akShot() : A.sfx.shot(); }
     if (this.jangTeam && this.jangTeam.net) this.jangTeam.net.send({ t: 'jf', x: +ox.toFixed(1), z: +oz.toFixed(1), w: (wcls(w) === 'ak' ? 1 : wcls(w) === 'sniper' ? 2 : 0) | (SUPP ? 4 : 0), r: +this.me.body.yaw.toFixed(3) });   // v241: the others hear my shot (v687: bit 4 = suppressed: they hear it only up to ~45 m, no flash)
     if (this.multi) { app.net.send({ t: 'fx', x: +ox.toFixed(2), y: +oy.toFixed(2), z: +oz.toFixed(2), dx: +fx.toFixed(3), dz: +fz.toFixed(3), l: +Math.min(len, 60).toFixed(1), w: wcls(w) === 'ak' || wcls(w) === 'sniper' ? 3 : 2 }); this.evt({ k: 'sh', ox: +ox.toFixed(2), oz: +oz.toFixed(2), fx: +fx.toFixed(3), fz: +fz.toFixed(3), range: W.range, dmg: W.dmg, c: hc, i: shotAt, d: hcode }); }

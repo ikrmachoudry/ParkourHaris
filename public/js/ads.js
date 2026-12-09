@@ -22,7 +22,7 @@ const wrapSvg = (cls, p, inner) => `<svg class="k-${cls}" viewBox="0 0 1000 1120
 /* v582: the pictures were 800 x 720 and ended at the bottom of the SVG, so tilting for a peek lifted that cut edge into view (a gap under the gun). Now every picture is 800 x 784 (the last row of the gun carried 64 rows further down) and the SVG viewBox is 1000 x 1120, so the gun runs far below the screen like a real viewmodel and no tilt can show its end.
    v579: THE REAL GUNS. Every sight picture below is a render of YOUR gun GLB (and your red-dot GLB mounted on the AK / AK-49 / M4) seen from the shooter's eye along the sight line, so the sight sits dead centre
    (the aim point is at 500,450) and the gun is exactly the model you see everywhere else. The files are public/models/ads/adsgun-<gun>.webp (800 x 720, transparent). No hands are drawn (they only hid the gun). */
-const gunPic = (cls, key, dot) => { const p = 'g' + key; return wrapSvg(cls, p, `<g transform="translate(500 450) scale(1.25) translate(-500 -450)"><image href="models/ads/adsgun2-${key}.webp" x="0" y="-40" width="1000" height="980" preserveAspectRatio="none"/></g>${dot ? `<circle cx="500" cy="450" r="16" fill="none" stroke="#ff2b22" stroke-width="2.2" stroke-opacity=".92"/><circle cx="500" cy="450" r="11" fill="url(#${p}R)"/><circle cx="500" cy="450" r="2.6" fill="#ff3b30"/>` : `<circle cx="500" cy="450" r="2.4" fill="#ff3b30" fill-opacity=".85"/>`}`); };
+const gunPic = (cls, key, dot) => { const p = 'g' + key; return wrapSvg(cls, p, `<g transform="translate(500 450) scale(1.25) translate(-500 -450)"><image href="models/ads/adsgun3-${key}.webp" x="0" y="-40" width="1000" height="980" preserveAspectRatio="none"/></g>${dot ? `<circle cx="500" cy="450" r="16" fill="none" stroke="#ff2b22" stroke-width="2.2" stroke-opacity=".92"/><circle cx="500" cy="450" r="11" fill="url(#${p}R)"/><circle cx="500" cy="450" r="2.6" fill="#ff3b30"/>` : `<circle cx="500" cy="450" r="2.4" fill="#ff3b30" fill-opacity=".85"/>`}`); };
 const ak = () => gunPic('ak', 'ak', true);
 const ak49 = () => gunPic('ak49', 'ak', true);
 const m4 = () => gunPic('m4', 'm4', true);
@@ -38,5 +38,7 @@ export const ADS_HTML = ak() + ak49() + m4() + smg() + pistol() + revolver() + s
 
 /* which sight picture each gun uses (one picture per gun; 'iron' = a rifle with its red dot switched off), and how far the camera zooms in (vertical FOV; the normal view is 62) */
 export const ADS_KIND = { ak: 'ak', ak49: 'ak49', m4: 'm4', smg: 'smg', pistol: 'pistol', revolver: 'revolver', shotgun: 'shotgun' };
+/* v786: where the DRAWN barrel tip is, in viewBox units (measured from the GLB); the tracer, flame and sparks start there while the sight picture is up. */
+export const ADS_MUZZLE = { ak: [551.8, 546.1], ak49: [551.8, 546.1], m4: [554.5, 551.1], smg: [555.5, 560.9], pistol: [573.9, 597.9], revolver: [568.2, 586.5], shotgun: [549.2, 541.5], iron: [554.5, 551.1], ironak: [551.8, 546.1], ironm4: [554.5, 551.1] };
 export const ADS_KINDS = ['ak', 'ak49', 'm4', 'smg', 'pistol', 'revolver', 'shotgun', 'iron', 'ironak', 'ironm4'];
 export const ADS_FOV = { ak: 46, ak49: 46, m4: 44, smg: 46, pistol: 54, revolver: 52, shotgun: 52 };
