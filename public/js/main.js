@@ -1763,7 +1763,7 @@ class Race {
     }
     m.geometry.attributes.position.needsUpdate = true; m.visible = true;
     if (IS_TOUCH && cb.style.display !== 'block') cb.style.display = 'block';
-    this.fuseTag(0, kind === 'grenade' ? { x: x0 + vx * 0.12, y: y0 + vy * 0.12 - 0.13 + 0.35, z: z0 + vz * 0.12, s: Math.ceil(Math.max(0, WEAPONS.grenade.fuse - (this.nadeHeld || 0)) - 1e-6) } : null);   /* v615: the diamond counts the fuse down while it is cooked in the hand */
+    this.fuseTag(0, { x: x0 + vx * 0.12, y: y0 + vy * 0.12 - 0.13 + 0.35, z: z0 + vz * 0.12, s: kind === 'grenade' ? Math.ceil(Math.max(0, WEAPONS.grenade.fuse - (this.nadeHeld || 0)) - 1e-6) : 2 });   /* v782: every throwable shows the orange fuse diamond in the hand like PUBG (frag = its fuse, smoke / molotov / steel shield = the 2 s they take after the throw) */   /* v615: the diamond counts the fuse down while it is cooked in the hand */
   }
   fuseTag(i, p) {   /* the orange fuse diamond i (0 = the held grenade, 1.. = the flying ones): p = {x,y,z,s} or null to hide it */
     const a = this.fuseTags || (this.fuseTags = []); let el = a[i];
