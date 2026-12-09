@@ -2103,3 +2103,9 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 
 /* v787: PUBG-style per-view sensitivity rows */
 #s-settings .sens-v { min-width: 52px; text-align: right; font: 800 13px system-ui, sans-serif; letter-spacing: 1px; color: #ffd23f; }
+
+/* v789: sight switch button (red dot <-> iron sights), shown while a rifle is in the hand (PUBG 'tap to switch') */
+#act-pad #a-sight { display: none; }
+body.touch.in-race.jang-mode #act-pad #a-sight.show { display: grid; left: 73.5%; top: 50%; width: 11vh; height: 11vh; margin: -5.5vh 0 0 -5.5vh; right: auto; bottom: auto; }
+#act-pad #a-sight b { font: 900 9px/1.05 system-ui, sans-serif; letter-spacing: .5px; color: #fff; text-shadow: 0 1px 2px #000; text-align: center; pointer-events: none; }
+body:not(.touch) #act-pad #a-sight { display: none !important; }

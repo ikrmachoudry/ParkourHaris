@@ -41,4 +41,6 @@ export const ADS_KIND = { ak: 'ak', ak49: 'ak49', m4: 'm4', smg: 'smg', pistol: 
 /* v786: where the DRAWN barrel tip is, in viewBox units (measured from the GLB); the tracer, flame and sparks start there while the sight picture is up. */
 export const ADS_MUZZLE = { ak: [502.5, 564.9], ak49: [502.5, 564.9], m4: [502.2, 541.2], smg: [564.8, 570.1], pistol: [586.2, 610.2], revolver: [579.6, 597.9], shotgun: [549.2, 541.5], iron: [554.5, 551.1], ironak: [551.8, 546.1], ironm4: [554.5, 551.1] };
 export const ADS_KINDS = ['ak', 'ak49', 'm4', 'smg', 'pistol', 'revolver', 'shotgun', 'iron', 'ironak', 'ironm4'];
-export const ADS_FOV = { ak: 46, ak49: 46, m4: 44, smg: 46, pistol: 54, revolver: 52, shotgun: 52 };
+/* v789 (PUBG): aiming used to zoom the view about 1.5x ('really close', hard to place shots). Now about 1.2 - 1.3x with the red dot and about 1.1x on plain iron sights (a bigger number = less zoom; the normal view is 62). */
+export const ADS_FOV = { ak: 52, ak49: 52, m4: 52, smg: 56, pistol: 58, revolver: 57, shotgun: 57 };
+export const ADS_FOV_IRON = { ak: 57, ak49: 57, m4: 57 };
