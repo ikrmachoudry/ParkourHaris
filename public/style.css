@@ -760,7 +760,9 @@ body.helpjang #c-rev { visibility: hidden !important; }
 body.helpjang #c-fdroid { visibility: hidden !important; }
 .tmh s { flex: 0 0 auto; text-decoration: none; font: 800 10px system-ui, sans-serif; color: #e5e7eb; letter-spacing: .3px; white-space: nowrap; }
 .tmh s b { color: #fca5a5; font-weight: 900; }
-.tmh.phone s { font-size: 8px; }
+/* v792: the kills (K13) and the heart (lives) are bigger and easier to read: desktop 15px, phone 12px; the phone panel is a little wider so the name still fits */
+.tmh s { font-size: 14px; font-weight: 900; color: #fff; letter-spacing: .2px; }
+.tmh s b { font-size: 1.1em; color: #ff8f8f; }
 #c-pick { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 46; display: none; padding: 12px 20px; border-radius: 12px; border: 2px solid #fff; background: rgba(24,28,34,.8); color: #fff; font: 800 15px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
 /* v732 the PUBG healing RING in the middle of the screen (was a green bar): progress circle, seconds left inside, what you use under it, CANCEL */
 #c-use, #c-spuse { position: fixed; left: 50%; top: 52%; transform: translateX(-50%); z-index: 46; display: none; width: min(240px, 70vw); text-align: center; color: #fff; font: 800 15px system-ui, sans-serif; pointer-events: none; text-shadow: 0 1px 3px #000; }
@@ -1628,7 +1630,7 @@ body.big-map #nade-cancel, body.m-open #nade-cancel { display: none !important; 
 @keyframes boomfl { 0% { opacity: var(--bf, .5); } 100% { opacity: 0; } }
 
 /* v565 PUBG Mobile squad bars (top-left, under the minimap): number badge, name, thin health bar, mic icon while talking.  Phones: shorter and see-through so the view is never blocked. */
-.tmh { position: fixed; left: max(12px, env(safe-area-inset-left), 2vw); z-index: 12; pointer-events: none; display: none; width: clamp(150px, 13vw, 210px); font-family: "Arial Narrow", "Roboto Condensed", system-ui, Arial, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
+.tmh { position: fixed; left: max(12px, env(safe-area-inset-left), 2vw); z-index: 12; pointer-events: none; display: none; width: clamp(185px, 15vw, 250px); font-family: "Arial Narrow", "Roboto Condensed", system-ui, Arial, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
 .tmh .tmr { display: flex; align-items: stretch; margin: 0 0 5px; height: 34px; border-radius: 2px; background: linear-gradient(90deg, rgba(20, 22, 26, .66), rgba(20, 22, 26, .34)); overflow: hidden; }
 .tmh .n { flex: 0 0 24px; display: flex; align-items: center; justify-content: center; font: 900 15px system-ui, sans-serif; text-shadow: 0 1px 1px rgba(0, 0, 0, .6); }
 .tmh .bx { flex: 1; min-width: 0; padding: 3px 6px 0 7px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
@@ -1644,15 +1646,16 @@ body.big-map #nade-cancel, body.m-open #nade-cancel { display: none !important; 
 .tmh .dn .hb i { background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .28) 0 3px, transparent 3px 6px); }
 .tmh .out { opacity: .5; filter: grayscale(.8); }
 .tmh .me { background: linear-gradient(90deg, rgba(40, 34, 18, .72), rgba(40, 34, 18, .38)); }
-.tmh.phone { width: clamp(92px, 15vmin, 124px); opacity: .88; }
-.tmh.phone .tmr { height: 21px; margin-bottom: 3px; }
+.tmh.phone { width: clamp(132px, 23vmin, 170px); opacity: .88; }
+.tmh.phone .tmr { height: 24px; margin-bottom: 3px; }
 .tmh.phone .n { flex-basis: 15px; font-size: 10px; }
 .tmh.phone .bx { padding: 2px 4px 0 5px; gap: 2px; }
-.tmh.phone .l1 { height: 10px; gap: 3px; }
-.tmh.phone .nm { font-size: 9px; }
+.tmh.phone .l1 { height: 13px; gap: 3px; }
+.tmh.phone .nm { font-size: 10px; }
 .tmh.phone em { font-size: 7px; }
 .tmh.phone u { flex-basis: 9px; height: 9px; }
 .tmh.phone .hb { height: 3px; margin-bottom: 2px; }
+.tmh.phone s { font-size: 11px; }
 
 /* ===== v571 PUBG-STYLE UI: every menu / page button, panel, card, chip, input and tab. CSS ONLY (no ids, classes or handlers changed). Smaller everywhere (sizes follow the screen HEIGHT so a phone and a laptop both get compact controls), dark glass with cut corners, thin light borders, PUBG yellow for the main action and the selected item. In-game touch controls are NOT touched. ===== */
 :root { --pg: #f5b301; --pg2: #ffd24a; --pgink: #14161a; --pgmute: #9aa3ad; --glass: rgba(14,16,20,.88); --crim: #f5b301; --crim2: #b57f00; --cut: 6px; }
