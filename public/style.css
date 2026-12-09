@@ -1611,7 +1611,7 @@ body.acog #scope::before { top: calc(50% + 19.2vmin); height: calc(50% - 17.4vmi
 body.ads #ads { display: block; }
 body.ads #scope { display: none !important; }
 #ads svg { display: none; position: absolute; left: 50%; top: -9%; height: 146.9%; width: auto; aspect-ratio: 1000 / 1120; transform: translateX(-50%); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .55)); }
-#ads[data-k="ak"] .k-ak, #ads[data-k="ak49"] .k-ak49, #ads[data-k="m4"] .k-m4, #ads[data-k="smg"] .k-smg, #ads[data-k="pistol"] .k-pistol, #ads[data-k="revolver"] .k-revolver, #ads[data-k="shotgun"] .k-shotgun, #ads[data-k="iron"] .k-iron { display: block; }   /* v569: one picture per gun */
+#ads[data-k="ak"] .k-ak, #ads[data-k="ak49"] .k-ak49, #ads[data-k="m4"] .k-m4, #ads[data-k="smg"] .k-smg, #ads[data-k="pistol"] .k-pistol, #ads[data-k="revolver"] .k-revolver, #ads[data-k="shotgun"] .k-shotgun, #ads[data-k="iron"] .k-iron, #ads[data-k="ironak"] .k-ironak, #ads[data-k="ironm4"] .k-ironm4 { display: block; }   /* v569: one picture per gun */
 
 /* v582: #ads no longer clips (a clipped box that tilts shows wedges at its corners) and the SVG is 1000 x 1120 so the gun runs well below the screen when it tilts */
 /* v564 throw bar (PUBG): fuse diamond over the grenade + CANCEL button */

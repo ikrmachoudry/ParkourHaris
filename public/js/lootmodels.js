@@ -54,60 +54,98 @@ export function ammoBox(k, icon) {
   return g;
 }
 
-// v711 ATTACHMENTS (made in code, one clear shape each, read from far away): COMPENSATOR = a steel muzzle tube with slotted ports and a bright cyan band;
-// EXTENDED MAG = a long curved rifle magazine with two yellow bands (a longer magazine than the normal one) and a flared mouth.
+// v785 ATTACHMENTS, REDONE: each one is a small, believable gun part (real proportions, lathe / swept / extruded shapes, polymer + steel materials) with ONE coloured accent band so the kind still reads from far away
+// (the colours match the loot beams: compensator cyan, extended mag yellow, vertical grip orange, tactical stock green, 4x scope red). All real sizes are in metres and then scaled up to be seen on the ground / in the bag.
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const POLY = () => mat('#1f2226', 0.62, 0.15), STEEL = () => mat('#9aa3ad', 0.3, 0.85), DARKM = () => mat('#2c3036', 0.4, 0.75), RUB = () => mat('#101113', 0.92, 0), SCR = () => mat('#6b727b', 0.35, 0.9);
+const lathe = (pts, seg = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), seg);
+const put = (g, geom, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geom, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
+const rbox = (w, h, d, r = 0.004) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
+const cyl = (r0, r1, h, seg = 20) => new THREE.CylinderGeometry(r0, r1, h, seg);
+
+// COMPENSATOR (muzzle brake): a threaded collar, a ported steel body (slots across the top and both sides, closed underneath), a chamfered muzzle with the bore hole, a cyan ring. Lies along +x (x = the muzzle end).
 export function compModel(icon) {
-  const g = new THREE.Group(), steel = mat('#8b939c', 0.35, 0.8), dark = mat('#2d3238', 0.5, 0.6), band = flat('#2fd8ff');
-  const tube = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), steel); tube.scale.set(0.045, 0.2, 0.045); tube.rotation.z = Math.PI / 2; tube.position.y = 0.05; g.add(tube);
-  const mount = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), dark); mount.scale.set(0.055, 0.05, 0.055); mount.rotation.z = Math.PI / 2; mount.position.set(-0.115, 0.05, 0); g.add(mount);
-  for (let i = 0; i < 3; i++) { const slot = new THREE.Mesh(geo('cs', () => new THREE.BoxGeometry(1, 1, 1)), dark); slot.scale.set(0.022, 0.012, 0.1); slot.position.set(-0.03 + i * 0.045, 0.05 + 0.044, 0); g.add(slot); const sl2 = slot.clone(); sl2.position.y = 0.05 - 0.044; g.add(sl2); }
-  const bd = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), band); bd.scale.set(0.049, 0.03, 0.049); bd.rotation.z = Math.PI / 2; bd.position.set(0.08, 0.05, 0); g.add(bd);
-  const cap = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), dark); cap.scale.set(0.047, 0.01, 0.047); cap.rotation.z = Math.PI / 2; cap.position.set(0.105, 0.05, 0); g.add(cap);
-  g.scale.setScalar(icon ? 3.2 : 2.3); if (icon) g.rotation.set(0, 0.5, 0.35);
+  const g = new THREE.Group(), a = new THREE.Group(), R = 0.0235, L = 0.11;
+  const body = lathe([[0.0, -L / 2], [R * 0.72, -L / 2], [R * 0.72, -L / 2 + 0.012], [R * 0.88, -L / 2 + 0.014], [R * 0.88, -L / 2 + 0.024], [R, -L / 2 + 0.028], [R, L / 2 - 0.012], [R * 0.9, L / 2 - 0.004], [R * 0.7, L / 2], [R * 0.34, L / 2], [R * 0.34, L / 2 - 0.05], [0.0, L / 2 - 0.05]]);
+  put(a, body, STEEL(), 0, 0, 0);   // along y for now: turned to x at the end
+  for (let i = 0; i < 3; i++) for (const [px, pz] of [[-1, 0], [0, 1], [0, -1]]) {   // the gas ports: three slots across the top and both sides (nothing underneath), dark insets with a steel lip
+    const y = -0.004 + i * 0.022, lip = put(a, rbox(0.0042, 0.0095, 0.019, 0.0012), STEEL(), px * (R + 0.0003), y, pz * (R + 0.0003)); lip.rotation.y = px ? 0 : Math.PI / 2;
+    const dk = put(a, rbox(0.0046, 0.0062, 0.0155, 0.001), mat('#08090b', 0.9, 0.1), px * (R + 0.0011), y, pz * (R + 0.0011)); dk.rotation.y = px ? 0 : Math.PI / 2; }
+  put(a, cyl(R * 1.025, R * 1.025, 0.006, 28), mat('#2fd8ff', 0.35, 0.3), 0, -L / 2 + 0.036, 0);   // identification ring (cyan)
+  put(a, new THREE.TorusGeometry(R * 0.36, 0.0016, 8, 20), DARKM(), 0, L / 2, 0).rotation.x = Math.PI / 2;   // the bore lip
+  a.rotation.z = -Math.PI / 2; g.add(a);   // the muzzle (+y of the lathe) now points to +x
+  g.scale.setScalar(icon ? 5.6 : 4.0); if (icon) g.rotation.set(0.2, 0.55, 0.3); else g.position.y = 0.05;
   return g;
 }
+
+// EXTENDED MAG: a long banana rifle magazine (5.56 STANAG shape) swept along an arc: ribbed sides, a front spine, steel feed lips on top and a bulged yellow-banded base plate that makes it longer than the normal one.
 export function extMagModel(icon) {
-  const g = new THREE.Group(), body = mat('#2b2f33', 0.55, 0.3), band = flat('#ffd23a'), steel = mat('#8b939c', 0.4, 0.7);
-  const seg = 8, L = 0.30, w = 0.07, d = 0.14;   // a banana: each segment is a box tilted a bit more than the one above
-  let y = 0, x = 0, a = 0;
-  for (let i = 0; i < seg; i++) {
-    const s = new THREE.Mesh(geo('mb', () => new THREE.BoxGeometry(1, 1, 1)), i === 2 || i === 5 ? band : body); const h = L / seg;
-    s.scale.set(w * (i === 0 ? 1.25 : 1), h * 1.04, d * (i === 0 ? 1.25 : 1)); a += 0.07; x += Math.sin(a) * h; y -= Math.cos(a) * h;
-    s.position.set(x, 0.38 + y, 0); s.rotation.z = a; g.add(s);
-  }
-  const plate = new THREE.Mesh(geo('mb', () => new THREE.BoxGeometry(1, 1, 1)), steel); plate.scale.set(w * 1.15, 0.018, d * 1.1); plate.position.set(x + 0.006, 0.38 + y - 0.02, 0); plate.rotation.z = a; g.add(plate);
-  g.position.y = -0.1; const wrap = new THREE.Group(); wrap.add(g); wrap.scale.setScalar(icon ? 2.0 : 1.6);
-  if (icon) wrap.rotation.set(0, 0.6, 0.15); else { wrap.rotation.z = Math.PI / 2; wrap.position.y = 0.06; }
+  const g = new THREE.Group(), body = new THREE.Group(), N = 30, W = 0.042, D = 0.064, LEN = 0.23, CURV = 0.75;   // CURV = total bend (radians)
+  const sec = (t, k = 1) => { const a = CURV * t, R = LEN / CURV; return { x: R * (1 - Math.cos(a)), y: -R * Math.sin(a), a, w: W * (1 + 0.06 * t) * k, d: D * (1 + 0.02 * t) * k }; };
+  const pos = [], idx = [], ring = 8;   // each section = a rounded rectangle (8 points) in the (z, tangent-normal) plane
+  const prof = [[-1, -1], [0, -1.06], [1, -1], [1.04, 0], [1, 1], [0, 1.02], [-1, 1], [-1.04, 0]];
+  for (let i = 0; i <= N; i++) { const q = sec(i / N); for (const [pz, pn] of prof) { const nx = Math.cos(q.a), ny = -Math.sin(q.a); pos.push(q.x + nx * pn * q.d / 2, q.y + ny * pn * q.d / 2, pz * q.w / 2); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < ring; j++) { const a = i * ring + j, b = i * ring + (j + 1) % ring, c = (i + 1) * ring + j, d = (i + 1) * ring + (j + 1) % ring; idx.push(a, b, c, b, d, c); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  put(body, geo, mat('#2a2d32', 0.5, 0.45), 0, 0, 0);
+  const cap = (t, flip) => { const q = sec(t), c = put(body, rbox(q.d * 1.02, 0.006, q.w * 1.02, 0.002), mat('#2a2d32', 0.5, 0.45), q.x, q.y, 0); void flip; c.rotation.z = -q.a; };
+  for (let i = 1; i < 14; i++) { const t = 0.07 + i * 0.062, q = sec(t); const rb = put(body, rbox(q.d * 1.03, 0.0035, q.w * 1.03, 0.0012), mat('#15171a', 0.7, 0.3), q.x, q.y, 0); rb.rotation.z = -q.a; }   // the horizontal ribs
+  { const q = sec(0.0); put(body, rbox(D * 1.0, 0.012, W * 1.04, 0.003), STEEL(), q.x, q.y + 0.004, 0); put(body, rbox(0.014, 0.008, W * 0.9, 0.002), STEEL(), q.x - 0.014, q.y + 0.012, 0); put(body, rbox(0.014, 0.008, W * 0.9, 0.002), STEEL(), q.x + 0.014, q.y + 0.012, 0); }   // feed lips
+  { const q = sec(1.0), bp = put(body, rbox(q.d * 1.28, 0.02, q.w * 1.3, 0.006), mat('#ffd23a', 0.45, 0.25), q.x + 0.004, q.y - 0.01, 0); bp.rotation.z = -q.a; }   // the yellow base plate
+  cap(0.0);
+  body.position.set(-0.02, 0.115, 0); g.add(body); const wrap = new THREE.Group(); wrap.add(g);
+  wrap.scale.setScalar(icon ? 2.2 : 1.7); if (icon) wrap.rotation.set(0, 0.6, 0.15); else { wrap.rotation.z = Math.PI / 2; wrap.position.y = 0.06; }
   return wrap;
 }
 
-// v712 MORE ATTACHMENTS: VERTICAL GRIP (an upright ribbed handle on a rail clamp, orange ring), TACTICAL STOCK (a buttstock with a cheek pad and a rubber butt plate, green band), 4X SCOPE (a fat tube with a big lens at each end, rail mounts and a red "4x" band).
+// VERTICAL GRIP: a picatinny clamp (two screws), a tapered ribbed rubber handle with finger grooves and a flared base, an orange ring. Stands upright (y).
 export function gripModel(icon) {
-  const g = new THREE.Group(), blk = mat('#202428', 0.6, 0.2), steel = mat('#8b939c', 0.4, 0.8), ring = flat('#ff8a2a');
-  const rail = new THREE.Mesh(geo('gb', () => new THREE.BoxGeometry(1, 1, 1)), steel); rail.scale.set(0.15, 0.02, 0.06); rail.position.y = 0.2; g.add(rail);
-  const clamp = new THREE.Mesh(geo('gb', () => new THREE.BoxGeometry(1, 1, 1)), blk); clamp.scale.set(0.07, 0.04, 0.07); clamp.position.y = 0.17; g.add(clamp);
-  const h = new THREE.Mesh(geo('gc', () => new THREE.CylinderGeometry(1, 0.88, 1, 14)), blk); h.scale.set(0.034, 0.17, 0.034); h.position.y = 0.075; g.add(h);
-  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(geo('gt', () => new THREE.TorusGeometry(1, 0.12, 6, 14)), blk); r.scale.setScalar(0.037); r.rotation.x = Math.PI / 2; r.position.y = 0.02 + i * 0.04; g.add(r); }
-  const o = new THREE.Mesh(geo('gt', () => new THREE.TorusGeometry(1, 0.14, 6, 14)), ring); o.scale.setScalar(0.04); o.rotation.x = Math.PI / 2; o.position.y = 0.155; g.add(o);
-  g.scale.setScalar(icon ? 2.6 : 2.0); if (icon) g.rotation.set(0.2, 0.5, 0.3); else g.position.y = 0.0;
-  return g;
+  const g = new THREE.Group();
+  const handle = lathe([[0.0, -0.09], [0.0165, -0.09], [0.0185, -0.083], [0.0172, -0.07], [0.0158, -0.062], [0.0172, -0.054], [0.0158, -0.046], [0.0172, -0.038], [0.0158, -0.03], [0.0172, -0.022], [0.0158, -0.014], [0.0172, -0.006], [0.0158, 0.002], [0.0185, 0.014], [0.0205, 0.024], [0.0, 0.024]], 22);
+  put(g, handle, RUB(), 0, 0, 0);
+  put(g, new THREE.TorusGeometry(0.0192, 0.0022, 8, 22), mat('#ff8a2a', 0.5, 0.2), 0, 0.012, 0).rotation.x = Math.PI / 2;
+  put(g, cyl(0.0225, 0.0225, 0.014, 22), POLY(), 0, 0.031, 0);   // the neck
+  put(g, rbox(0.05, 0.012, 0.045, 0.003), DARKM(), 0, 0.044, 0);   // clamp top
+  put(g, rbox(0.044, 0.01, 0.052, 0.003), DARKM(), 0, 0.057, 0);   // the rail block
+  for (const sx of [-0.017, 0.017]) { put(g, rbox(0.012, 0.012, 0.012, 0.003), DARKM(), sx, 0.05, 0.03); put(g, cyl(0.0042, 0.0042, 0.012, 12), SCR(), sx, 0.05, 0.036).rotation.x = Math.PI / 2; }   // the clamp screws
+  for (let i = -2; i <= 2; i++) put(g, rbox(0.052, 0.0022, 0.0035, 0.001), mat('#14161a', 0.6, 0.5), 0, 0.0625, i * 0.0075);   // the rail slots it sits on
+  g.position.y = 0.03; const wrap = new THREE.Group(); wrap.add(g); wrap.scale.setScalar(icon ? 5.6 : 4.2); if (icon) wrap.rotation.set(0.2, 0.5, 0.25);
+  return wrap;
 }
+
+// TACTICAL STOCK: a collapsible buttstock on a notched buffer tube: the extruded side profile (cheek riser on top, a hooked heel), a ribbed rubber butt pad, a green release button and a sling loop. Lies along x (the buffer tube points to +x).
 export function stockModel(icon) {
-  const g = new THREE.Group(), blk = mat('#262a2e', 0.6, 0.2), tan = mat('#a08a5a', 0.65), rub = mat('#111315', 0.9), band = flat('#4ee05a');
-  const body = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), blk); body.scale.set(0.26, 0.07, 0.05); body.position.set(0, 0.08, 0); body.rotation.z = -0.1; g.add(body);
-  const cheek = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), tan); cheek.scale.set(0.12, 0.025, 0.052); cheek.position.set(-0.01, 0.125, 0); cheek.rotation.z = -0.1; g.add(cheek);
-  const butt = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), rub); butt.scale.set(0.025, 0.13, 0.06); butt.position.set(-0.145, 0.06, 0); butt.rotation.z = -0.1; g.add(butt);
-  const tube = new THREE.Mesh(geo('sc', () => new THREE.CylinderGeometry(1, 1, 1, 12)), mat('#8b939c', 0.4, 0.8)); tube.scale.set(0.022, 0.07, 0.022); tube.rotation.z = Math.PI / 2; tube.position.set(0.14, 0.09, 0); g.add(tube);
-  const bd = new THREE.Mesh(geo('sb', () => new THREE.BoxGeometry(1, 1, 1)), band); bd.scale.set(0.03, 0.074, 0.054); bd.position.set(0.05, 0.08, 0); bd.rotation.z = -0.1; g.add(bd);
-  g.scale.setScalar(icon ? 2.5 : 1.9); if (icon) g.rotation.set(0.25, -0.6, 0);
+  const g = new THREE.Group();
+  const sh = new THREE.Shape(); sh.moveTo(-0.115, 0.034); sh.lineTo(-0.1, 0.044); sh.lineTo(-0.02, 0.044); sh.lineTo(0.0, 0.036); sh.lineTo(0.05, 0.03); sh.lineTo(0.05, -0.012); sh.lineTo(-0.02, -0.014); sh.lineTo(-0.08, -0.036); sh.lineTo(-0.108, -0.056); sh.lineTo(-0.124, -0.05); sh.lineTo(-0.122, 0.0); sh.closePath();
+  const ext = new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 6 }); ext.translate(0, 0, -0.018);
+  put(g, ext, POLY(), 0, 0, 0);
+  put(g, rbox(0.074, 0.012, 0.03, 0.004), mat('#a08a5a', 0.7, 0), -0.056, 0.05, 0);   // the cheek-weld pad
+  { const pad = new THREE.Shape(); pad.moveTo(-0.128, 0.034); pad.lineTo(-0.134, 0.0); pad.lineTo(-0.133, -0.05); pad.lineTo(-0.125, -0.062); pad.lineTo(-0.12, -0.05); pad.lineTo(-0.121, 0.0); pad.lineTo(-0.122, 0.034); pad.closePath(); put(g, new THREE.ExtrudeGeometry(pad, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }), RUB(), 0, 0, -0.02); for (let i = 0; i < 6; i++) put(g, rbox(0.003, 0.0035, 0.044, 0.001), mat('#25272a', 0.9, 0), -0.1345, 0.024 - i * 0.013, 0); }
+  put(g, cyl(0.0165, 0.0165, 0.17, 22), STEEL(), 0.085 + 0.0, 0.0, 0).rotation.z = Math.PI / 2;   // the buffer tube
+  for (let i = 0; i < 6; i++) put(g, rbox(0.0035, 0.0035, 0.012, 0.001), mat('#15171a', 0.6, 0.5), 0.02 + i * 0.012, -0.0172, 0);   // the notches underneath
+  put(g, cyl(0.0185, 0.0185, 0.012, 22), DARKM(), 0.165, 0.0, 0).rotation.z = Math.PI / 2;   // the castle nut
+  put(g, rbox(0.016, 0.006, 0.012, 0.002), mat('#4ee05a', 0.5, 0.2), -0.02, -0.021, 0.019);   // the green release button
+  put(g, new THREE.TorusGeometry(0.0085, 0.0018, 8, 16), SCR(), -0.095, -0.016, 0.026);   // the sling loop
+  g.scale.setScalar(icon ? 2.3 : 1.7); if (icon) g.rotation.set(0.25, -0.6, 0); else g.position.y = 0.03;
   return g;
 }
+
+// 4X SCOPE (ACOG style): rear eyepiece, a fat central tube with the turrets (top = elevation, side = windage), a flared objective bell with a blue coated lens, a red ring, and a picatinny mount with two clamp screws. Lies along x (the objective points to +x).
 export function sc4Model(icon) {
-  const g = new THREE.Group(), blk = mat('#23272b', 0.45, 0.5), steel = mat('#8b939c', 0.4, 0.8), lens = new THREE.MeshStandardMaterial({ color: '#58aaff', roughness: 0.08, metalness: 0.6, emissive: '#1a4a8a', emissiveIntensity: 0.6 }), band = flat('#ff3b3b');
-  const tube = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), blk); tube.scale.set(0.034, 0.2, 0.034); tube.rotation.z = Math.PI / 2; tube.position.y = 0.075; g.add(tube);
-  for (const sx of [-1, 1]) { const flare = new THREE.Mesh(geo('cf', () => new THREE.CylinderGeometry(1.35, 1, 1, 18)), blk); flare.scale.set(0.034, 0.045, 0.034); flare.rotation.z = sx * -Math.PI / 2; flare.position.set(sx * 0.12, 0.075, 0); g.add(flare); const ln = new THREE.Mesh(geo('cl', () => new THREE.CircleGeometry(1, 18)), lens); ln.scale.setScalar(0.04); ln.rotation.y = sx * Math.PI / 2; ln.position.set(sx * 0.1455, 0.075, 0); g.add(ln); }
-  const bd = new THREE.Mesh(geo('ct', () => new THREE.CylinderGeometry(1, 1, 1, 18)), band); bd.scale.set(0.0365, 0.022, 0.0365); bd.rotation.z = Math.PI / 2; bd.position.set(0.0, 0.075, 0); g.add(bd);
-  for (const sx of [-0.05, 0.05]) { const m = new THREE.Mesh(geo('gb', () => new THREE.BoxGeometry(1, 1, 1)), steel); m.scale.set(0.02, 0.04, 0.05); m.position.set(sx, 0.025, 0); g.add(m); }
-  g.scale.setScalar(icon ? 2.6 : 2.0); if (icon) g.rotation.set(0, 0.5, 0.25);
+  const g = new THREE.Group(), a = new THREE.Group(), L = 0.17;
+  const tube = lathe([[0.0, -L / 2], [0.0185, -L / 2], [0.0205, -L / 2 + 0.008], [0.0165, -L / 2 + 0.018], [0.017, -L / 2 + 0.05], [0.021, -L / 2 + 0.07], [0.0215, L / 2 - 0.05], [0.0235, L / 2 - 0.036], [0.031, L / 2 - 0.012], [0.0335, L / 2], [0.0, L / 2]], 32);
+  put(a, tube, mat('#202428', 0.42, 0.6), 0, 0, 0);
+  put(a, new THREE.CircleGeometry(0.0305, 28), new THREE.MeshStandardMaterial({ color: '#4d8fe0', roughness: 0.06, metalness: 0.7, emissive: '#143a78', emissiveIntensity: 0.7 }), 0, L / 2 - 0.0015, 0).rotation.x = -Math.PI / 2;   // the objective lens
+  put(a, new THREE.CircleGeometry(0.0165, 24), new THREE.MeshStandardMaterial({ color: '#3a6fb8', roughness: 0.08, metalness: 0.6, emissive: '#0e2a58', emissiveIntensity: 0.5 }), 0, -L / 2 + 0.0005, 0).rotation.x = Math.PI / 2;   // the eyepiece lens
+  put(a, cyl(0.0225, 0.0225, 0.007, 30), mat('#ff3b3b', 0.4, 0.3), 0, 0.012, 0);   // the red identification ring
+  put(a, cyl(0.0095, 0.0095, 0.02, 20), DARKM(), 0.0, 0.005, 0.0295).rotation.x = Math.PI / 2;   // windage turret (side)
+  put(a, cyl(0.0105, 0.0105, 0.006, 20), STEEL(), 0.0, 0.005, 0.0405).rotation.x = Math.PI / 2;
+  a.rotation.z = -Math.PI / 2; g.add(a);   // axis (the lathe's +y) -> +x
+  put(g, cyl(0.0095, 0.0095, 0.02, 20), DARKM(), 0.005, 0.0295, 0);   // elevation turret (top)
+  put(g, cyl(0.0105, 0.0105, 0.006, 20), STEEL(), 0.005, 0.0405, 0);
+  put(g, rbox(0.085, 0.008, 0.05, 0.003), DARKM(), -0.01, -0.0235, 0);   // the mount plate
+  for (const sx of [-0.04, 0.02]) { put(g, rbox(0.02, 0.016, 0.054, 0.003), DARKM(), sx, -0.032, 0); put(g, cyl(0.004, 0.004, 0.012, 12), SCR(), sx, -0.036, 0.03).rotation.x = Math.PI / 2; }
+  for (let i = 0; i < 4; i++) put(g, rbox(0.0035, 0.004, 0.056, 0.001), mat('#14161a', 0.6, 0.5), -0.05 + i * 0.022, -0.04, 0);
+  g.scale.setScalar(icon ? 4.2 : 3.0); if (icon) g.rotation.set(0, 0.5, 0.22); else g.position.y = 0.09;
   return g;
 }
