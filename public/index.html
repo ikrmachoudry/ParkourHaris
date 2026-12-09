@@ -47,7 +47,7 @@
         <button class="btn purple" id="b-settings">&#9881; SETTINGS</button>
       </div>
     </div>
-    <div class="verbadge">VERSION v786</div>
+    <div class="verbadge">VERSION v787</div>
     <div class="made">&copy; HARIS &bull; Punjabi GTA</div>
   </section>
 
@@ -254,7 +254,17 @@
           <div class="ps-pg" data-pg="sens">
             <div class="ps-row"><span>CAMERA SPEED - TURN<small>Left / right look speed</small></span><input type="range" class="sens-x" min="30" max="200" step="5" value="100"></div>
             <div class="ps-row"><span>CAMERA SPEED - UP / DOWN<small>Look up / down speed</small></span><input type="range" class="sens-y" min="20" max="200" step="5" value="60"></div>
-            <div class="ps-row"><span>SCOPE SPEED (sniper / any scope)<small>Look speed while a scope is on - separate from the normal camera speed</small></span><input type="range" class="sens-s" min="20" max="250" step="5" value="100"></div>
+            <div class="ps-row"><span>SCOPE SPEED - ALL SCOPES<small>One extra multiplier on top of the per-scope speeds below</small></span><input type="range" class="sens-s" min="20" max="250" step="5" value="100"></div>
+            <div class="ps-head">CAMERA SENSITIVITY - PUBG STYLE (each view has its own speed)</div>
+            <div class="ps-row"><span>100% = the game's normal speed for that zoom<small>PUBG Mobile (TPP = third person, camera behind you; FPP = first person). Jang is third person, and the view goes first person when you aim or use a scope. Lower = slower and steadier, higher = faster. Reset puts every row back to 100%.</small></span><button class="ps-btn" id="sens-reset">RESET</button></div>
+            <div class="ps-row"><span>TPP NO SCOPE<small>Walking / running with the gun down (camera behind you)</small></span><input type="range" class="sens-k" data-k="ns" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="ns">100%</b></div>
+            <div class="ps-row"><span>AIM - IRON SIGHTS<small>Aiming down the plain iron sights (pistol, SMG, shotgun, rifle without a red dot)</small></span><input type="range" class="sens-k" data-k="aim" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="aim">100%</b></div>
+            <div class="ps-row"><span>RED DOT, HOLOGRAPHIC<small>Aiming through the red-dot sight</small></span><input type="range" class="sens-k" data-k="rd" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="rd">100%</b></div>
+            <div class="ps-row"><span>2x SCOPE<small>Sniper zoom step 1</small></span><input type="range" class="sens-k" data-k="s2" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="s2">100%</b></div>
+            <div class="ps-row"><span>3x SCOPE<small>Sniper zoom step 2</small></span><input type="range" class="sens-k" data-k="s3" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="s3">100%</b></div>
+            <div class="ps-row"><span>4x SCOPE, VSS<small>Sniper zoom step 3, and a 4x scope fitted on a rifle</small></span><input type="range" class="sens-k" data-k="s4" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="s4">100%</b></div>
+            <div class="ps-row"><span>6x SCOPE<small>Sniper zoom step 4</small></span><input type="range" class="sens-k" data-k="s6" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="s6">100%</b></div>
+            <div class="ps-row"><span>8x SCOPE<small>Sniper zoom step 5 (the farthest)</small></span><input type="range" class="sens-k" data-k="s8" min="20" max="300" step="1" value="100"><b class="sens-v" data-k="s8">100%</b></div>
           </div>
           <div class="ps-pg" data-pg="ctrl">
             <div class="ps-touch">

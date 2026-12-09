@@ -2100,3 +2100,6 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 #shield-no b { font: 900 13px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(150,20,15,.82); padding: 4px 9px; border-radius: 6px; white-space: nowrap; }
 #shield-no small { font: 800 10px/1 system-ui, sans-serif; letter-spacing: .06em; color: #ffd0cc; white-space: nowrap; }
 @media (max-height: 430px) { #shield-no i { width: 26px; height: 26px; border-width: 3px; } #shield-no b { font-size: 11px; padding: 3px 7px; } }
+
+/* v787: PUBG-style per-view sensitivity rows */
+#s-settings .sens-v { min-width: 52px; text-align: right; font: 800 13px system-ui, sans-serif; letter-spacing: 1px; color: #ffd23f; }

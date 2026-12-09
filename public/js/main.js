@@ -529,8 +529,15 @@ class Race {
   }
 
   now() { return this.multi ? app.net.now() : performance.now(); }
+  /* v787 PUBG-style camera sensitivity: each view has its own speed (Settings > Sensitivity): no scope (TPP), iron-sight aim, red dot, 2x ... 8x. 100% = the speed Jang always had for that zoom. */
+  senseKey() {
+    if (!this.scoped) return 'ns';
+    if (this.acog) { const kd = this._adsK || ''; return this.adsFov(this.weapon) <= 16 ? 's4' : (kd === 'ak' || kd === 'ak49' || kd === 'm4') ? 'rd' : 'aim'; }
+    return ['s2', 's3', 's4', 's6', 's8'][this.scopeLvl || 0] || 's2';
+  }
+  senseK() { const v = OPT.sk && +OPT.sk[this.senseKey()]; return v > 0 ? clamp(v / 100, 0.2, 3) : 1; }
   look(dx, dy) {
-    const zk = this.scoped ? clamp((this.acog ? this.adsFov(this.weapon) : SCOPE_FOV[this.scopeLvl || 0]) / 62, 0.07, 0.6) : 1; const sk = this.scoped ? (OPT.ss || 1) : 1; this.camYaw -= dx * 0.0024 * zk * sk * (OPT.sx || 1); this.camPitch = clamp(this.camPitch + dy * 0.0021 * zk * sk * (OPT.sy || 0.6), -0.8, this.pmax()); if (!this.paxMode || Math.abs(dx) + Math.abs(dy) > 3) this.lookT = this.paxMode ? 2.0 : this.jang && this.drive ? 3.2 : 1.6;   /* v280: a passenger sees the driver's view; dragging detaches the camera to look around, 2 s after he lets go it eases back */
+    const zk = this.scoped ? clamp((this.acog ? this.adsFov(this.weapon) : SCOPE_FOV[this.scopeLvl || 0]) / 62, 0.07, 0.6) : 1; const sk = (this.scoped ? (OPT.ss || 1) : 1) * this.senseK(); this.camYaw -= dx * 0.0024 * zk * sk * (OPT.sx || 1); this.camPitch = clamp(this.camPitch + dy * 0.0021 * zk * sk * (OPT.sy || 0.6), -0.8, this.pmax()); if (!this.paxMode || Math.abs(dx) + Math.abs(dy) > 3) this.lookT = this.paxMode ? 2.0 : this.jang && this.drive ? 3.2 : 1.6;   /* v280: a passenger sees the driver's view; dragging detaches the camera to look around, 2 s after he lets go it eases back */
   }
 
   update(dt) {
@@ -1631,6 +1638,10 @@ class Race {
         if (ok) { if (it > 0) { let lo = Math.min(2.8, TT / 1.14), hi = TT; const clr = (T2) => { const v2 = (tg.y + 0.07 - y + 0.5 * 18 * T2 * T2) / T2; for (let i = 1; i <= 12; i++) { const u = i / 14 * T2, px = x + dx / T2 * u, pz = z + dz / T2 * u; if (y + v2 * u - 9 * u * u < TF(px, pz) + 0.25) return false; } return true; }; for (let r = 0; r < 7; r++) { const mid = (lo + hi) / 2; if (clr(mid)) hi = mid; else lo = mid; } TT = hi; } break; }   /* v760: the flight time grows SMOOTHLY (it used to jump in steps of 14%: the red arc rose and then suddenly dropped near the far end) */
         TT = Math.min(2.8, TT * 1.14); }
     }
+    if (tg.roof && this.mission && this.mission.cs) {   /* v787 ROOFTOP: the arc must come down ONTO the roof: over the wall and the parapet (1.2 m over the roof) at every point that is above the building, so the flight gets higher / longer until it does */
+      const B = tg.roof, bx = CMB.x + B.x, bz = CMB.z + B.z, hw = B.w / 2 + 0.3, hd = B.d / 2 + 0.3, ok2 = (T2) => { const v2 = (tg.y + 0.07 - y + 0.5 * 18 * T2 * T2) / T2; for (let i = 1; i <= 24; i++) { const u = i / 25 * T2, px = x + dx / T2 * u, pz = z + dz / T2 * u, py = y + v2 * u - 9 * u * u; if (Math.abs(px - bx) < hw && Math.abs(pz - bz) < hd && py < tg.y + (Math.hypot(px - tg.x, pz - tg.z) < 0.7 ? 0.1 : 1.3)) return false; } return true; };
+      for (let it = 0; it < 14 && !ok2(TT); it++) TT = Math.min(3.2, TT * 1.08);
+    }
     return { T: TT, vx: dx / TT, vz: dz / TT, vy: (tg.y + 0.07 - y + 0.5 * 18 * TT * TT) / TT };
   }
   // one flying grenade (mine = I threw it; the others are simulated the same way from the 'gr' message, so everybody sees it fly, bounce and blow up)
@@ -1662,7 +1673,7 @@ class Race {
   // the TARGET SIGN: where the crosshair meets the ground (at most 38 m away); the grenade is thrown so that it lands exactly there
   /* v599 ROOFTOP THROW: the first point under the crosshair on a roof is its FRONT LIP, so the sign sat on the wall face and the arc skimmed the edge (the grenade hit the wall and fell back). When the target is a roof / platform clearly higher than my feet and the ground just before it is lower (= a lip), the target moves 1-2 m ONTO the roof, along the look direction, as far as there is still roof. Throw and red arc both use this. */
   nadeTarget() {
-    const t = this.nadeTarget0();
+    const t = this.nadeTarget0(); if (t.roof) return t;   /* v787: already a point ON a roof */
     try {
       const b = this.me.body, dv = this.camera.getWorldDirection(this._nd2 || (this._nd2 = new THREE.Vector3())), hz = Math.hypot(dv.x, dv.z);
       if (hz > 0.2 && t.y > b.y + 1.2 && Math.hypot(t.x - b.x, t.z - b.z) > 3) {
@@ -1687,6 +1698,7 @@ class Race {
         return last; }
     }
     if (dv.y > 0.04) {
+      if (JG) { const rt = this.nadeRoofTarget(o, dv, b, hzv); if (rt) return rt; }   /* v787: aiming up at a 2-3 storey building: the target is its ROOF */
       if (JG) {   /* v732 (Jang) ONE steady range: aiming above the horizon keeps the marker at the FULL throw range (37.5 m, the same as the farthest ground hit): drag the view up and the marker moves away and stays at the end; drag it down and it comes back step by step. The DISTANCE never changes above the horizon; only the HEIGHT follows the ray (a building standing there gives its storey / roof under the crosshair). */
         const hl = Math.hypot(dv.x, dv.z) || 1, D = 37.5, x = b.x + dv.x / hl * D, z = b.z + dv.z / hl * D, ys = Math.max(b.y + 1.5, Math.min(b.y + 24, o.y + dv.y * (D / hl))), g = this.world.findGround({ x, y: ys + 0.6, z }, ys + 0.6, false);
         const gt = g ? g.top : (this.world.terrain ? this.world.terrain(x, z) : 0); if (gt < b.y + 30) return { x, y: gt, z };
@@ -1697,6 +1709,29 @@ class Race {
     }
     if (last) return last;
     const x = b.x + Math.sin(b.yaw) * 30, z = b.z + Math.cos(b.yaw) * 30, g = this.world.findGround({ x, y: b.y + 3, z }, b.y + 3, false); return { x, y: g ? g.top : b.y, z };
+  }
+  /* v787 ROOFTOP THROW (Jang): aiming UP at a building the marker used to run out to the full 37.5 m, so the roof of a 2-3 storey building next to you could never be chosen, and the flat arc hit the wall under the edge anyway. Now: the look ray is followed; where it meets a building that is higher than my feet (a roof 1.2 - 14 m up) below the roof line (the wall) or at most 2 m above it (just over the edge), the target is the ROOF 1-2 m in from the edge along the look direction. */
+  bldRoof(B) {   /* the roof slab top: the highest active slab inside the footprint (probed), else floor level + building height */
+    if (B._rf !== undefined) return B._rf; let top = -1e9; const wx = CMB.x + B.x, wz = CMB.z + B.z;
+    try { for (const [ax, az] of [[0, 0], [0.3, 0.25], [-0.3, 0.25], [0.3, -0.25], [-0.3, -0.25]]) { const px = wx + ax * B.w, pz = wz + az * B.d; for (const sl of this.world.sl(px, pz)) { if (!sl.active || px < sl.x0 || px > sl.x1 || pz < sl.z0 || pz > sl.z1) continue; if (sl.y1 > top && sl.y1 < (B.fy || 0) + (B.top || 0) + 1.5) top = sl.y1; } } } catch (e) { /* noop */ }
+    if (!(top > -1e8) && Number.isFinite(B.top)) top = (B.fy || 0) + B.top;
+    return (B._rf = top > -1e8 ? top : null);
+  }
+  nadeRoofTarget(o, dv, b, hzv) {
+    try {
+      const L = cmbLayout(), ux = dv.x / hzv, uz = dv.z / hzv, bl = L.buildings; if (!bl) return null;
+      for (let t = 1.5; t <= 60; t += 0.5) {
+        const x = o.x + dv.x * t, y = o.y + dv.y * t, z = o.z + dv.z * t; if (Math.hypot(x - b.x, z - b.z) > 34) break;
+        for (const B of bl) {
+          if (Math.abs(x - CMB.x - B.x) > B.w / 2 + 0.15 || Math.abs(z - CMB.z - B.z) > B.d / 2 + 0.15) continue;
+          if (B.roof === 'gable') continue; const rf = this.bldRoof(B); if (rf === null || rf < b.y + 1.2 || rf > b.y + 14) continue;
+          if (y > rf + 2) return null;   /* the crosshair is well above this roof: throw on over it (old behaviour) */
+          for (const k of [1.8, 1.3, 0.9, 0.5]) { const x2 = x + ux * k, z2 = z + uz * k; if (Math.abs(x2 - CMB.x - B.x) > B.w / 2 - 0.3 || Math.abs(z2 - CMB.z - B.z) > B.d / 2 - 0.3) continue; const g = this.world.findGround({ x: x2, y: rf - 0.05, z: z2 }, rf + 0.05, false); if (g && Math.abs(g.top - rf) < 0.45 && Math.hypot(x2 - b.x, z2 - b.z) > 3) return { x: x2, y: g.top, z: z2, roof: B }; }
+          return null;
+        }
+      }
+    } catch (e) { /* noop */ }
+    return null;
   }
   nadeMarkTick() {
     const on = this.meta.city && this.weapon === 'grenade' && !this.drive && !!this.wallet && this.heldCount() > 0 && !(this.mission && this.mission.hold);
@@ -3414,6 +3449,9 @@ async function boot() {
   { const V = A.getVolumes(), sl = (cls, v) => document.querySelectorAll(cls).forEach((e) => { e.value = Math.round(v * 100); });
     sl('.vol-m', V.music); sl('.vol-s', V.sfx);
     for (const [c, k] of [['.sens-x', 'sx'], ['.sens-y', 'sy'], ['.sens-s', 'ss']]) document.querySelectorAll(c).forEach((e) => { e.value = Math.round((OPT[k] || (k === 'sy' ? 0.6 : 1)) * 100); e.oninput = () => { OPT[k] = e.value / 100; saveOpts(); document.querySelectorAll(c).forEach((q) => { q.value = e.value; }); }; });   // v237: camera speed (turn / up-down) for every player, laptop and phone
+    { const paintSk = () => { document.querySelectorAll('.sens-k').forEach((e) => { const v = Math.round((OPT.sk && OPT.sk[e.dataset.k]) || 100); e.value = v; const l = document.querySelector('.sens-v[data-k="' + e.dataset.k + '"]'); if (l) l.textContent = v + '%'; }); };   // v787: PUBG-style per-view camera sensitivity
+      document.querySelectorAll('.sens-k').forEach((e) => { e.oninput = () => { OPT.sk = OPT.sk || {}; OPT.sk[e.dataset.k] = +e.value; saveOpts(); const l = document.querySelector('.sens-v[data-k="' + e.dataset.k + '"]'); if (l) l.textContent = e.value + '%'; }; touchSlider(e); });
+      const rs = document.getElementById('sens-reset'); if (rs) rs.onclick = () => { A.sfx.click(); OPT.sk = {}; saveOpts(); paintSk(); }; paintSk(); }
     document.querySelectorAll('.vol-m').forEach((e) => { e.oninput = () => { A.initAudio(); A.setMusicVolume(e.value / 100); sl('.vol-m', e.value / 100); }; });
     document.querySelectorAll('.vol-m, .vol-s').forEach(touchSlider);
     document.querySelectorAll('.vol-s').forEach((e) => { e.oninput = () => { A.initAudio(); A.setSfxVolume(e.value / 100); sl('.vol-s', e.value / 100); }; e.onchange = () => A.sfx.shot(0, 0.5); }); }
