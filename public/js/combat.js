@@ -948,6 +948,18 @@ export function placeShield(x, z, ang, y, ttl = SH_TTL) {
   for (let i = 0; i <= n; i++) { const t = -SH_W / 2 + h + (SH_W - 2 * h) * i / n, cx = x + ux * t, cz = z + uz * t; sds.push({ x0: cx - h, x1: cx + h, z0: cz - h, z1: cz + h, y0: y - 0.1, y1: y + SH_H, k: 'wall', shield: 1 }); }
   addSolids(sds); if (shieldHooks.add) { try { shieldHooks.add(sds); } catch (e) { /* noop */ } } const o = { x, z, ang, y, sds, t1: Date.now() + ttl * 1000 }; SHIELDS.push(o); return o;
 }
+/* v782: can a steel shield stand HERE? (the throw sign shows a crosshair only on a good spot, a disabled sign anywhere else). It needs a flat, dry, free patch under the whole wall: nine points along the 2.8 m line + the two ends 0.35 m in front / behind must lie on the same surface (within 0.3 m of the aimed height and of each other: no slope, no step, no kerb, no wall side, no crate edge) and no solid (wall, fence, tree, prop) may touch the footprint. x, z, y = the aimed spot (map-local), ang = the wall yaw. */
+export function shieldSpot(x, z, y, ang) {
+  const L = layout(), ux = Math.cos(ang), uz = -Math.sin(ang), fx = Math.sin(ang), fz = Math.cos(ang); let lo = 1e9, hi = -1e9;
+  for (let i = -4; i <= 4; i++) for (const o of (i === -4 || i === 4 ? [-0.35, 0, 0.35] : [0])) {
+    const sx = x + ux * i * 0.35 + fx * o, sz = z + uz * i * 0.35 + fz * o, g = cmbH(sx, sz);
+    if (g < -0.3) return { ok: false, why: 'water' };
+    const h = Math.max(g, supportY(L, sx, sz, 0.3, y + 0.4)); lo = Math.min(lo, h); hi = Math.max(hi, h);
+    if (Math.abs(h - y) > 0.3) return { ok: false, why: 'uneven' };
+    if (hitsSolid(L, sx, sz, 0.3, h)) return { ok: false, why: 'blocked' };
+  }
+  return hi - lo > 0.3 ? { ok: false, why: 'uneven' } : { ok: true, why: '' };
+}
 export function tickShields() { if (!SHIELDS.length) return; const t = Date.now(); for (let i = SHIELDS.length - 1; i >= 0; i--) if (SHIELDS[i].t1 <= t) { removeSolids(SHIELDS[i].sds); if (shieldHooks.rem) { try { shieldHooks.rem(SHIELDS[i].sds); } catch (e) { /* noop */ } } SHIELDS.splice(i, 1); } }
 export function clearShields() { for (const s of SHIELDS) { removeSolids(s.sds); if (shieldHooks.rem) { try { shieldHooks.rem(s.sds); } catch (e) { /* noop */ } } } SHIELDS.length = 0; }
 

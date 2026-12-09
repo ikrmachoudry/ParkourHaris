@@ -2093,3 +2093,10 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 #iv-ghost img { max-width: 64px; max-height: 34px; display: block; }
 #iv-dz { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 94; display: none; align-items: center; justify-content: center; background: rgba(150,25,25,.5); color: #fff; font: 800 16px system-ui, sans-serif; letter-spacing: 3px; border-top: 3px dashed rgba(255,255,255,.8); pointer-events: none; }
 #iv-dz.hot { background: rgba(235,45,45,.92); }
+
+/* v782: steel shield on a bad spot: a red DISABLED sign + label under the crosshair (the 3D sign lies on the ground at the aimed spot) */
+#shield-no { position: fixed; left: 50%; top: 57%; transform: translateX(-50%); z-index: 45; pointer-events: none; flex-direction: column; align-items: center; gap: 3px; font-family: system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+#shield-no i { display: block; width: 34px; height: 34px; border-radius: 50%; border: 4px solid #ff3b30; background: linear-gradient(135deg, transparent 43%, #ff3b30 43%, #ff3b30 57%, transparent 57%); box-shadow: 0 0 8px rgba(0,0,0,.6); }
+#shield-no b { font: 900 13px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(150,20,15,.82); padding: 4px 9px; border-radius: 6px; white-space: nowrap; }
+#shield-no small { font: 800 10px/1 system-ui, sans-serif; letter-spacing: .06em; color: #ffd0cc; white-space: nowrap; }
+@media (max-height: 430px) { #shield-no i { width: 26px; height: 26px; border-width: 3px; } #shield-no b { font-size: 11px; padding: 3px 7px; } }

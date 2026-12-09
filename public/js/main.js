@@ -50,7 +50,7 @@ import './guide.js';
 import { throwModel } from './weaponmodels.js';
 import { SteelShields } from './steelshield.js';   // v759
 import { supportY as cmbSupportY } from './combat.js';
-import { placeShield as cmbPlaceShield, tickShields as cmbTickShields, shieldHooks as cmbShieldHooks, rayWalls as cmbRayWalls } from './combat.js';
+import { shieldSpot as cmbShieldSpot, placeShield as cmbPlaceShield, tickShields as cmbTickShields, shieldHooks as cmbShieldHooks, rayWalls as cmbRayWalls } from './combat.js';
 import { MAPID, GOJRA, setMap } from './mapid.js';
 import { GJ } from './gojra.js';
 import { IGPU } from './gpuinfo.js';
@@ -1605,6 +1605,7 @@ class Race {
     if (this.downed) return false;
     if (this.weapon === 'grenade' && this.heldThrow && this.heldThrow !== 'grenade' && !this.nadeKind) this.nadeKind = this.heldThrow;   // v443: the throwable in the hand (molotov / smoke) is thrown with FIRE
     const b = this.me.body, cbk = this.wallet && this.wallet.cb; if (this.nadeT > 0 || this.healing() || !this.wallet || (this.nadeKind === 'smoke' || this.nadeKind === 'molotov' || this.nadeKind === 'shield' ? !(cbk && cbk.inv && cbk.inv[this.nadeKind] > 0) : this.wallet.nades <= 0) || this.drive || b.stun > 0) return false;
+    if (this.nadeKind === 'shield' && this._shSt && !this._shSt.ok) { this.toast && this.toast('CAN\u2019T PLACE THE SHIELD HERE - AIM AT FLAT, FREE GROUND', 2); return false; }   /* v782 */
     if (Number.isFinite(this.camYaw)) b.yaw = this.camYaw + Math.PI;
     this.nadeT = 0.001; this.nadeRel = false; this.nadeToss = this.prone ? 4 : this.crouch ? 3 : Math.hypot(b.vx, b.vz) < 1.2 ? 2 : 0; A.sfx.click(); this.punchCd = 0.4;   // 0 = throwing on the move, 1 = crouched toss, 2 = standing throw
     this.nadeCook = !!this.fireHeld && !!(this.mission && this.mission.cs); this.nadeHeld = 0; this.nadeHolding = false;   /* v615: fire button still down = the pin is out and the grenade is COOKED in the cocked hand until the button is released */
@@ -1705,13 +1706,37 @@ class Race {
       for (const a of [0, Math.PI / 2]) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.12), mat); bar.rotation.z = a; g.add(bar); }
       g.add(ring, ring2); g.rotation.x = -Math.PI / 2; g.renderOrder = 999; g.visible = false; this.scene.add(g); this.nadeMark = g;
     }
-    const mk = this.nadeMark; if (!on) { mk.visible = false; this.nadeArc(null); return; }
+    const mk = this.nadeMark; if (!on) { mk.visible = false; this._shSt = null; this.shieldSign(null); this.nadeArc(null); return; }
     const t = this.nadeTarget(), pulse = 1 + Math.sin(performance.now() / 160) * 0.08, R = WEAPONS.grenade.radius;
+    /* v782 STEEL SHIELD in the hand: the landing sign is a green crosshair + wall outline ONLY where the wall can really stand (flat, dry, free ground under all 2.8 m of it); anywhere else a red DISABLED sign (and the throw is refused) */
+    if ((this.heldThrow === 'shield' || this.nadeKind === 'shield') && this.mission && this.mission.cs) {
+      const b0 = this.me.body, ang = Math.round(Math.atan2(-(t.x - b0.x), -(t.z - b0.z)) * 50) / 50, sp = cmbShieldSpot(t.x - CMB.x, t.z - CMB.z, t.y, ang);
+      this._shSt = { ok: sp.ok, why: sp.why, ang }; mk.visible = false; this.shieldSign(t, pulse); this.nadeArc(t); return;
+    }
+    this._shSt = null; this.shieldSign(null);
     mk.visible = true; mk.position.set(t.x, t.y + 0.08, t.z); mk.scale.setScalar(pulse * (R / 7));
     { const TF = this.world.terrain; if (this.jang && TF && !(this.mission && this.mission.cs && this.mission.cs.inBuilding)) {   /* v631 (Jang): the landing sign lies ON the slope (it was a flat disc half buried in a hillside) */
         const gx = (TF(t.x + 1, t.z) - TF(t.x - 1, t.z)) / 2, gz = (TF(t.x, t.z + 1) - TF(t.x, t.z - 1)) / 2, nrm = (this._nmN || (this._nmN = new THREE.Vector3())).set(-gx, 1, -gz).normalize(), qa = this._nmQ || (this._nmQ = new THREE.Quaternion()), qf = this._nmF || (this._nmF = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
         if (Math.abs(t.y - TF(t.x, t.z)) < 0.6) { qa.setFromUnitVectors(this._nmU || (this._nmU = new THREE.Vector3(0, 1, 0)), nrm); mk.quaternion.copy(qa).multiply(qf); } else mk.rotation.set(-Math.PI / 2, 0, 0); } }
     this.nadeArc(t);
+  }
+  /* v782: the steel-shield landing sign: green crosshair + wall outline on a good spot, a red prohibition sign (circle + slash) and a small DISABLED label on a bad one */
+  shieldSign(t, pulse = 1) {
+    let el = this._shNo; if (!el) { el = this._shNo = document.createElement('div'); el.id = 'shield-no'; el.innerHTML = '<i></i><b>CAN\u2019T PLACE HERE</b><small></small>'; el.style.display = 'none'; document.body.appendChild(el); }
+    if (!this._shOk) {
+      const mkm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const ok = new THREE.Group(), gm = mkm('#4ade80'); ok.add(new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 28), gm)); for (const a of [0, Math.PI / 2]) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.07), gm); bar.rotation.z = a; ok.add(bar); }
+      const fp = new THREE.Group(); fp.name = 'fp'; for (const [w, h, x, y] of [[2.8, 0.06, 0, 0.17], [2.8, 0.06, 0, -0.17], [0.06, 0.4, 1.4, 0], [0.06, 0.4, -1.4, 0]]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(w, h), gm); e.position.set(x, y, 0); fp.add(e); } ok.add(fp);
+      ok.rotation.x = -Math.PI / 2; ok.renderOrder = 999; ok.visible = false; this.scene.add(ok); this._shOk = ok;
+      const no = new THREE.Group(), rm = mkm('#ff3b30'); no.add(new THREE.Mesh(new THREE.RingGeometry(0.46, 0.62, 36), rm)); const sl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.14), rm); sl.rotation.z = Math.PI / 4; no.add(sl);
+      no.rotation.x = -Math.PI / 2; no.renderOrder = 999; no.visible = false; this.scene.add(no); this._shNoM = no;
+    }
+    const ok = this._shOk, no = this._shNoM, st = this._shSt;
+    if (!t || !st) { ok.visible = false; no.visible = false; if (el.style.display !== 'none') el.style.display = 'none'; return; }
+    const g = st.ok ? ok : no, o = st.ok ? no : ok; o.visible = false; g.visible = true; g.position.set(t.x, t.y + 0.1, t.z); g.scale.setScalar(pulse);
+    if (st.ok) ok.rotation.set(-Math.PI / 2, 0, st.ang);   // the outline lies along the wall: its long side runs along (cos ang, -sin ang)
+    const why = { water: 'WATER', uneven: 'GROUND IS NOT FLAT', blocked: 'SOMETHING IS IN THE WAY' }[st.why] || '';
+    const show = !st.ok, d = show ? 'flex' : 'none'; if (el.style.display !== d) el.style.display = d; if (show && el._w !== why) { el._w = why; el.lastChild.textContent = why; }
   }
   /* v564 PUBG throw bar: a red ribbon arc from the hand to the landing sign (the SAME flight formula as the real throw), an orange diamond with the fuse seconds over the grenade (held, then flying), and a CANCEL button on touch screens */
   nadeArc(t) {
@@ -1730,6 +1755,7 @@ class Race {
     const x0 = b.x + fx * 0.55, y0 = b.y + (this.prone ? 0.55 : this.crouch ? 1.05 : 1.55), z0 = b.z + fz * 0.55, dx = t.x - x0, dz = t.z - z0, d = Math.max(1.5, Math.hypot(dx, dz));
     const { T, vx, vy, vz } = this.nadeFlight(x0, y0, z0, t);
     const hl = Math.hypot(vx, vz) || 1, sx = -vz / hl, sz = vx / hl, cp = this.camera.position, P = m.geometry.attributes.position.array;
+    const sst = this._shSt; m.material.color.set(sst ? (sst.ok ? '#7bf08a' : '#8b8f96') : '#ff3b2f');   /* v782: shield: green line on a good spot, grey when disabled */
     const jg = !!(this.mission && this.mission.cs); m.material.opacity = jg ? (this.nadeHolding || this.nadeT > 0 ? 0.95 : 0.6) : 0.88;   /* v615: faint while the grenade is only in the hand, bright while the pin is out */
     for (let i = 0; i <= N; i++) {
       const u = i / N * T, x = x0 + vx * u, y = y0 + vy * u - 9 * u * u, z = z0 + vz * u, dc = Math.hypot(x - cp.x, y - cp.y, z - cp.z), w = (jg ? Math.max(0.004, dc * 0.0021) : Math.min(0.2, 0.012 + dc * 0.0085)) * (i === 0 ? 0.4 : 1);   /* v615: a THIN line (about 3 px on any screen at any distance), the old ribbon was 20-40 cm wide */
@@ -1761,6 +1787,7 @@ class Race {
         this.nadeT = hold; this.nadeHolding = true; this.nadeHeld = 0;   /* v732: held in the hand it NEVER burns down or goes off: the fuse only starts when it is thrown (hold as long as you like) */
         if (Number.isFinite(this.camYaw)) { let dy = this.camYaw + Math.PI - b.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); b.yaw += dy * Math.min(1, dt * 14); }   /* the body keeps turning with the camera while the grenade is cocked */
       } else { this.nadeHolding = false; this.nadeT += dt / dur; }
+      if (!this.nadeRel && this.nadeT >= rel && this.nadeKind === 'shield' && this._shSt && !this._shSt.ok) { this.nadeAbort(); this.toast && this.toast('CAN\u2019T PLACE THE SHIELD HERE - AIM AT FLAT, FREE GROUND', 2); return this.fuseTagsFlying(); }   /* v782: the spot went bad while the shield was in the cocked hand: nothing is thrown, nothing is used up */
       if (!this.nadeRel && this.nadeT >= rel) {
         this.nadeRel = true;
         const nk = this.nadeKind, smk = nk === 'smoke', mol = nk === 'molotov', shd = nk === 'shield', cbk = this.wallet.cb; this.nadeKind = null;
@@ -3557,7 +3584,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v781'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v782'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
