@@ -33,3 +33,4 @@ zlaser.mp3: 'RAYO LASER' by freesound_community (Freesound), via Pixabay Content
 --- v743: steel shield sounds ---
 shield_pk.mp3: one page-turn (the 6th sound, about 10.2 s) cut from 'Pickup_item' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised.
 shield_eq.mp3: 'item-equip' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised.
+Shotgun firing (freesound_community): u_shotgun.mp3, supplied by the game's owner; used as supplied.

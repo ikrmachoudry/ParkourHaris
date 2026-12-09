@@ -61,7 +61,7 @@ import { av } from './assetver.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ------------------------------------------------------------------ recorded samples (CC0, small mp3 in /audio). The synth versions below are the fallback until they have loaded.
-const SAMPLES = ['w_fist', 'w_punch1', 'w_punch2', 'w_punch3', 'w_bat', 'w_pistol', 'w_ak', 'w_sniper', 'u_zg0', 'u_zg1', 'u_zg2', 'u_zbite', 'u_zdie', 'u_grunt', 'u_death', 'u_scared0', 'u_scared1', 'u_scared2', 'u_pistol', 'u_sniper', 'u_ak1', 'u_ak2', 'u_boom', 'u_thud', 'u_woosh', 'glass', 'metal1', 'metal2', 'pbody', 'abody', 'pistol', 'ak', 'whoosh', 'swish', 'hit1', 'hit2', 'jump1', 'jump2', 'scream1', 'scream2', 'death', 'pain',
+const SAMPLES = ['w_fist', 'w_punch1', 'w_punch2', 'w_punch3', 'w_bat', 'w_pistol', 'w_ak', 'w_sniper', 'u_zg0', 'u_zg1', 'u_zg2', 'u_zbite', 'u_zdie', 'u_grunt', 'u_death', 'u_scared0', 'u_scared1', 'u_scared2', 'u_pistol', 'u_sniper', 'u_ak1', 'u_ak2', 'u_shotgun', 'u_boom', 'u_thud', 'u_woosh', 'glass', 'metal1', 'metal2', 'pbody', 'abody', 'pistol', 'ak', 'whoosh', 'swish', 'hit1', 'hit2', 'jump1', 'jump2', 'scream1', 'scream2', 'death', 'pain',
   // vehicles + world (real recordings, see tools/build_audio.sh)
   'eng_car', 'eng_civic', 'eng_moto', 'eng_dirt', 'eng_v8', 'eng_diesel', 'eng_tractor', 'eng_boat', 'skid', 'crash0', 'mh0', 'mh1', 'mh2', 'mm0', 'mm1', 'mm2', 'ml0', 'ml1', 'ml2', 'gl0', 'gl1', 'th0', 'th1', 'th2',
   'fsc0', 'fsc1', 'fsc2', 'fsc3', 'fsg0', 'fsg1', 'fsg2', 'fsg3', 'fsw0', 'fsw1', 'fsw2', 'fsw3',
@@ -249,6 +249,7 @@ export const sfx = {
     play('boom2', 0.8 * v, 0.55, 0.02, 0, 700, 0.8); play('boom1', 0.5 * v, 0.7, 0.05, 0, 400, 0.6);
   },
   // AK-47: the clip is one single shot; a lone shot (or the first of a burst) rings out with its tail, shots inside a burst use the short clip so they do not smear together
+  shotgunShot(pan = 0, vol = 1) { if (play('u_shotgun', 1.0 * vol, rnd(0.98, 1.03), 0, pan, 0, 0.3)) return; sfx.akShot(pan, vol); },   /* v788: the shotgun's own recorded boom */
   akShot(pan = 0, vol = 1) { const n = performance.now(), gap = n - (sfx._akAt || 0); sfx._akAt = n; if (play(gap > 320 ? 'u_ak2' : 'u_ak1', 0.85 * vol, rnd(0.97, 1.05), 0, pan, 0, 0.25)) return; if (gun('ak', 'abody', 1.0 * vol, 0.64, 0.5, 560, 0.85, 0.45)) return; sfx.shot(); },
   glass(v = 1) { if (!play('glass', 0.9 * v, rnd(0.9, 1.15))) noise(0.2, 0.3 * v, 'highpass', 3000, 6000); },
   glassBreak(v = 1) { play('glass', 1.0 * v, rnd(0.85, 1.1)); play('glass', 0.55 * v, rnd(1.3, 1.6), 0.07, 0, 5200); noise(0.35, 0.18 * v, 'highpass', 4500, 9000, 0.05); for (let i = 0; i < 6; i++) tone('sine', rnd(3200, 7800), rnd(2600, 6000), rnd(0.05, 0.1), 0.05 * v, 0.1 + i * rnd(0.04, 0.09)); },   // v351: a window shatters: the crash + a pitched copy + a hiss of falling shards + little tinkles
