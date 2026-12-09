@@ -223,7 +223,7 @@ function buildSolids(o) {
       }
       Q(-1.8, 0.58, 1.56, 2.8, f === 0 ? low : base + 1.66 * sy - 0.2, base + 1.66 * sy, 'step');   // the landing (ground floor: solid down to the floor)
       const rl = f === 0 ? -0.1 : base;   // cable rails: solid for the player's body (k 'rail': not drawn, the camera ignores them), the full storey high so nobody steps off a high tread
-      wall(cxB + E - 0.053, zN, cxB + E + 0.047, zS, rl, base + R, 'rail'); wall(cxB - 0.048, czB - 0.28, cxB + 0.052, zS, rl, base + R, 'rail');
+      wall(cxB + E - 0.053, zN, cxB + E + 0.047, zS, rl, base + R, 'wall'); wall(cxB - 0.048, czB - 0.28, cxB + 0.052, zS, rl, base + R, 'wall');   /* v783: the east side of the up-lane and the middle between the lanes are SOLID plastered walls (they were see-through rails: from the upper floor you looked down the stair and saw / shot the bots below through them). Same footprint as the rails, so the body, the bots' stair path and the steps do not change; now they also block sight and bullets and are drawn */
     }
     for (let f = 1; f < nfl; f++) {   // floor f: a slab with the stair opening in it
       const yb = f * R - SL, yt = f * R, X0 = -hx, X1 = hx, Z0 = -hz, Z1 = hz;

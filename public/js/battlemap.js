@@ -238,13 +238,11 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       const line = (x, pts, postEvery) => {   // pts = [[xo, y]...] along the flight: posts, handrail 0.92 m up, thin mid bar 0.46 m up
         pts.forEach(([xo, y], i) => { if (i % postEvery === 0 || i === pts.length - 1) post(x, y, zAt(xo), 0.92); });
         for (const [h, t, col, mat] of [[0.92, 0.07, oak, 'wood'], [0.46, 0.03, iron, 'metal']]) for (let i = 1; i < pts.length; i++) bar(x, pts[i - 1][1] + h, zAt(pts[i - 1][0]), x, pts[i][1] + h, zAt(pts[i][0]), t, col, mat); };
-      const xE = b.x + M.cx + E - 0.003, xM = b.x + M.cx;
+      const xE = b.x + M.cx + E - 0.003, xM = b.x + M.cx;   /* (the roof-opening guards at the end still use both) */
       for (let f = 0; f < M.n; f++) { const base = fy + f * R, A = [], Bl = [];
         for (let i = 0; i < 8; i++) { A.push([-0.24 + PT * i + PT / 2, base + (0.17 + RS * i) * sy]); Bl.push([1.28 - PT * i + PT / 2, base + (1.80 + RS * i) * sy]); }
         const land = base + 1.66 * sy;
-        line(xE, [...A, [1.56, land], [2.8, land]], 2);   // east side of the up-lane and the landing
-        line(xM + 0.02, [...A, [1.56, land]], 2);   // between the lanes: the up-lane side
-        line(xM - 0.02, [[1.56, land], ...Bl.slice(0, 6)], 2); }   // between the lanes: the down-lane side (it stops ~1 m before the next floor: that is where you step off)
+        void line; void A; void Bl; void land; void xE; }   // v783: the east side and the middle between the lanes are SOLID walls now (combat.js), so no posts / rails are drawn there any more
       { const top = fy + M.n * R, zN = b.z + M.cz - 1.528, zS = b.z + M.cz + 1.514, xx = (x0, x1, z0, z1) => { const w = x1 - x0, d = z1 - z0, L = Math.max(w, d), m = Math.max(2, Math.round(L / 1.2) + 1);
           for (let i = 0; i < m; i++) { const t = i / (m - 1); post(w >= d ? x0 + w * t : (x0 + x1) / 2, top, w >= d ? (z0 + z1) / 2 : z0 + d * t, 1.0); }
           B.box('wood', x0 - 0.035, top + 0.96, z0 - 0.035, x1 + 0.035, top + 1.03, z1 + 0.035, oak, 0); B.box('metal', x0 - 0.015, top + 0.5, z0 - 0.015, x1 + 0.015, top + 0.53, z1 + 0.015, iron, 0); };
