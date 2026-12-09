@@ -739,9 +739,28 @@ export class CombatScene {
     for (let i = 0; i < Math.min(3, cb.nades | 0); i++) list.push(['grenade', 0]); for (const k of ITEM_K) for (let i = 0; i < Math.min(2, (cb.inv && cb.inv[k]) | 0); i++) list.push([k, 0]); if (cb.vestSp) list.push(['vest', 0]); if (cb.helmSp) list.push(['helmet', 0]);
     list.forEach(([k, am], i) => { const a = i * 1.1, it = this.sim.dropLoot(k, bx + Math.cos(a) * 0.8, bz + Math.sin(a) * 0.8, true); this.dropY(it, b); if (am) it.am = am; });
   }
+  // v791: PUBG-style bullet flyby. (ox,oy,oz) = the muzzle, (dx,dy,dz) = its direction. Finds how close the bullet's line comes to my head (the camera); inside ~3.5 m it plays the crack + hiss on the side it passes and flashes a short dark-edge "suppression" vignette with a tiny flinch (lighter on phones, none while scoped).
+  nearMiss(ox, oy, oz, dx, dy, dz) {
+    try {
+      const R = this.R, c = R.camera.position, dl = Math.hypot(dx, dy, dz); if (!dl || this.over || R.over) return;
+      const ux = dx / dl, uy = dy / dl, uz = dz / dl, px = c.x - ox, py = c.y - oy, pz = c.z - oz, t = px * ux + py * uy + pz * uz;
+      if (t < 3 || t > 220) return;   // behind the muzzle, or too far for the bullet to still matter
+      const qx = ox + ux * t - c.x, qy = oy + uy * t - c.y, qz = oz + uz * t - c.z, d = Math.hypot(qx, qy, qz);
+      if (d > 3.5) return;
+      const now = performance.now(); if (now - (this._nmT || 0) < (IS_PHONE ? 110 : 55)) return; this._nmT = now;
+      const m = R.camera.matrixWorld.elements, pan = Math.max(-1, Math.min(1, (qx * m[0] + qy * m[1] + qz * m[2]) / Math.max(0.6, d))), close = 1 - d / 3.5, vol = Math.min(1, 0.55 + 0.45 * close) * Math.min(1, 0.45 + 120 / (t + 60));
+      if (A.sfx.whiz) A.sfx.whiz(pan, vol, close);
+      if (!R.scoped && !this.down) {
+        if (R.shake !== undefined) R.shake = Math.max(R.shake, (IS_PHONE ? 0.03 : 0.045) + 0.04 * close);
+        if (!this.sup) { const e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;z-index:28;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.85) 100%)'; document.body.appendChild(e); this.sup = e; }
+        this._supO = Math.min(0.85, Math.max(this._supO || 0, (IS_PHONE ? 0.3 : 0.4) + 0.4 * close)); this.sup.style.opacity = this._supO;
+      }
+    } catch (er) { /* a sound / effect never breaks the match */ }
+  }
   onMateShot(m) {   // v241: another player's shot: the same positional gunshot as the bots'
     if (!this.on || m.id === (this.R.jangTeam && this.R.jangTeam.myId)) return; { const g = this.mates.get(m.id); if (g && g.has) { g.fire = 0.45; g.fAt = performance.now(); const r = Number.isFinite(m.r) && m.r ? m.r : g.r, fx = Math.sin(r), fz = Math.cos(r), y0 = g.y + 1.35; this.tracer(g.x + fx * 0.8, y0, g.z + fz * 0.8, g.x + fx * 45, y0 - 0.5, g.z + fz * 45); if (!((m.w | 0) & 4)) { this.muzzleFlash(g.x + fx * 0.9, y0, g.z + fz * 0.9); this.R.particles && this.R.particles.emit(g.x + fx * 0.9, y0, g.z + fz * 0.9, 4, { color: '#ffd978', speed: 1.5, up: 0.4, life: 0.1, size: 0.18 }); } } }   /* v687: a suppressed shot has no flash */   // v251: you SEE his muzzle flash and tracer
     const c = this.R.camera.position, cd = Math.hypot(m.x - c.x, m.z - c.z), sup = ((m.w | 0) & 4) !== 0; m = { ...m, w: (m.w | 0) & 3 };
+    { const g = this.mates.get(m.id), r = Number.isFinite(m.r) && m.r ? m.r : g ? g.r : 0, sy = g && g.has ? g.y + 1.35 : (c.y || 1.5); if (cd < 200) this.nearMiss(m.x, sy, m.z, Math.sin(r), -0.01, Math.cos(r)); }   /* v791: another player's bullet passing close to me: the same hiss + flinch */
     if (sup) { if (cd > 46) return; A.sfx.supShot && A.sfx.supShot(this.panOf(m.x, m.z), Math.max(0.15, 1 - cd / 46), m.w === 1 ? 1 : m.w === 2 ? 2 : 0); return; }   /* v687: a suppressed shot is heard only up to ~45 m, dull and quiet */
     if (cd > 170) return;
     const v = Math.max(0.22, 1 - cd / 170), pn = this.panOf(m.x, m.z); m.w === 1 ? A.sfx.akShot && A.sfx.akShot(pn, v) : m.w === 2 && A.sfx.sniperShot ? A.sfx.sniperShot(pn, v) : A.sfx.shot(pn, v);
@@ -1019,6 +1038,7 @@ export class CombatScene {
       } }
     for (const q of this.tr) if (q.visible) { q.userData.t -= dt; if (q.userData.t <= 0) q.visible = false; }
     if (this.vig && this.vig.style.opacity > 0) this.vig.style.opacity = Math.max(0, this.vig.style.opacity - dt * 1.6);
+    if (this._supO > 0) { this._supO = Math.max(0, this._supO - dt * 2.4); if (this.sup) this.sup.style.opacity = this._supO; }   /* v791: the flyby dark edge fades in ~0.3 s */
     this.hudT = (this.hudT || 0) - dt; if (this.hudT <= 0) { this.hudT = 0.2; this.updateHud(); }
     this.ambT = (this.ambT || 0) - dt; if (this.ambT <= 0) { this.ambT = 0.5; try { const R = this.R, b = R.me.body, plane = this.dropping && this.drop && this.drop.ph === 'plane', quiet = this.over || this.R.over || plane || this.gate, inb = !quiet && !R.drive && !this.dropping && inBld(b.x - CMB.x, b.z - CMB.z), lv = quiet ? 0 : R.drive ? 0.35 : inb ? 0.3 : 1, gun = performance.now() - Math.max(this._shS || 0, this.shotAt || 0) < 9000; A.ambSet(lv, lv > 0.5 && !gun && !this.down); } catch (e) { /* sound never breaks the match */ } }   /* v626: quiet wind (softer indoors and in a vehicle) + a bird now and then when nothing has been shot for 9 s */
   }
@@ -1035,8 +1055,7 @@ export class CombatScene {
       const sNow = performance.now(), sOk = sNow - (this._shS || 0) > (IS_PHONE ? (cd > 80 ? 220 : 70) : (cd > 80 ? 110 : 38));   /* v732: laptops too: 3-4 bots on full auto made ~40 sound voices a second; now near shots at most ~26 / s, far ones ~9 / s */   // v480: Android: a firefight of many bots made dozens of sounds per second; near shots at most ~14 / s, far ones ~4 / s
       if (cd < 160 && sOk) { this._shS = sNow; const v = Math.max(0.22, 1 - cd / 160), pn = this.panOf(wx, wz); e.w === 'ak' ? A.sfx.akShot && A.sfx.akShot(pn, v) : e.w === 'sniper' && A.sfx.sniperShot ? A.sfx.sniperShot(pn, v) : A.sfx.shot(pn, v); }   // v239: pan + a longer hearing range
       if (cd > 55 && cd < 170 && A.echoShot && sNow - (this._shE || 0) > (IS_PHONE ? 450 : 160)) { this._shE = sNow; A.echoShot(e.w, Math.max(0.2, 1 - cd / 170), this.panOf(wx, wz), 0.18 + cd / 900); }   /* v626: a shot from far away comes back as a soft, dull echo a moment later (1 voice, at most ~6 a second, ~2 on phones) */
-      if (mine && !e.hit && cd < 60 && R.shake !== undefined && !R.scoped && !this.down) R.shake = Math.max(R.shake, 0.05 + 0.03 * (1 - cd / 60));   /* v624: a bullet that just misses you gives a small flinch (a third of a real hit's shake); not while scoped, so it never spoils a sniper shot */
-      if (!e.hit && cd < 90 && A.sfx.whiz && sNow - (this._shW || 0) > (IS_PHONE ? 250 : 90)) { this._shW = sNow; const pn = this.panOf(wx, wz); setTimeout(() => A.sfx.whiz(pn * 0.6, Math.max(0.35, 1 - cd / 90)), Math.min(250, cd * 2.5)); }   // the bullets that miss fly past you
+      if (!e.hit) { const ty2 = mine ? b.y + 1.2 : gy + 1.3; this.nearMiss(wx, gy + 1.4, wz, (mine ? tx : CMB.x + e.tx) - wx, ty2 - (gy + 1.4), (mine ? tz : CMB.z + e.tz) - wz); }   /* v791: a bullet that really flies past my head (closest approach to the camera, not the shooter's distance): crack + hiss from the side it passes + a short PUBG-style dark-edge flinch; the old line played the hiss for any missed shot within 90 m of the SHOOTER, very quietly */
       if (mine && e.hit && this.hp > 0 && this.deadT <= 0) { this.lastHit = { who: b && b.droid ? 'INTELLIDROID' : 'BOT ' + ((e.id != null ? e.id : 0) + 1), w: e.w, d: Math.hypot(wx - R.me.body.x, wz - R.me.body.z), at: performance.now() }; this.hurt(e.dmg, wx, wz, e.zn | 0); }   /* v632 FIX: the hit zone used to share the key 'z' with the shooter's z (the later key won), so every bot shot started at z = 0..2 on the map: the hit arrow pointed the wrong way and the tracer was a huge pale band across the screen. The zone is now 'zn'. */
     } else if (e.k === 'kill') {
       this._lastKillAt = performance.now();
