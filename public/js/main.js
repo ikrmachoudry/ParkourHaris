@@ -88,7 +88,7 @@ function setSprintLock(on) {
   if (sprintLock) { touch.x = 0; touch.y = 1; if (k) k.style.transform = 'translate(-50%, calc(-50% - 56px))'; } else { if (touch.x === 0 && touch.y === 1) touch.y = 0; if (k && j && !j.classList.contains('on')) k.style.transform = 'translate(-50%, -50%)'; }
 }
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const NADE_DUR = [1.12, 1.3, 1.4, 1.47, 1.47], NADE_REL = [0.64, 0.75, 0.643, 0.614, 0.545], NADE_HOLDK = 0.86;   /* v615: HOLD the fire button and the arm stays cocked back at NADE_HOLDK x the release point; letting go finishes the throw */   // grenade throw clips: on the move / crouched toss / standing throw (seconds, release point 0..1)
+const NADE_DUR = [1.12, 1.3, 1.4, 1.47, 1.47], NADE_REL = [0.64, 0.75, 0.643, 0.614, 0.545], NADE_HOLDK = 0.86, NADE_HOLDF = [0.42, 0.645, 0.42, 0.528, 0.469];   /* v782: absolute hold frame per mode (standing/moving: hand up beside the head like PUBG) */   /* v615: HOLD the fire button and the arm stays cocked back at NADE_HOLDK x the release point; letting go finishes the throw */   // grenade throw clips: on the move / crouched toss / standing throw (seconds, release point 0..1)
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAngle = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 const fmtT = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(2)}`; };
@@ -403,7 +403,7 @@ class Remote {
     const landed = grounded && !this.lastLanded; this.lastLanded = grounded;
     this.sw = (this.flags & 16) ? Math.min(1, (this.sw || 0.001) + dt / 0.42) : 0;
     const WR = race && race.world, swimming = !!(WR && WR.terrain && WR.seaSwim && !(this.flags & (256 | PAX)) && this.y < WR.waterY + 0.1 && WR.terrain(this.x, this.z) < WR.waterY - 0.3);
-    if (this.nadeA) { const nd = NADE_DUR[this.nadeToss | 0] || 1.12, el = (performance.now() - this.nadeA) / 1000; this.nadeT = el / nd; if (this.nadeHd) { const hf = (NADE_REL[this.nadeToss | 0] || 0.64) * NADE_HOLDK; if (this.nadeT >= hf && el < 180) this.nadeT = hf; else this.nadeHd = false; } if (this.nadeT >= 1 || (this.flags & (2 | 256 | PAX))) { this.nadeA = 0; this.nadeT = 0; this.nadeHd = false; } }   // somebody else is throwing a grenade (started by his 'gr' message)
+    if (this.nadeA) { const nd = NADE_DUR[this.nadeToss | 0] || 1.12, el = (performance.now() - this.nadeA) / 1000; this.nadeT = el / nd; if (this.nadeHd) { const hf = NADE_HOLDF[this.nadeToss | 0] ?? 0.55; if (this.nadeT >= hf && el < 180) this.nadeT = hf; else this.nadeHd = false; } if (this.nadeT >= 1 || (this.flags & (2 | 256 | PAX))) { this.nadeA = 0; this.nadeT = 0; this.nadeHd = false; } }   // somebody else is throwing a grenade (started by his 'gr' message)
     this.model.update(dt, { swim: swimming, speed: this.speed, grounded: swimming ? true : grounded, vy: this.vy, stun: this.flags & 2 ? 1 : 0, dive: this.flags & 4 ? 1 : 0, celebrate: !!(this.flags & 8), seated: !!(this.flags & (256 | PAX)), pax: !!(this.flags & PAX), bike: !!(this.onBike && (this.flags & (256 | PAX))), swing: this.sw, shield: !!(this.flags & 32), leader: !!this.leader, mega: !!(this.flags & 128), landed, crouch: !!(this.flags & 2097152), prone: !!(this.flags & 16777216), kick: !!(this.flags & 4194304), weapon: (this.flags & (256 | PAX | USEFLAG)) || (this.nadeA && this.nadeT >= (this.nadeToss ? 0.75 : 0.64)) || ((this.w & 8) && !(this.flags & (256 | PAX))) ? null : wnameOf(this.w), pour: !!(this.w & 8) && !(this.flags & (256 | PAX)), nade: this.nadeA ? this.nadeT : 0, nadeToss: this.nadeToss | 0, gesture: (this.flags & USEFLAG) ? 'phone' : undefined, heal: (this.flags & USEFLAG) ? ((this.w >> 5) & 3) : 0, aiming: !!(this.w & 4) && !(this.flags & (256 | PAX)), punch: (this.flags & 8388608) ? (this.pn = Math.min(0.95, (this.pn || 0.001) + dt / (!(this.flags & 4194304) && (this.w & 3) === 1 ? 0.85 : 0.62))) : (this.pn = 0) });
   }
   dispose(scene) { scene.remove(this.model.group); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } this.model.dispose(); }
@@ -1644,7 +1644,7 @@ class Race {
     if (m.k === 0) { if (r) { r.nadeA = performance.now(); r.nadeT = 0.001; r.nadeToss = Math.max(0, Math.min(4, m.toss | 0)); r.nadeHd = !!m.hd; } return; }
     if (m.k === 2) { if (r) { r.nadeA = 0; r.nadeT = 0; r.nadeHd = false; } return; }   // v615: he cancelled (or it blew up in his hand)
     if (!['x', 'y', 'z', 'vx', 'vy', 'vz'].every((k) => Number.isFinite(+m[k]))) return;
-    if (r && r.nadeA && r.nadeHd) { r.nadeHd = false; r.nadeA = performance.now() - (NADE_REL[r.nadeToss | 0] || 0.64) * NADE_HOLDK * (NADE_DUR[r.nadeToss | 0] || 1.12) * 1000; }   // v615: he let go: the arm carries on from the cocked pose
+    if (r && r.nadeA && r.nadeHd) { r.nadeHd = false; r.nadeA = performance.now() - (NADE_HOLDF[r.nadeToss | 0] ?? 0.55) * (NADE_DUR[r.nadeToss | 0] || 1.12) * 1000; }   // v615: he let go: the arm carries on from the cocked pose
     else if (r && !r.nadeA) { r.nadeA = performance.now() - 700; r.nadeToss = 0; }
     { const n = this.spawnNade(+m.x, +m.y, +m.z, +m.vx, +m.vy, +m.vz, false); n.from = m.id; n.aim = !!m.aim; n.smoke = !!m.sm; n.molo = !!m.mo; n.shd = !!m.sh; if (n.smoke || n.molo || n.shd) { n.t = 1.3; this.nadeLook(n); } else if (Number.isFinite(+m.ft) && +m.ft > 0.1 && +m.ft <= WEAPONS.grenade.fuse) n.t = +m.ft; } A.sfx.swing && A.sfx.swing(false);   // v615: the fuse left after he cooked it
   }
@@ -1781,7 +1781,7 @@ class Race {
   updateNades(dt, b) {
     this.nadeMarkTick(); this.smokeTick(dt); this.fireTick(dt);
     if (this.nadeT > 0) {   // the throw animation: 0..1 (the same clip lengths as the baked clips, a little sped up)
-      const mode = this.nadeToss | 0, dur = NADE_DUR[mode], rel = NADE_REL[mode], hold = rel * NADE_HOLDK, FZ = WEAPONS.grenade.fuse;
+      const mode = this.nadeToss | 0, dur = NADE_DUR[mode], rel = NADE_REL[mode], hold = NADE_HOLDF[mode] ?? 0.55, FZ = WEAPONS.grenade.fuse;
       if (!this.nadeRel && (this.downed || this.drive || this.healing() || this.menuOpen)) { this.nadeAbort(); return this.fuseTagsFlying(); }
       if (!this.nadeRel && this.nadeCook && this.fireHeld && this.nadeT >= hold - 1e-6) {   /* v615: the fire button is still down: the hand stays cocked back and the fuse burns */
         this.nadeT = hold; this.nadeHolding = true; this.nadeHeld = 0;   /* v732: held in the hand it NEVER burns down or goes off: the fuse only starts when it is thrown (hold as long as you like) */
