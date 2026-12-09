@@ -64,6 +64,7 @@ const P0 = { ...P };   // the cartoon-game physics; the city overrides them with
 const $ = (id) => document.getElementById(id);
 const IS_DESKTOP = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches && matchMedia('(hover: hover)').matches && !matchMedia('(pointer: coarse)').matches;   // a laptop / PC with a mouse (even a touchscreen laptop): keyboard + mouse only
 const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
+const IS_IPHONE = typeof navigator !== 'undefined' && /iPhone|iPod/i.test(navigator.userAgent || '');   // v781: SUPER FRIENDLY (6 lives) is for iPhone players only
 const IS_IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1));   // v476: iPhone / iPad also download everything
 const IS_TOUCH = !IS_DESKTOP && ((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || ((typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0) > 0);
 /* v535: nothing on a phone may drag the page around: a touch that starts outside a scrollable panel (or on a panel that cannot scroll) is swallowed; pinch / double-tap zoom is off too */
@@ -3475,7 +3476,13 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   const HLM = ['solo', 'sdroid', 'team'], DIFFN = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', vhard: 'VERY HARD' };
   const HLD = { solo: 'Drop in alone against the bots. Last one standing wins.', sdroid: 'You + a hard AI teammate (the dark maroon soldier). It flies, lands and fights with you.', team: 'Create or join a room with friends (up to 4 per team). The host picks the bot level in the lobby.' };
   let hlMode = (() => { try { const m = localStorage.getItem('ph_hlmode'); return HLM.includes(m) ? m : 'solo'; } catch (e) { return 'solo'; } })();
+  /* v781 SUPER FRIENDLY (iPhone only): one switch on the home lobby gives the iPhone player 6 lives in SOLO, SOLO + INTELLIDROID and TEAM UP (every death = drop in again from the plane). Hidden on every other device, and the flag is never set there. */
+  let superF = (() => { try { return IS_IPHONE && localStorage.getItem('ph_superf') === '1'; } catch (e) { return false; } })();
+  window.phSuperFriendly = IS_IPHONE && superF;
+  const sfPaint = () => { try { const b = $('hl-sf'); b.style.display = IS_IPHONE ? '' : 'none'; b.classList.toggle('on', IS_IPHONE && superF); b.setAttribute('aria-pressed', IS_IPHONE && superF ? 'true' : 'false'); $('hl-sf-s').textContent = IS_IPHONE && superF ? 'ON \u00b7 6 LIVES' : 'OFF'; window.phSuperFriendly = IS_IPHONE && superF; } catch (e) { /* menu not built yet */ } };
+  try { $('hl-sf').onclick = () => { if (!IS_IPHONE) return; A.sfx.click(); superF = !superF; try { localStorage.setItem('ph_superf', superF ? '1' : '0'); } catch (e) { /* private mode */ } sfPaint(); }; } catch (e) { /* noop */ }
   const hlPaint = window.__hlPaint = () => {
+    sfPaint();
     try { $('hl-mname').textContent = GOJRA ? 'GOJRA MAP' : 'DEFAULT MAP'; const pic = $('hl-pic'); if (pic.dataset.m !== MAPID) { pic.dataset.m = MAPID; pic.style.display = ''; pic.onerror = () => { pic.style.display = 'none'; }; pic.src = 'img/map-' + MAPID + '.jpg'; }
       $('hl-name').textContent = String(app.name || 'PLAYER').toUpperCase();
       for (const m of HLM) { const b = $('b-cmb-' + m); b.classList.toggle('on', m === hlMode); b.setAttribute('aria-selected', m === hlMode ? 'true' : 'false'); }
@@ -3550,7 +3557,7 @@ boot().catch((e) => { console.error(e); const p = document.querySelector('#loade
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {
   const sec = el.closest('section'); if (sec) sec.appendChild(el); el.classList.add('navback'); el.textContent = el.id === 'b-leave' ? '\u2190 LEAVE' : '\u2190 BACK';
 }
-try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v780'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
+try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v781'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
 window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 

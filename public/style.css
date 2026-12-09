@@ -2015,6 +2015,10 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 #ui #s-cmb .hl .dsel.off { display: none; }
 #ui #s-cmb .hl .dsel span { font-size: clamp(8px, 1.5vh, 11px); }
 #ui #s-cmb .hl .dsel button { padding: clamp(3px, .9vh, 8px) 3px !important; font-size: clamp(9px, 1.8vh, 12px) !important; border-radius: 0; }
+#ui #s-cmb .hl-sf { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: clamp(4px, 1.1vh, 9px) 10px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #dfe5ee; cursor: pointer; font-family: var(--ui, system-ui, sans-serif); }   /* v781: iPhone-only SUPER FRIENDLY switch (6 lives) */
+#ui #s-cmb .hl-sf b { font: 900 clamp(10px, 2.1vh, 13px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .1em; }
+#ui #s-cmb .hl-sf small { font: 800 clamp(8px, 1.7vh, 11px)/1.1 var(--ui, system-ui, sans-serif); letter-spacing: .08em; opacity: .9; }
+#ui #s-cmb .hl-sf.on { background: linear-gradient(180deg, #7bf08a, #35c24a); border-color: #9bff9f; color: #04210a; box-shadow: 0 0 12px rgba(74,222,128,.4); }
 #ui #s-cmb .hl-desc { font: 600 clamp(10px, 1.9vh, 13px)/1.35 var(--ui, system-ui, sans-serif); color: #c9d2de; min-height: 2.7em; }
 #ui #s-cmb .hl-start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; padding: clamp(6px, 1.7vh, 14px) 10px; border: 0; background: linear-gradient(180deg, #ffd24a, #f5b301 60%, #d99a00); color: #1b1400; cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow: 0 0 18px rgba(245,179,1,.28); }
 #ui #s-cmb .hl-start b { font: 900 clamp(15px, 3.8vh, 26px)/1 var(--ui, system-ui, sans-serif); letter-spacing: .22em; }
