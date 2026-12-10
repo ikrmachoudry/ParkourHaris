@@ -332,9 +332,13 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
             const segs2 = al ? [[x0, x1]] : x0 > 0 ? [[z0, -2.2], [2.2, z1]] : [[z0, z1]];   /* v735 FIX: these two were b.z - 2.2 / b.z + 2.2 (a WORLD z mixed into a z RELATIVE to the building): on Gojra the east side board ran 170 m north to the map edge (the long white line) and a second inverted board crossed back */
             for (const [a, c] of segs2) { const A = a - 0.1, C = c + 0.1;
               const bx0 = al ? bx + A : bx + x0 + ox, bx1 = al ? bx + C : bx + x0 + ox + 0.4, bz0 = al ? b.z + z0 + oz : b.z + A, bz1 = al ? b.z + z0 + oz + 0.4 : b.z + C;
-              B.box('trim', bx0, roofY, bz0, bx1, roofY + 1.0, bz1, cream, 0);   // the wide board
-              B.box('trim', bx0 - (al ? 0 : 0.08), roofY + 1.0, bz0 - (al ? 0.08 : 0), bx1 + (al ? 0 : 0.08), roofY + 1.08, bz1 + (al ? 0.08 : 0), tan, 0);   // the wider coping
-              for (let u = A + 0.35; u + 0.8 <= C; u += 1.6) { if (al) B.box('trim', bx + u, roofY + 1.08, bz0, bx + u + 0.8, roofY + 1.36, bz1, cream, 0); else B.box('trim', bx0, roofY + 1.08, b.z + u, bx1, roofY + 1.36, b.z + u + 0.8, cream, 0); } }
+              /* v795: the BANISTER look of the real roof (Haris's photo): a low concrete wall, a tan coping, thin cream balusters between square pillars and a thin top rail. Highest point 1.36 m like v725, and the balusters are thin and spaced (the scope looks over / between them). The solid parapet underneath (1.1 m) is unchanged. */
+              B.box('trim', bx0, roofY, bz0, bx1, roofY + 0.7, bz1, '#b4ad9c', 0);   // the low concrete wall
+              B.box('trim', bx0 - (al ? 0 : 0.08), roofY + 0.7, bz0 - (al ? 0.08 : 0), bx1 + (al ? 0 : 0.08), roofY + 0.78, bz1 + (al ? 0.08 : 0), tan, 0);   // the coping
+              { const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, lo = al ? bx0 : bz0, hi = al ? bx1 : bz1, L0 = al ? bx + A : b.z + A, L1 = al ? bx + C : b.z + C;
+                for (let u = L0 + 0.25; u < L1 - 0.1; u += 0.32) { const g = al ? new THREE.BoxGeometry(0.05, 0.52, 0.05) : new THREE.BoxGeometry(0.05, 0.52, 0.05); g.translate(al ? u : cx, roofY + 0.78 + 0.26, al ? cz : u); geos.push(g.toNonIndexed()); }
+                for (let u = L0; u <= L1 + 0.01; u += 2.4) { B.box('trim', al ? u - 0.12 : cx - 0.14, roofY + 0.78, al ? cz - 0.14 : u - 0.12, al ? u + 0.12 : cx + 0.14, roofY + 1.36, al ? cz + 0.14 : u + 0.12, cream, 0); }   // the square pillars
+                if (al) B.box('trim', L0, roofY + 1.26, cz - 0.04, L1, roofY + 1.32, cz + 0.04, cream, 0); else B.box('trim', cx - 0.04, roofY + 1.26, L0, cx + 0.04, roofY + 1.32, L1, cream, 0); } }
             continue; }
           const len = al ? x1 - x0 : z1 - z0, gap = (pz0) => !al && x0 > 0 && Math.abs(pz0 - b.z) < 2.3; for (let u = 0.3; u < len; u += 0.5) { const px = al ? bx + x0 + u : bx + x0, pz = al ? b.z + z0 : b.z + z0 + u; if (gap(pz)) continue; const g = sp.clone(); g.translate(px, capY + 0.1 + 0.42, pz); geos.push(g); }
           for (let u = 0; u <= len + 0.01; u += 2.4) { const px = al ? bx + x0 + u : bx + x0, pz = al ? b.z + z0 : b.z + z0 + u; if (gap(pz) && Math.abs(pz - b.z) < 2.0) continue; B.box('trim', px - 0.11, capY + 0.1, pz - 0.11, px + 0.11, capY + 0.86, pz + 0.11, cream, 0); }
@@ -357,7 +361,26 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
         B.box('trim', bx + sx * 3.05 - 0.9, fy + 1.48, zO, bx + sx * 3.05 + 0.9, fy + 2.52, zO + 0.03, tan, 0); }
       B.box('trim', bx + 6.4, fy + fh + 2.0, zf, bx + 7.5, fy + fh + 2.55, zf + 0.45, '#ecebe7', 0.01); B.box('trim', bx + 6.5, fy + fh + 2.1, zf + 0.44, bx + 7.4, fy + fh + 2.14, zf + 0.46, '#8a8a8a', 0); B.box('trim', bx + 6.5, fy + fh + 2.3, zf + 0.44, bx + 7.4, fy + fh + 2.34, zf + 0.46, '#8a8a8a', 0);
       for (const yy of [fy + fh - 1.3, fy + fh - 1.55, fy + fh + 1.6]) B.box('trim', bx - hx, yy, zf + 0.34, bx + hx, yy + 0.025, zf + 0.37, '#17171a', 0);
-      const tx = b.x + 11.6, tz = b.z - 8.3; if (!place('tank', tx, roofY, tz, 1.3, 2.3, 1.3, 0, true)) B.box('metal', tx - 1.1, roofY, tz - 1.1, tx + 1.1, roofY + 0.4, tz + 1.1, '#8d9096', 0.02);   // v263: the real water tank model
+      /* v795: THE WATER-TANK HOUSE of the real roof (Haris's photo), on the SAME spot as the old tank (b.tank): a grey concrete room with a door on the south face, a thin slab over it, then the cream tank house with a low brown gable roof. Inside the room: a gas geyser + a red gas cylinder. The collision boxes are in combat.js (same numbers). */
+      { const tk = b.tank || { x: 11.6, z: -8.3 }, X0 = b.x + tk.x - 1.4, X1 = b.x + hx - 0.3, Z0 = b.z - hz + 0.3, Z1 = b.z + tk.z + 1.4, R = roofY, w = 0.2, d0 = X0 + 0.5, d1 = X0 + 1.5, gr = '#858279', gr2 = '#a3a099', cr5 = '#ecdcb6', ro = '#b5683a', dk = '#1a1814', tan5 = '#b88f66';
+        B.box('trim', X0, R, Z0, X0 + w, R + 2.5, Z1, gr, 0); B.box('trim', X0, R, Z0, X1, R + 2.5, Z0 + w, gr, 0); B.box('trim', X1 - w, R, Z0, X1, R + 2.5, Z1, gr, 0);   // west, north and east walls of the room
+        B.box('trim', X0, R, Z1 - w, d0, R + 2.5, Z1, gr, 0); B.box('trim', d1, R, Z1 - w, X1, R + 2.5, Z1, gr, 0); B.box('trim', d0, R + 2.1, Z1 - w, d1, R + 2.5, Z1, gr, 0);   // the south wall with the door opening and its lintel
+        B.box('trim', d0 - 0.06, R, Z1 - w - 0.02, d0, R + 2.14, Z1 + 0.04, tan5, 0); B.box('trim', d1, R, Z1 - w - 0.02, d1 + 0.06, R + 2.14, Z1 + 0.04, tan5, 0); B.box('trim', d0 - 0.06, R + 2.08, Z1 - w - 0.02, d1 + 0.06, R + 2.16, Z1 + 0.04, tan5, 0);   // the door frame
+        B.box('trim', X0 - 0.1, R + 2.5, Z0, X1, R + 2.7, Z1 + 0.1, gr2, 0);   // the slab (a little proud of the front and the west side)
+        for (const [dx, dz] of [[0, 0], [0.22, 0.22], [-0.22, 0.22], [0.22, -0.22], [-0.22, -0.22]]) B.box('trim', X1 - 1.0 + dx - 0.035, R + 1.3 + dz - 0.035, Z1, X1 - 1.0 + dx + 0.035, R + 1.3 + dz + 0.035, Z1 + 0.02, dk, 0);   // the five vent holes of the photo
+        // inside: the geyser on the west wall, its flue, the gas cylinder + hose
+        { const cyl = (r, h, x, y, z, col) => { const g = new THREE.CylinderGeometry(r, r, h, 14); g.translate(x, y + h / 2, z); B.add('trim', g, col, 0); };
+          cyl(0.19, 0.78, X0 + w + 0.24, R + 1.15, Z0 + 0.8, '#e9e9e4'); cyl(0.2, 0.06, X0 + w + 0.24, R + 1.15, Z0 + 0.8, '#777'); cyl(0.2, 0.05, X0 + w + 0.24, R + 1.88, Z0 + 0.8, '#777'); cyl(0.05, 0.62, X0 + w + 0.24, R + 1.93, Z0 + 0.8, '#6a6a6a');
+          B.box('trim', X0 + w + 0.2, R + 1.45, Z0 + 0.8 + 0.18, X0 + w + 0.28, R + 1.55, Z0 + 0.8 + 0.22, '#d8362a', 0);   // the red control knob
+          cyl(0.17, 0.58, X0 + w + 0.3, R, Z0 + 1.55, '#c0392b'); cyl(0.07, 0.07, X0 + w + 0.3, R + 0.58, Z0 + 1.55, '#2b2b2b');
+          B.box('trim', X0 + w + 0.28, R + 0.62, Z0 + 0.98, X0 + w + 0.32, R + 0.66, Z0 + 1.55, '#e0842b', 0); B.box('trim', X0 + w + 0.28, R + 0.62, Z0 + 0.98, X0 + w + 0.32, R + 1.15, Z0 + 1.02, '#e0842b', 0); }   // the hose
+        // the cream tank house on top, with bands, a dark vent window and the low gable roof (ridge along x)
+        const yE = R + 4.2, yR = yE + 0.6, zm = (Z0 + Z1) / 2, xe = X1 + 0.0;
+        B.box('trim', X0 - 0.05, R + 2.7, Z0, xe, yE, Z1 + 0.05, cr5, 0); B.box('trim', X0 - 0.12, R + 2.7, Z0, xe, R + 2.82, Z1 + 0.12, tan5, 0); B.box('trim', X0 - 0.12, yE - 0.14, Z0, xe, yE, Z1 + 0.12, tan5, 0);
+        B.box('trim', X0 - 0.07, R + 3.3, zm - 0.4, X0 - 0.05, R + 3.95, zm + 0.4, dk, 0); B.box('trim', X0 + 0.6, R + 3.3, Z1 + 0.05, X0 + 1.4, R + 3.9, Z1 + 0.07, dk, 0);
+        const sl = (za, zb, yLo, yHi) => { const dy = yHi - yLo, dz = zb - za, g = new THREE.BoxGeometry(X1 - X0 + 0.45, 0.14, Math.hypot(dy, dz)); g.rotateX(-Math.atan2(dy, dz)); g.translate((X0 - 0.2 + X1) / 2, (yLo + yHi) / 2, (za + zb) / 2); B.add('roof', g, ro, 0.04); };
+        sl(Z0 - 0.3, zm, yE - 0.08, yR); sl(Z1 + 0.35, zm, yE - 0.08, yR);
+        for (const gx of [X0 - 0.05, X1 - 0.14]) { const sh = new THREE.Shape(); sh.moveTo(-Z0, yE); sh.lineTo(-(Z1 + 0.05), yE); sh.lineTo(-zm, yR); sh.closePath(); const eg = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }); eg.rotateY(Math.PI / 2); eg.translate(gx, 0, 0); B.add('trim', eg, cr5, 0); } }
       /* v463: ROOF like the real Sada Ghar roof (Haris's video): an ARCHED PORCH (cream arches on square pillars under a sloping roof) along the west edge, Only the roof changes: the front, the stairs, the tank, the loot spots and the jump-down gap are untouched. */
       { const rY = roofY, wx = b.x - hx + 0.35, cream3 = '#ead9b4', cream4 = '#e2cfa6', slope = (xa, xb, za, zb, yHi, yLo, col) => { const a = Math.atan2(yHi - yLo, xb - xa), L = Math.hypot(xb - xa, yHi - yLo), g = new THREE.BoxGeometry(L, 0.2, zb - za); g.rotateZ(a); g.translate((xa + xb) / 2, (yHi + yLo) / 2, (za + zb) / 2); B.add('roof', g, col, 0.04); };
         // -- the porch: 4 arched bays, depth 3.0 m, open towards the roof terrace (east)
