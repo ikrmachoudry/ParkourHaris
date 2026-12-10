@@ -2112,3 +2112,8 @@ body.jang-mode.jang-spec.jang-spec #c-bag { display: flex !important; }
 body.touch.in-race.jang-mode #act-pad #a-sight.show { display: grid; left: 73.5%; top: 50%; width: 11vh; height: 11vh; margin: -5.5vh 0 0 -5.5vh; right: auto; bottom: auto; }
 #act-pad #a-sight b { font: 900 9px/1.05 system-ui, sans-serif; letter-spacing: .5px; color: #fff; text-shadow: 0 1px 2px #000; text-align: center; pointer-events: none; }
 body:not(.touch) #act-pad #a-sight { display: none !important; }
+
+/* v793: the MUTE MUSIC button inside the main page's top row, next to HOW TO PLAY: a normal row button (same height / font), not the floating left-middle one */
+#s-title .menu .row #mm-btn { position: static !important; transform: none !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin: 0 !important; flex: none; z-index: auto; }
+#s-title.mode-home .menu .row #mm-btn { font-size: 12px !important; letter-spacing: .12em !important; padding: 9px 14px !important; }
+@media (max-height: 480px) { #s-title.mode-home .menu .row #mm-btn { font-size: 10px !important; padding: 7px 10px !important; } }

@@ -2643,6 +2643,8 @@ function musicBtn(name) {
     tapBtn(b, () => { A.initAudio(); A.setMusicMuted(!A.isMusicMuted()); });
     window.addEventListener('ph-musicmute', upd); upd(); document.body.appendChild(b);
   }
+  { const row = document.querySelector('#s-title .menu .row'), hb = document.getElementById('b-help');   /* v793: on the main page the music button sits in the top row next to HOW TO PLAY (and SETTINGS); on the other pages it is back on the page itself */
+    if (name === 'title' && row && hb) { if (b.parentNode !== row) row.insertBefore(b, hb); } else if (b.parentNode === row && row) document.body.appendChild(b); }
   b.style.display = ['title', 'profile', 'lobby'].includes(name) ? 'block' : 'none'; b.classList.toggle('tr', name === 'profile' || name === 'lobby');   /* v405: also in the lobby */   /* v363: only on the title page and the choose-player page (top right there); not on the pages after */
 }
 let toastTimer = 0;
