@@ -1119,6 +1119,7 @@ export class CombatScene {
     if (this.over || this.R.over || this.R.finished || this.R.victory > 0) return;   // v401: after the match is over / at the victory place nothing hurts you any more (the damage sound kept coming back during the dance)
     if (this.dropping && this.drop && this.drop.ph === 'plane') return;   // v375: nothing can hurt you in the plane
     if (this.safeUntil && this.t < this.safeUntil) return;   // v251: 4 s of protection after you respawn
+    if (IS_IPHONE && this.R.jangTeam) d *= 0.5;   /* v805: TEAM UP, iPhone players only: every hit, blast, fire and zone tick does HALF damage (same health bar, twice as much to lose) */
     if (this.down && sx !== undefined && d > 0) this.hitMark(sx, sz);
     if (this.down) {   /* v797 FINISH-OFF (PUBG): a downed player who is hit again by a bullet / blast / fire dies at once (it used to only bleed out faster, so a downed opponent could be shot many times and live); only the blue zone still just drains the bleed-out timer */
       if (!this._zoneHit && d > 0.5) { this.downT = 0; if (this.vig) this.vig.style.opacity = 0.9; this.die(); return; }
