@@ -2879,7 +2879,9 @@ document.addEventListener('visibilitychange', () => { if (voice) voice.visibilit
 async function ensureNet() {
   if (app.net && app.net.connected) return app.net;
   const net = new Net();
-  net.on('joined', (m) => { app.myId = m.id; });
+  net.on('joined', (m) => { app.myId = m.id; if (m.tok) app.tok = m.tok; });   // v806: the secret that lets this player come back after a dropped connection
+  net.on('resumed', (m) => { app.resumedAt = Date.now(); });
+  net.on('resume_fail', () => { app.resumeFail = true; });
   net.on('cinit', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onInit) cs.sim.onInit(m); });
   net.on('cb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.applyBots) { cs.sim.applyBots(m.b); if (m.nt) cs.sim.srvN = [m.na | 0, m.nt | 0]; if (m.an && cs.sim.applyAnimals) cs.sim.applyAnimals(m.an); if (m.st !== undefined) { cs.sim.srvT = m.st; cs.sim.srvAt = performance.now(); } } });
   net.on('ce', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onEvents) cs.sim.onEvents(m.e); });
@@ -2930,8 +2932,24 @@ async function ensureNet() {
   { let wake = null; const take = async () => { try { if (navigator.wakeLock && race && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { wake = null; } };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) take(); });
     setInterval(() => { if (race) take(); else if (wake) { try { wake.release(); } catch { /* noop */ } wake = null; } }, 3000); }
-  net.on('close', () => { crashEv('ws-close', race ? (race.jang ? 'in a Jang match' : 'in a match') : app.screen); voiceStop();
+  net.on('close', () => { crashEv('ws-close', (race ? (race.jang ? 'in a Jang match' : 'in a match') : app.screen) + ' code ' + (net.lastClose ? net.lastClose.code : '?')); voiceStop();
     /* v772 AUTO-REJOIN: an iPhone drops the connection whenever Safari goes to the background (sending the room code on WhatsApp...) and every server update drops everybody. While the player is only in the team / lobby screen the game now reconnects by itself and joins the SAME room again (8 tries) instead of throwing him to the main menu. */
+    /* v806 RESUME IN A RUNNING MATCH: laptop sleep / Wi-Fi change / iPhone background / server update used to throw the player out of a running Jang match.  Now the server keeps his place 75 s; the game reconnects by itself (a new socket, same id + secret) and the match goes on. */
+    if (app.rejoining && race && race.jang) return;   // a retry socket dropped again: the reconnect loop below keeps going
+    if (race && race.jang && app.room && app.tok && app.myId != null && !app.rejoining) {
+      app.rejoining = true; app.resumeFail = false; const t0 = Date.now(), rc = race; gtoast('Connection lost - reconnecting...');
+      (async () => { let ok = false;
+        for (let i = 0; i < 14 && !ok && !app.resumeFail && race === rc; i++) {
+          await new Promise((r) => setTimeout(r, i ? 2500 : 600));
+          try { const n = app.net; if (!n) throw new Error('no net'); await n.connect(); app.resumedAt = 0; n.send({ t: 'resume', id: app.myId, tok: app.tok });
+            for (let k = 0; k < 24 && !app.resumedAt && !app.resumeFail; k++) await new Promise((r) => setTimeout(r, 150));
+            ok = !!app.resumedAt; } catch (e) { /* offline: retry */ }
+        }
+        app.rejoining = false;
+        if (ok && race === rc) { gtoast('Reconnected - back in the match'); crashEv('ws-resumed', Math.round((Date.now() - t0) / 1000) + 's'); return; }
+        if (race !== rc) return;
+        gtoast('Disconnected from server'); race.destroy(); race = null; app.room = null; exitLock(); stage.setTitle(); show('title'); })();
+      return; }
     const inLobby = !race && app.room && (app.screen === 'lobby' || app.screen === 'mp') && !app.rejoining;
     if (inLobby) { const wasHost = app.room.hostId === app.myId; app.rejoining = true; const t0 = Date.now(); gtoast('Connection lost - reconnecting...');
       (async () => { let ok = false; for (let i = 0; i < 8 && !ok; i++) { await new Promise((r) => setTimeout(r, i ? 2500 : 700)); try { await mpAction(wasHost && i % 2 === 1 ? 'create' : 'join', false); } catch (e) { /* retry */ } await new Promise((r) => setTimeout(r, 1800)); ok = (app.lobbyAt || 0) > t0; }

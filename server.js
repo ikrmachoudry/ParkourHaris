@@ -3,6 +3,7 @@ import express from 'express';
 import compression from 'compression';
 import http from 'http';
 import fs from 'fs';
+import { randomBytes } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer } from 'ws';
@@ -85,6 +86,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536, perMes
 
 // ---------------------------------------------------------------- rooms
 const rooms = new Map();
+const ghosts = new Map();   // v806: Jang team-up players by id (session + resume); a player whose connection dropped in a running match stays in his room 75 s
 let nextId = 1;
 const COUNTDOWN_MS = 4500;
 const GRACE_MS = 8000; // others can still finish after the first player crosses the gate
@@ -284,6 +286,7 @@ function startRoundReal(room) {
 /* v716 SPECTATING: a spectator (a late joiner, or a player whose team is out) tells the server whom he watches ('spw'); the watched player is told the names of everybody who watches him */
 function notifyWatchers(room, id) { if (!room || !id) return; const q = room.players.get(id); if (!q || !q.ws) return; send(q.ws, { t: 'spwb', n: [...room.players.values()].filter((x) => x.watch === id).map((x) => cleanName(x.name)).slice(0, 8) }); }
 function removePlayer(p) {
+  ghosts.delete(p.id); if (p.ghost) { clearTimeout(p.ghost); p.ghost = null; }
   const room = p.room;
   if (!room) return;
   { const w0 = p.watch; p.watch = 0; p.spec = false; if (p.vw != null) { p.vw = null; bcast(room, { t: 'vw', id: p.id, tm: null }, p.id); } if (w0) setTimeout(() => notifyWatchers(room, w0), 0); }
@@ -307,9 +310,9 @@ function joinRoom(p, room) {
   p.room = room;
   p.char = room.combat ? (Number.isInteger(p.char) && p.char >= 0 && p.char < CHARACTERS.length ? p.char : 0) : freeChar(room, p.char, p.id); if (!(p.skin >= 0 && p.skin < 9) || (p.skin < 4 && p.skin !== p.char)) p.skin = p.char;   // a GTA hero look belongs to its slot; the Jang soldiers (4..8) can sit in any slot
   if (p.skin >= 4 && !room.combat) { const used = new Set([...room.players.values()].filter((q) => q.id !== p.id).map((q) => q.skin)); if (used.has(p.skin)) { let k = 4; while (k < 9 && used.has(k)) k++; p.skin = k < 9 ? k : p.char; } }
-  room.players.set(p.id, p);
+  room.players.set(p.id, p); if (room.combat) ghosts.set(p.id, p);   // v806: sessions of Jang team-up players (resume after a dropped connection)
   p.finished = false; p.finTime = 0; p.x = 0; p.y = 0; p.z = 0;
-  send(p.ws, { t: 'joined', id: p.id, code: room.code }); sendBusy(room, p);
+  send(p.ws, { t: 'joined', id: p.id, code: room.code, tok: p.tok }); sendBusy(room, p);
   bcast(room, lobbyMsg(room));
   if (room.phase === 'race' || room.phase === 'countdown') { // joined a race that is already running: drop in at the start line
     const meta = LEVEL_META[room.level];
@@ -331,7 +334,7 @@ wss.on('connection', (ws, req) => {
   ipCount.set(ip, n);
   ws.on('close', () => { const c = (ipCount.get(ip) || 1) - 1; if (c <= 0) ipCount.delete(ip); else ipCount.set(ip, c); });
   let bucket = 120, lastMsg = Date.now();
-  const p = { id: nextId++, ws, name: 'Player', char: 0, room: null, finished: false, finTime: 0, x: 0, y: 0, z: 0, lastS: 0, alive: true, seen: Date.now() };
+  let p = { id: nextId++, tok: randomBytes(9).toString('hex'), ws, name: 'Player', char: 0, room: null, finished: false, finTime: 0, x: 0, y: 0, z: 0, lastS: 0, alive: true, seen: Date.now() };
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
@@ -343,6 +346,14 @@ wss.on('connection', (ws, req) => {
     const room = p.room;
 
     switch (m.t) {
+      case 'resume': {   /* v806 RESUME: a phone / laptop whose connection dropped in the MIDDLE of a running Jang match comes back on a new socket with its old id + secret and gets its own player (team, lives, kills, bots' targets) back. Without this a drop meant "(LEFT)" and the main menu. */
+        const g = ghosts.get(m.id | 0); if (!g || !g.room || g.tok !== String(m.tok || '') || p === g) { send(ws, { t: 'resume_fail' }); break; }
+        if (g.ghost) { clearTimeout(g.ghost); g.ghost = null; }
+        const old = g.ws; g.ws = ws; g.seen = Date.now(); p = g; ws.isAlive = true;   // from now on this connection IS the old player
+        if (old && old !== ws) { try { old.terminate(); } catch { /* gone already */ } }
+        send(ws, { t: 'resumed', id: g.id, code: g.room.code }); sendBusy(g.room, g);
+        console.log('resume ok', g.id, g.room.code); break;
+      }
       case 'ping': send(ws, { t: 'pong', c: m.c, s: Date.now() }); break;
       case 'vc': {   // voice chat connect message (offer / answer / network candidate): relayed to one player of the same room, nothing is stored
         if (!room || (m.k !== 'o' && m.k !== 'a' && m.k !== 'i') || !m.d || typeof m.d !== 'object') return;
@@ -723,7 +734,13 @@ wss.on('connection', (ws, req) => {
   };
   ws.on('message', (raw) => { try { onMsg(raw); } catch (e) { console.error('message handler error (connection kept)', e); } });   // v281: one bad message used to throw out of the handler and CRASH the whole server = everybody disconnected
 
-  ws.on('close', () => { try { removePlayer(p); } catch (e) { console.error('removePlayer', e); } });
+  ws.on('close', (code) => { try {
+    if (p.ws !== ws) return;   // v806: this socket was already replaced by a resumed one
+    const rm = p.room;
+    if (rm) console.log('ws close', p.id, 'code', code, 'room', rm.code, 'phase', rm.phase, 'combat', !!rm.combat);
+    if (rm && rm.combat && rm.phase === 'race' && p.jtm !== undefined && !p.spec && !p.ghost) {   // v806: keep his place in a running match for 75 s so he can resume
+      const gp = p; p.ghost = setTimeout(() => { gp.ghost = null; try { removePlayer(gp); } catch (e) { console.error('removePlayer', e); } }, 75000); return; }
+    removePlayer(p); } catch (e) { console.error('removePlayer', e); } });
   ws.on('error', () => {});
 });
 

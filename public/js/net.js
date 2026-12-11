@@ -17,16 +17,25 @@ export class Net {
       ws.onopen = () => {
         clearTimeout(timeout); this.connected = true;
         for (let i = 0; i < 8; i++) setTimeout(() => this.ping(), i * 140);
-        this.pinger = setInterval(() => this.ping(), 2000);
+        this.lastPong = Date.now();
+        this.pinger = setInterval(() => {
+          this.ping();
+          /* v806 ZOMBIE SOCKET WATCHDOG: after a laptop sleeps or the Wi-Fi changes the browser can keep a dead connection "open" for minutes - the game froze and nobody noticed.  No pong for 12 s => declare it dead so the auto-reconnect starts at once. */
+          if (Date.now() - this.lastPong > 12000 && !document.hidden) this.drop();
+        }, 2000);
         resolve();
       };
       ws.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch { return; }
+        this.lastPong = Date.now();
         if (m.t === 'pong') return this.onPong(m);
         if (m.t === 'joined') this.id = m.id;
         const f = this.h[m.t]; if (f) f(m);
       };
-      ws.onclose = () => { clearTimeout(timeout); const was = this.connected; this.connected = false; clearInterval(this.pinger); if (was && this.h.close) this.h.close(); else reject(new Error('closed')); };
+      let ended = false;   // v806: the close is handled once, whether the browser reports it or the watchdog below declares the socket dead
+      const fin = (code, reason) => { if (ended) return; ended = true; clearTimeout(timeout); const was = this.connected; this.connected = false; clearInterval(this.pinger); this.lastClose = { code, reason: String(reason || ''), at: Date.now() }; if (was && this.h.close) this.h.close(); else reject(new Error('closed')); };
+      this.drop = () => { fin(4999, 'no answer from the server'); ws.onmessage = null; try { ws.close(); } catch { /* noop */ } };
+      ws.onclose = (e) => fin(e && e.code, e && e.reason);
       ws.onerror = () => {};
     });
   }
