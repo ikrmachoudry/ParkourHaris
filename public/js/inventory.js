@@ -42,6 +42,7 @@ export class Inventory {
   isOpen() { return this.open; }
   build() {
     if (this.el) return;
+    document.querySelectorAll('#c-inv').forEach((x) => x.remove());   /* v812: the page of an earlier match must not stay behind */
     const el = document.createElement('div'); el.id = 'c-inv'; el.style.display = 'none';
     el.innerHTML = '<div class="iv-box"><div class="iv-h"><b>BACKPACK</b><span class="iv-cap"></span><button type="button" class="iv-x" aria-label="Close">✕</button></div><div class="iv-cols"><div class="iv-col iv-hands"><h4>IN YOUR HANDS</h4><div class="iv-list" data-l="hands"></div></div><div class="iv-col"><h4>ITEMS</h4><div class="iv-list" data-l="items"></div></div></div><div class="iv-hint">TAB = open / close • F first aid • P pain pills • A adrenaline • S smoke • O molotov • G grenade • V armor • H helmet • B binoculars • drag a picture out of the list = drop it</div></div>';
     el.addEventListener('pointerdown', (e) => { if (e.target === el) { e.preventDefault(); this.toggle(false); } });
@@ -75,6 +76,7 @@ export class Inventory {
   }
   bag() {   // the round bag button next to the map buttons
     if (this.btn) return;
+    document.querySelectorAll('#c-bag').forEach((x) => x.remove());   /* v812 TWO BAG ICONS: every new match built its own bag button and the one of the earlier match stayed in the page (the customise screen and the layout then showed / moved two of them) */
     const b = document.createElement('button'); b.id = 'c-bag'; b.type = 'button'; b.setAttribute('aria-label', 'Backpack'); b.innerHTML = '🎒';
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); }); document.body.appendChild(b); this.btn = b;
   }

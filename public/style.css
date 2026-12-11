@@ -2122,3 +2122,7 @@ body:not(.touch) #act-pad #a-sight { display: none !important; }
 body.fpv #ads { display: none !important; }
 #fpv-dot { display: none; position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: linear-gradient(#ff3b30,#ff3b30) center/2px 22px no-repeat, linear-gradient(#ff3b30,#ff3b30) center/22px 2px no-repeat; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.9)); z-index: 28; pointer-events: none; }   /* v798: a + crosshair (was a 5 px dot) */
 body.fpv #fpv-dot { display: block; }
+
+/* v812: a button the player REMOVED in customise: gone in the match, dimmed + red dashed in the editor so it can be restored */
+body:not(.btn-edit) .lay-off { display: none !important; }
+body.btn-edit .lay-off { opacity: .35 !important; outline: 2px dashed #ef4444 !important; }
