@@ -111,7 +111,7 @@ function buildRes(room, rd) {
   if (room.cresDone === rd) return; room.cresDone = rd; clearTimeout(room.cresT);
   const rows = [...room.players.values()].filter((q) => q.cs && q.cs.rd === rd).map((q) => ({ id: q.id, ...q.cs })); for (const g of room.csGone || []) if (g.rd === rd && !rows.some((r) => r.id === g.id)) rows.push({ ...g });
   const had = rows.length; if (!had) return;
-  for (const q of room.players.values()) if (q.jtm !== undefined && !q.spec && !rows.some((r) => r.id === q.id)) rows.push({ id: q.id, rd, name: String(q.name || '').slice(0, 24), tm: q.jtm & 3, ch: q.char | 0, sk: (q.skin | 0) & 15, k: q.jkl | 0, d: q.jdh | 0, lf: 0, bots: {}, ply: {}, dby: {}, out: 1, fin: 0 });   /* v778: a player who is still in the room but never sent his stats is listed too (no row = nobody knew where he was) */
+  for (const q of room.players.values()) if (q.jtm !== undefined && !q.spec && !rows.some((r) => r.id === q.id)) rows.push({ id: q.id, rd, name: String(q.name || '').slice(0, 24), tm: q.jtm & 3, ch: q.char | 0, sk: (q.skin | 0) & 15, k: q.jkl | 0, d: q.jdh | 0, lf: 0, bots: {}, ply: {}, dby: {}, out: q.jal ? 0 : 1, fin: 0 });   /* v778: a player who is still in the room but never sent his stats is listed too (no row = nobody knew where he was) */
   if (!rows.length) return;
   const T = {}; for (const r of rows) { const t = T[r.tm] = T[r.tm] || { tm: r.tm, k: 0, d: 0, out: 1 }; t.k += r.k; t.d += r.d; if (!r.out) t.out = 0; }
   const teams = Object.values(T).sort((a, b) => (a.out - b.out) || (b.k - a.k) || (a.d - b.d));   // alive teams first, then most kills, then fewest deaths
@@ -129,7 +129,7 @@ function evalWin(room, rd, timeUp) {
   const botsLive = !!(room.chost && room.chost.sim && room.chost.sim.bots && room.chost.sim.bots.some((q) => q.alive && !q.droid));   // v596: the last team standing wins only when every bot is dead too (it passed the mission with 12 bots still alive)
   if (all.size >= 2 && alive.size <= 1 && !botsLive) { if (room.cwinRd !== rd) { room.cwinRd = rd; bcast(room, { t: 'cwin', rd }); clearTimeout(room.cresT); room.cresT = setTimeout(() => buildRes(room, rd), 2500); } }
   if (inM.every((q) => q.cs && q.cs.rd === rd && q.cs.fin)) buildRes(room, rd);
-  else if (timeUp && room.cresRd !== rd) { room.cresRd = rd; clearTimeout(room.cresT); room.cresT = setTimeout(() => buildRes(room, rd), 3000); }
+  else if (timeUp && room.cresRd !== rd) { room.cresRd = rd; clearTimeout(room.cresT); room.cresT = setTimeout(() => buildRes(room, rd), room.cwinRd === rd ? 3000 : 20000); }   /* v807: time up (or one client finished first): WAIT up to 20 s for everybody who is still playing to report - a slower phone / laptop clock used to be listed as OUT after 3 s and lost the match although he was alive with more kills */
 }
 
 // room names typed by players ("room IKRMA", "Pakistan", "usa 1") -> one canonical key, so everybody who types the same name lands in the SAME room
