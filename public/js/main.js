@@ -1999,6 +1999,7 @@ class Race {
   // R: reload now, any time (also in the middle of shooting) when the magazine is not full and there is a spare one
   reload() {
     if (this.downed) return false;
+    { const cs = this.mission && this.mission.cs; if (cs && cs.using && cs.cancelUse) { cs.cancelUse('HEALING CANCELLED  -  the item is not used up'); return true; } }   /* v798: R (laptop) / the reload button cancels a heal that is running (first aid kit, bandage...) - nothing is used up */
     const w = this.weapon, W = w && WEAPONS[w]; if (!W || W.melee || W.grenade || (this.drive && !this.paxMode) || this.over || this.reloadT > 0 || this.healing()) return false;
     if (this.wallet.mag(w) >= this.wallet.cap(w) || this.wallet.reserve(w) <= 0) return false;
     this.reloadT = this.reloadTot = W.reload || 1.5; this.fireHeld = false; A.sfx.click(); this.updateAmmoHud(); return true;
