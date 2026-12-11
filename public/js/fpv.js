@@ -9,7 +9,7 @@ export const FPV = {
   ak:      { A: [0.131, 0.20], F: [0.131, 0.60], yaw: 0.12, roll: 0.18, relief: 0.32, sc: 1 },
   ak49:    { A: [0.131, 0.20], F: [0.131, 0.60], yaw: 0.12, roll: 0.18, relief: 0.32, sc: 1 },
   m4:      { A: [0.12, 0.10], F: [0.125, 0.56], yaw: 0.12, roll: 0.18, relief: 0.32, sc: 1 },
-  smg:     { A: [0.108, -0.03], F: [0.117, 0.067], yaw: 0.02, roll: 0, relief: 0.45, sc: 1 },
+  smg:     { A: [0.108, -0.03], F: [0.117, 0.067], yaw: 0.02, roll: 0, relief: 0.55, cut: 0.62, sc: 1 },
   shotgun: { A: [0.103, 0.15], F: [0.088, 0.72], yaw: 0.02, roll: 0, relief: 0.30, pv: [0.103, 0.15], x: 0.05, sc: 1 },
   pistol:  { A: [0.074, 0.0], F: [0.074, 0.16], yaw: 0.12, roll: 0.18, relief: 0.32, sc: 1 },
   revolver:{ A: [0.064, 0.0], F: [0.064, 0.22], yaw: 0.12, roll: 0.18, relief: 0.32, sc: 1 },
@@ -38,7 +38,8 @@ export class FpvView {
   }
   stripDot() { if (this._strip) return; const rm = []; this.g.traverse((o) => { if (o.name === 'ACOG') rm.push(o); }); if (rm.length) { rm.forEach((o) => o.parent && o.parent.remove(o)); this._strip = true; } }
   draw(renderer, w, h, kick = 0, sway = 0) {
-    if (!this.g) return; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.place(kick, sway);
+    if (!this.g) return; this.cam.aspect = w / h; { const nr = (FPV[this.k] && FPV[this.k].cut) || 0.01; if (this.cam.near !== nr) this.cam.near = nr; } this.cam.updateProjectionMatrix(); this.place(kick, sway);
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(this.scene, this.cam); renderer.autoClear = ac;
   }
 }
+
