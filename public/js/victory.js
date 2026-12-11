@@ -27,7 +27,7 @@ function statsTable(rows, winTm) {
     const bots = Object.values(r.bots || {}).reduce((a, b) => a + b, 0), ply = Object.values(r.ply || {}).reduce((a, b) => a + b, 0);
     const ws = new Set([...Object.keys(r.bots || {}), ...Object.keys(r.ply || {})]);
     const wl = [...ws].sort((a, b) => ((r.bots[b] || 0) + (r.ply[b] || 0)) - ((r.bots[a] || 0) + (r.ply[a] || 0))).map((w) => '<b>' + esc(w) + '</b> ' + (r.bots[w] ? r.bots[w] + ' bots' : '') + (r.bots[w] && r.ply[w] ? ' + ' : '') + (r.ply[w] ? r.ply[w] + ' players' : '')).join('<br>') || '<i>-</i>';
-    h += '<tr' + (r.tm === winTm ? ' class="w"' : '') + (r.me ? ' style="outline:1px solid #fff"' : '') + '><td>' + (i + 1) + '</td><td><span style="color:' + TCOL[r.tm & 3] + '">●</span> ' + esc(r.name) + '</td><td><b>' + r.k + '</b><br><small>' + bots + ' bots • ' + ply + ' players</small></td><td>' + r.d + '</td><td>' + (r.lf === undefined ? '-' : r.lf | 0) + '</td><td>' + wl + '</td><td>' + chips(r.dby, '×') + '</td></tr>';
+    h += '<tr' + (r.tm === winTm ? ' class="w"' : '') + (r.me ? ' style="outline:1px solid #fff"' : '') + '><td>' + (r.rk || i + 1) + '</td><td><span style="color:' + TCOL[r.tm & 3] + '">●</span> ' + esc(r.name) + '</td><td><b>' + r.k + '</b><br><small>' + bots + ' bots • ' + ply + ' players</small></td><td>' + r.d + '</td><td>' + (r.lf === undefined ? '-' : r.lf | 0) + '</td><td>' + wl + '</td><td>' + chips(r.dby, '×') + '</td></tr>';
   });
   return h + '</tbody></table>';
 }
@@ -50,10 +50,11 @@ export function closeVictory() {
 export function showVictory(m, myTm, onDone, opts) {
   closeVictory(); A.blockMenuMusic(true); try { A.hush(true); } catch (e) { /* noop */ }   /* v407: no game sound on the victory page */
   const teams = m.teams || [], wt = teams.find((t) => t.tm === m.win) || teams[0] || { n: 'TEAM', tm: 0, k: 0 };
-  const rows = (m.rows || []).map((r) => ({ ...r, bots: r.bots || {}, ply: r.ply || {}, dby: r.dby || {}, me: false })).sort((a, b) => b.k - a.k || a.d - b.d);
+  const rows = (m.rows || []).map((r) => ({ ...r, bots: r.bots || {}, ply: r.ply || {}, dby: r.dby || {}, me: m.me !== undefined && r.id === m.me })).sort((a, b) => (a.rk && b.rk ? a.rk - b.rk : 0) || b.k - a.k || a.d - b.d);   // v808: the server ranks everybody (last one standing first, then the most bots killed)
   const lost = !!m.lost || (m.win !== undefined && m.win !== null && myTm !== undefined && myTm !== null && myTm !== m.win);   // v417: my team lost: the DEFEAT page (my own team on the stage, sad moves, its own song)
   const mt = teams.find((t) => t.tm === myTm) || { n: 'YOUR TEAM', tm: myTm | 0, k: 0 }, lrows = rows.filter((r) => r.tm === mt.tm), lshow = lrows.length ? lrows : rows.filter((r) => r.me).slice(0, 1).concat(rows.slice(0, 1)).slice(0, 1);
   const wrows = rows.filter((r) => r.tm === wt.tm), title = lost ? String((lrows.length === 1 && lrows[0].name) || mt.n || 'YOUR TEAM') : String((wrows.length === 1 && wrows[0].name) || wt.n || 'PLAYER');   // v345: a lone winner (solo, or a team of one) is announced by his own NAME
+  const myRow = rows.find((r) => r.me);
   const el = document.createElement('div'); el.id = 'victory';
   el.innerHTML = '<style>#victory{position:fixed;inset:0;z-index:200;background:#07090d;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;user-select:none}'
     + '#victory canvas{position:absolute;inset:0;width:100%;height:100%}'
@@ -73,7 +74,7 @@ export function showVictory(m, myTm, onDone, opts) {
     + '#victory td{padding:6px;border-top:1px solid rgba(255,255,255,.1);vertical-align:top}'
     + '#victory tr.w td{background:rgba(217,58,58,.14)}#victory small{opacity:.7;font-weight:500}#victory td b{color:#ff6a5a}#victory td i{opacity:.4}'
     + '@media (max-height:540px){#victory .vh h1{font-size:clamp(22px,5.2vh,34px);letter-spacing:4px}#victory .vh h1:after{width:60px;height:3px;margin:5px auto 0}#victory .vh p{margin:3px 0 0;font-size:12px}#victory button{padding:8px 16px;font-size:11px;letter-spacing:2px}#victory .vb{gap:8px;bottom:calc(max(2px,env(safe-area-inset-bottom)) + 20px)!important}#victory .vc{font-size:9px;letter-spacing:2px}}'
-    + '</style><div class="vh"><h1>' + (lost ? (title.toUpperCase() === 'YOU' ? 'YOU LOST' : esc(title.toUpperCase()) + ' LOST') : (title.toUpperCase() === 'YOU' ? 'YOU WIN!' : esc(title.toUpperCase()) + ' WINS!')) + '</h1><p>' + (lost ? 'DEFEAT \u2022 ' + (mt.k | 0) + ' KILLS' + (wt && wt.tm !== mt.tm ? ' \u2022 ' + esc(String(wt.n || 'TEAM').toUpperCase()) + ' WON' : '') : (wt.tm === myTm ? 'VICTORY • ' : '') + wt.k + ' KILLS') + '</p></div>'
+    + '</style><div class="vh"><h1>' + (lost ? (title.toUpperCase() === 'YOU' ? 'YOU LOST' : esc(title.toUpperCase()) + ' LOST') : (title.toUpperCase() === 'YOU' ? 'YOU WIN!' : esc(title.toUpperCase()) + ' WINS!')) + '</h1><p>' + (lost ? 'DEFEAT \u2022 ' + (mt.k | 0) + ' KILLS' + (wt && wt.tm !== mt.tm ? ' \u2022 ' + esc(String(wt.n || 'TEAM').toUpperCase()) + ' WON' : '') : (wt.tm === myTm ? 'VICTORY • ' : '') + wt.k + ' KILLS') + (myRow && myRow.rk ? ' \u2022 YOUR RANK #' + myRow.rk + ' OF ' + rows.length : '') + '</p></div>'
     + '<div class="vp">' + statsTable(rows, wt.tm) + '</div>'
     + '<div class="vb"><button class="mm">MUTE MUSIC</button><button class="s">SHOW STATS</button><button class="sh">SHARE</button><button class="c">' + (opts && opts.back ? 'BACK TO ROOM' : 'CONTINUE') + '</button>' + (opts && opts.back ? '<button class="lv">LEAVE</button>' : '') + '</div><div class="vc">CREDITS: HARIS GAMES</div>';
   document.body.appendChild(el);

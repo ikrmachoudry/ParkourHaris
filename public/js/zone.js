@@ -6,7 +6,8 @@ import { CMB, rawH, riverX } from './combat.js';
 // v448: the first closing now starts after 200 s (was 420 s) and the red bombing circle lasts 58 s (was 115 s)
 // v440: the FIRST circle (circle 0) now covers the whole 600 x 600 m map (before it was a circle INSIDE the map square: players near the map corners / edge props took damage from minute 0). The first closing is gentle (r 270, a bit inside the map edge), then the same steps as before.
 // v734 (Dr. Ikrma): the wall moves SLOWLY like PUBG: the closing times are 80-90 % longer (180 / 125 / 105 / 90 / 80 s; were 100 / 70 / 60 / 50 / 45) and the wall moves at one steady speed (no fast middle part), so you can always outrun it
-const STEPS = [[200, 180, 246, 0.75], [60, 125, 170, 1.5], [45, 105, 105, 2.5], [35, 90, 62, 4], [25, 80, 38, 6]];
+/* v808 (Dr. Ikrma): a team-up match goes on until ONE player is left standing, so the wall does not stop at r 38: three more closings squeeze it down to 5 m (damage 8 / 12 / 18 per second outside) - the last opponents are forced to meet and fight. (A solo match ends after 15 min, before these steps start.) */
+const STEPS = [[200, 180, 246, 0.75], [60, 125, 170, 1.5], [45, 105, 105, 2.5], [35, 90, 62, 4], [25, 80, 38, 6], [20, 70, 20, 8], [15, 60, 10, 12], [10, 50, 5, 18]];
 export const BOMB_T = [330, 600], BOMB_LEN = 58, BOMB_R = 55;   // v251: the red BOMBING circle (independent of the blue one) shows up twice, 115 s each
 export const AIR_T = [200, 470, 740];                           // v251: an airdrop plane crosses the island at these match seconds
 export const AIR = { v: 62, back: 460, alt: 170, fall: 7 };   // airdrop plane speed (m/s), how far before the drop point it starts, the height it drops from, the crate's fall speed under its parachute
@@ -34,13 +35,13 @@ export function makeZone(seed) {
   for (let tr = 0; tr < 48 && !F; tr++) { const K2 = kinds[(k0 + Math.floor(tr / 6)) % kinds.length], q = K2[2](), j = K2[3], c = { x: q.x + (tr % 6 ? (rnd() * 2 - 1) * j : 0), z: q.z + (tr % 6 ? (rnd() * 2 - 1) * j : 0) }; if (okEnd(c)) F = c; }
   if (F) {
     for (let at = 0; at < 30 && !P; at++) {
-      const C = [null, null, null, null, null, F]; let cur = F, bad = false;
-      for (let i = 4; i >= 1; i--) {
+      const N = STEPS.length, C = new Array(N + 1).fill(null); C[N] = F; let cur = F, bad = false;
+      for (let i = N - 1; i >= 1; i--) {
         const slack = rr[i - 1] - rr[i], toC = Math.atan2(-cur.z, -cur.x), far = Math.hypot(cur.x, cur.z) > 40, ang = far && at < 24 ? toC + (rnd() * 2 - 1) * (at < 12 ? 1.0 : 0.5) : at < 29 ? rnd() * 6.2832 : toC, d = slack * (at === 29 ? 1 : 0.7 + 0.3 * rnd());
         cur = { x: cur.x + Math.cos(ang) * d, z: cur.z + Math.sin(ang) * d }; C[i] = cur;
       }
       if (Math.hypot(C[1].x, C[1].z) > maxC1 || bad) continue;
-      P = [{ x: 0, z: 0, r: R0 }]; for (let i = 1; i <= 5; i++) P.push({ x: C[i].x, z: C[i].z, r: rr[i - 1] });
+      P = [{ x: 0, z: 0, r: R0 }]; for (let i = 1; i <= N; i++) P.push({ x: C[i].x, z: C[i].z, r: rr[i - 1] });
     }
   }
   if (!P) for (let tr = 0; tr < 12; tr++) {   // fallback (no valid anchor): the old nearly-central chain

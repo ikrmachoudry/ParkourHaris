@@ -111,12 +111,15 @@ function buildRes(room, rd) {
   if (room.cresDone === rd) return; room.cresDone = rd; clearTimeout(room.cresT);
   const rows = [...room.players.values()].filter((q) => q.cs && q.cs.rd === rd).map((q) => ({ id: q.id, ...q.cs })); for (const g of room.csGone || []) if (g.rd === rd && !rows.some((r) => r.id === g.id)) rows.push({ ...g });
   const had = rows.length; if (!had) return;
-  for (const q of room.players.values()) if (q.jtm !== undefined && !q.spec && !rows.some((r) => r.id === q.id)) rows.push({ id: q.id, rd, name: String(q.name || '').slice(0, 24), tm: q.jtm & 3, ch: q.char | 0, sk: (q.skin | 0) & 15, k: q.jkl | 0, d: q.jdh | 0, lf: 0, bots: {}, ply: {}, dby: {}, out: q.jal ? 0 : 1, fin: 0 });   /* v778: a player who is still in the room but never sent his stats is listed too (no row = nobody knew where he was) */
+  for (const q of room.players.values()) if (q.jtm !== undefined && !q.spec && !rows.some((r) => r.id === q.id)) rows.push(q.csSnap && q.csSnap.rd === rd ? { id: q.id, ...q.csSnap } : { id: q.id, rd, name: String(q.name || '').slice(0, 24), tm: q.jtm & 3, ch: q.char | 0, sk: (q.skin | 0) & 15, k: q.jkl | 0, d: q.jdh | 0, lf: 0, bots: {}, ply: {}, dby: {}, out: q.jal ? 0 : 1, fin: 0 });   /* v808: a player who was knocked out early reported his stats once (csSnap): the table keeps his bots / kills */   /* v778: a player who is still in the room but never sent his stats is listed too (no row = nobody knew where he was) */
   if (!rows.length) return;
   const T = {}; for (const r of rows) { const t = T[r.tm] = T[r.tm] || { tm: r.tm, k: 0, d: 0, out: 1 }; t.k += r.k; t.d += r.d; if (!r.out) t.out = 0; }
   const teams = Object.values(T).sort((a, b) => (a.out - b.out) || (b.k - a.k) || (a.d - b.d));   // alive teams first, then most kills, then fewest deaths
   const noWin = teams.length === 1 && teams[0].out;   // v446: a lone team that was wiped out (everybody eliminated) has NOT won: it gets the DEFEAT page and song
-  rows.sort((a, b) => b.k - a.k || a.d - b.d);
+  /* v808 RANKS: #1 = the last one standing (the winning team's players first, most kills first), then EVERYBODY ELSE by the number of BOTS he killed (even if he was knocked out early), then total kills, then fewest deaths. Every row gets its rank (rk): each player sees his own rank on his own page. */
+  const botN = (r) => Object.values(r.bots || {}).reduce((u, v) => u + (v | 0), 0), winTm = noWin ? -1 : teams[0].tm;
+  rows.sort((a, b) => ((b.tm === winTm) - (a.tm === winTm)) || (a.tm === winTm ? (b.k - a.k || a.d - b.d) : (botN(b) - botN(a) || b.k - a.k || a.d - b.d)));
+  rows.forEach((r, i) => { r.rk = i + 1; });
   bcast(room, { t: 'cres', rd, win: noWin ? -1 : teams[0].tm, rows, teams: teams.map((t) => ({ tm: t.tm, k: t.k, d: t.d, n: String(((room.teams || [])[t.tm] || {}).name || ('TEAM ' + (t.tm + 1))).slice(0, 24) })) });
   for (const q of room.players.values()) { q.watch = 0; q.spec = false; q.vw = null; }   // v716
   room.phase = 'results'; room.hall = null; room.teams = (room.teams || []).filter((t) => t.ids.size); dropHost(room); bcast(room, lobbyMsg(room));   // v433: the match is over: the room is back in its lobby state (teams are kept) so the host can start the next one without making a new room
