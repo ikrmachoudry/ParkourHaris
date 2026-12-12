@@ -234,6 +234,8 @@ export const sfx = {
   dive() { play('swish', 0.7, rnd(0.8, 0.95)); },
   bounce() { play('bouncepad', 0.7, rnd(0.97, 1.03)); },
   pickup() { play('pickup', 0.8); },
+  /* v813: 'pick up sound is gone': the v744 page-turn alone is quiet (-26 dB mean, 0.5 s) and vanished under gunfire / music. Every item now plays the page-turn LOUDER plus the original chime on top, so a pick-up is always heard (if one sample is missing the other still plays) */
+  itemPick() { const a = play('shield_pk', 1.35, 1, 0, 0, 0, 0.04), b = play('pickup', 0.95, 1.08, 0.02, 0, 0, 0.04); return a || b; },
   shieldPick() { if (!play('shield_pk', 0.95)) play('pickup', 0.8); },   /* v743: steel shield: the 6th page-turn of the Pixabay 'Pickup_item' file */
   shieldEquip() { play('shield_eq', 0.9); },   /* v743: steel shield taken in the hand */
   loot() { if (!play(pick(['pk0', 'pk1', 'pk2']), 0.85, rnd(0.94, 1.08))) play('pickup', 0.6); },   /* v729: PUBG-style gear pick-up: a soft cloth rustle (CC0 foley), a different one each time */
