@@ -1309,19 +1309,19 @@ export class CombatSim {
   /* v457 INTELLIDROID: an AI soldier that is a TEAMMATE of one real team (3 real players: 2 + 1 + the droid = 2 v 2). Hard setting: tough (150 hp), better aim, faster reactions, frag grenades; it follows its human teammate, kills the regular bots AND the other team (never its own team) and the regular bots shoot at it too. Server only (shared match). */
   /* v829 AI SQUAD (Dr. Ikrma): n (1-4 = the size of the biggest human team) SCIENCE-DAAN bots that form ONE enemy team: they move together behind a leader, hunt the nearest living player, fight the normal bots (and the normal bots them), never each other. They are ordinary bots (b.sq = 1..n) so kills, loot, the bot count and the win rules all work; only their gear, toughness and aim follow sd (easy / hard / vhard): easy = AK + pistol, no armour, no grenades; hard = M4 + AK + SMG + a SNIPER, 150 hp, 2 frags; very hard = M4 + SNIPER + M4 + AK, 220 hp, 3 frags + a fire bottle, quick reactions, good aim. No respawn. */
   addSquad(n, sd = 'hard') {
-    n = Math.max(1, Math.min(4, n | 0 || 1)); if (!DIFFS[sd]) sd = 'hard'; if (sd === 'medium') sd = 'hard'; this.sqs = this.sqs || []; if (this.sqs.length) return;
+    n = Math.max(1, Math.min(8, n | 0 || 1)); if (!DIFFS[sd]) sd = 'hard'; if (sd === 'medium') sd = 'hard'; this.sqs = this.sqs || []; if (this.sqs.length) return;
     const roles = { easy: ['ak', 'pistol', 'ak', 'pistol'], hard: ['m4', 'ak', 'sniper', 'smg'], vhard: ['m4', 'sniper', 'm4', 'ak'] }[sd], hp = { easy: 100, hard: 150, vhard: 220 }[sd];
-    /* v834: the squad starts in the QUIETEST spot of the map (the most open ground: 60 random spawns tried, the one farthest from every bot wins). Before this it spawned on a random bot spawn, among the 36 VERY HARD bots, and was shot dead 1-2 s after the match started, before the player had even landed. */
-    let c = null, cd = -1; for (let k = 0; k < 60; k++) { const p = this.pick(this.L.spawns); let md = 1e9; for (const o of this.bots) { if (!o.alive || o.x > 9000) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < md) md = d; } const ec = Math.min(md, 400 - Math.max(Math.abs(p.x), Math.abs(p.z)) * 1.0 + 100); if (ec > cd) { cd = ec; c = p; } }
-    c = c || this.spawnPoint(null);
+    /* v834: each squad of up to 4 starts in the QUIETEST spot of the map (60 random spawns tried, the one farthest from every bot - and from the squad placed before it - wins). Before this it spawned on a random bot spawn, among the 36 VERY HARD bots, and was shot dead 1-2 s after the match started, before the player had even landed. v835: n = TWICE the players of the biggest human team (up to 8): groups of 4, each with its own leader. */
+    let c = null;
     for (let i = 0; i < n; i++) {
-      const b = this.newBot(this.bots.length); b.sq = i + 1; b.sqGrace = this.t + 90; b.sqd = sd; b.hp = hp; b.weapon = roles[i]; b.thw = sd !== 'easy'; b.gr = sd === 'vhard' ? 3 : sd === 'hard' ? 2 : 0; b.mo = sd === 'vhard' ? 1 : 0; b.nadeCd = 6 + i * 2; b.skin = false; b.x = c.x; b.z = c.z;
-      for (let k = 0; k < 14 && i; k++) { const a = this.R() * 6.283, r = 2 + this.R() * 3.5, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (!hitsSolid(this.L, x, z, 0.55) && cmbH(x, z) > -0.3) { b.x = x; b.z = z; break; } }
+      if (i % 4 === 0) { c = null; let cd = -1; for (let k = 0; k < 60; k++) { const p = this.pick(this.L.spawns); let md = 1e9; for (const o of this.bots) { if (!o.alive || o.x > 9000) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < md) md = d; } const ec = Math.min(md, 400 - Math.max(Math.abs(p.x), Math.abs(p.z)) * 1.0 + 100); if (ec > cd) { cd = ec; c = p; } } c = c || this.spawnPoint(null); }
+      const b = this.newBot(this.bots.length); b.sq = i + 1; b.sqg = (i / 4) | 0; b.sqGrace = this.t + 90; b.sqd = sd; b.hp = hp; b.weapon = roles[i % 4]; b.thw = sd !== 'easy'; b.gr = sd === 'vhard' ? 3 : sd === 'hard' ? 2 : 0; b.mo = sd === 'vhard' ? 1 : 0; b.nadeCd = 6 + (i % 4) * 2; b.skin = false; b.x = c.x; b.z = c.z;
+      for (let k = 0; k < 14 && i % 4; k++) { const a = this.R() * 6.283, r = 2 + this.R() * 3.5, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (!hitsSolid(this.L, x, z, 0.55) && cmbH(x, z) > -0.3) { b.x = x; b.z = z; break; } }
       this.bots.push(b); this.sqs.push(b);
     }
     this.droidBot = this.droidBot || this.sqs[0];
   }
-  sqLeader() { const S = this.sqs || []; for (let i = 0; i < S.length; i++) if (S[i].alive) return S[i]; return null; }
+  sqLeader(g) { const S = this.sqs || []; for (let i = 0; i < S.length; i++) if (S[i].alive && (S[i].sqg | 0) === (g | 0)) return S[i]; return null; }
   addDroid(tm) {
     const b = this.newBot(this.bots.length); b.droid = true; b.dtm = tm | 0; b.hp = 260; b.thw = true; b.gr = 2; b.mo = 0; b.weapon = 'ak'; b.nadeCd = 5; b.placed = false; b.x = b.z = 9999; this.bots.push(b);   /* waits off the map (not shot, not drawn) until its human teammate has landed */ this.droidBot = b; (this.droids = this.droids || []).push(b);   /* v507: one droid per team that asked for one */ this.ptm = this.ptm || {}; return b; }
   /* v653 YOU REVIVE THE INTELLIDROID: a dead droid (b.alive false) whose human teammate knelt beside it for 7 s gets up with 150 hp, an AK and one frag (the gold box with its old kit stays on the ground). Local sim: called directly; shared match: the server calls it for the 'cdrev' message. Returns true when it got up. */
@@ -1456,7 +1456,7 @@ export class CombatSim {
       if (b.droid && !b.placed) { b.speed = 0; continue; }
       if (!b.alive) { b.dieT += dt; b.respawn -= dt; if (b.respawn <= 0 && !this.noRespawn) { const w = b.weapon, p = this.respawnPoint(PL, zn, b); if (!p) { b.respawn = 1.2; continue; } Object.assign(b, this.newBot(b.id), { x: p.x, z: p.z, weapon: w }); this.events.push({ k: 'bot', id: b.id }); } continue; }
       if (b.flash > 0) b.flash -= dt; if (b.alert > 0) b.alert -= dt;
-      if (b.sq) { b.sqLed = this.sqLeader(); b.sqLd = b.sqLed && b.sqLed !== b ? Math.hypot(b.sqLed.x - b.x, b.sqLed.z - b.z) : 0; }   /* v829: the squad leader = the first living member */
+      if (b.sq) { b.sqLed = this.sqLeader(b.sqg); b.sqLd = b.sqLed && b.sqLed !== b ? Math.hypot(b.sqLed.x - b.x, b.sqLed.z - b.z) : 0; }   /* v829: the squad leader = the first living member */
       if (b.droid && this.droidRv(b, PL, dt)) continue;   /* v568 */
       if (b.cl) {   // on the stairs: walk the flight up (or down) along its line, the height follows
         const si = this.stairInfo(b.cl.B); if (!si) { b.cl = null; } else { b.cl.t += b.cl.dir * dt * 2.3 / Math.max(1, si.len); const t = Math.max(0, Math.min(1, b.cl.t));
