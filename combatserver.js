@@ -26,6 +26,7 @@ export class CombatHost {
       else if (e.k === 'airplane') out.push({ k: 'airplane', n: e.n, x: q2(e.x), z: q2(e.z), hd: [q2(e.hd[0]), q2(e.hd[1])] });
       else if (e.k === 'drev') { if (e.to !== undefined) this.sendTo(e.to, { t: 'jr', from: -777 }); }   /* v568: the INTELLIDROID revived him */
       else if (e.k === 'airland') out.push({ k: 'airland', n: e.n, x: q2(e.x), z: q2(e.z) });
+      else if (e.k === 'supply') out.push({ k: 'supply', x: q2(e.x), z: q2(e.z), by: Number.isInteger(e.by) ? e.by : -1 });   // v828
       else if (e.k === 'flare') out.push({ k: 'flare', x: q2(e.x), z: q2(e.z), by: Number.isInteger(e.by) ? e.by : -1 });   // v727: a flare was fired: every screen shows the red flare
     }
     if (out.length) this.bcast({ t: 'ce', e: out });
@@ -57,6 +58,7 @@ export class CombatHost {
   fire(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addFire(m.x, m.z, 3.4, 8, p.id); }
   /* v727 FLARE GUN: the player fired it where he stands (within 30 m of his real place); the server decides (inside the blue circle, at most 2 a match) and answers only him with cfr */
   flare(p, m) { const good = Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 30) && p.jal; const r = good ? this.sim.callFlare(m.x, m.z, p.id) : { ok: 0, why: 'YOU CANNOT FIRE A FLARE NOW' }; this.sendTo(p.id, { t: 'cfr', ok: r.ok ? 1 : 0, why: r.why || '' }); }
+  sup(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 30) && p.jal) this.sim.landSupply(m.x, m.z, p.id); }   // v828: a gunless player landed in an empty area: a care package next to him
   shield(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && Number.isFinite(+m.ang) && this.near(p, m.x, m.z, 60)) this.sim.addShield(m.x, m.z, +m.ang, +m.y); }   // v739
   smoke(p, m) { if (Number.isFinite(m.x) && Number.isFinite(m.z) && this.near(p, m.x, m.z, 60)) this.sim.addSmoke(m.x, m.z, 6.5, 15); }
 }

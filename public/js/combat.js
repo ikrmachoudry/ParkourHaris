@@ -1264,6 +1264,15 @@ export class CombatSim {
   }
   // v251: put an item on the ground anywhere (a dead bot's gold box, an airdrop): it vanishes after `life` seconds (0 = stays)
   /* v727 FLARE GUN (PUBG): a flare fired inside the blue circle calls a plane with a care package to that spot. At most 2 per match (the whole match, every player together), never two on top of each other. Returns { ok, why }. */
+  /* v828 EMPTY-AREA SUPPLY DROP (Dr. Ikrma): a player who comes down from the plane with NO gun, on ground where no weapon lies within 50 m (an open field that later becomes the last circle), gets a care package right next to him: a rifle, 2 boxes of its ammo, 2 medkits, a grenade. At most 2 per player per match; the client asks after landing (combatscene.js), the server decides. Returns 1 if a package was dropped. */
+  landSupply(x, z, by = 0) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !this.L) return 0;
+    const S = this._sup || (this._sup = {}); if ((S[by] | 0) >= 2) return 0;
+    for (const it of this.loot) if (it.alive && WEAPON_KINDS.includes(it.k) && (it.x - x) ** 2 + (it.z - z) ** 2 < 2500) return 0;
+    S[by] = (S[by] | 0) + 1; const n = (this._supN = (this._supN | 0) + 1), gun = ['m4', 'ak', 'ak49'][n % 3], am = AMMO_OF[gun], ks = [gun, am, am, 'med', 'med', 'grenade'];
+    ks.forEach((k, i) => { const a = i * 1.0472 + 0.4, ox = Math.cos(a) * 1.7, oz = Math.sin(a) * 1.7, ok = !hitsSolid(this.L, x + ox, z + oz, 0.2); this.addLootAt(k, x + (ok ? ox : 0), z + (ok ? oz : 0), { gold: 2, life: 600, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 90 } : k === 'ak49' ? { mag: 40, res: 120 } : 0 }); });
+    this.events.push({ k: 'supply', x, z, by }); return 1;
+  }
   callFlare(x, z, by) {
     if (!this.Z || !Number.isFinite(x) || !Number.isFinite(z)) return { ok: 0, why: 'NO PLANE CAN COME HERE' };
     if (this.flareN >= 2) return { ok: 0, why: 'THE PLANE HAS ALREADY BROUGHT 2 FLARE CARE PACKAGES THIS MATCH' };
