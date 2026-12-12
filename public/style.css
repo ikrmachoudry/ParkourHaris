@@ -2183,27 +2183,28 @@ body:has(#s-settings.active, #s-help.active, #pause:not(.hidden), #pset:not(.hid
 .in-done { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 3; padding: 7px 14px; border: 0; border-radius: 3px; background: #f5b800; color: #111; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .12em; }
 body.touch .in-wrap > input:focus ~ .in-done { display: block; }
 body.touch .in-wrap > input:focus { padding-right: 84px !important; }
-/* v830: AI SQUAD row - a card of its own: red line + red OFF badge when off, green buttons + green ON badge when on */
-.qsel { position: relative; padding: 6px 8px 8px !important; margin: 6px 0 !important; border-radius: 10px; background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.18); border-left: 4px solid #e5252a; gap: 5px !important; }
-.qsel[data-st="on"] { border-left-color: #2fd35c; border-color: rgba(47,211,92,.55); box-shadow: 0 0 12px rgba(47,211,92,.25); }
-.qsel span { display: flex !important; align-items: center; gap: 6px; font: 900 11px system-ui, sans-serif !important; letter-spacing: .12em !important; color: #fff !important; opacity: 1 !important; white-space: nowrap; }
-.qsel span em { font-style: normal; color: #ffd84f; }
-.qsel span u { text-decoration: none; opacity: .7; font-weight: 700; letter-spacing: .04em; }
-.qsel .qb { flex: none; margin-left: auto; padding: 2px 8px; border-radius: 999px; font: 900 11px system-ui, sans-serif; letter-spacing: .08em; background: #e5252a; color: #fff; }
-.qsel[data-st="on"] .qb { background: #22b24c; box-shadow: 0 0 8px rgba(47,211,92,.7); }
-#ui#ui#ui .dsel.qsel button { background: rgba(255,255,255,.08) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28) !important; color: #e8edf2 !important; min-height: 34px; font-weight: 900; }
-#ui#ui#ui .dsel.qsel button { white-space: nowrap; }
-#ui#ui#ui .dsel.qsel button:hover { box-shadow: inset 0 0 0 1px #fff !important; }
-#ui#ui#ui .dsel.qsel button[data-q="off"].on { background: rgba(229,37,42,.18) !important; color: #fff !important; box-shadow: inset 0 0 0 1px #e5252a, inset 0 -4px 0 #e5252a !important; }
-#ui#ui#ui .dsel.qsel button.on:not([data-q="off"]) { background: linear-gradient(180deg, #3fe06d, #1c9e43) !important; color: #05260f !important; box-shadow: inset 0 0 0 1px #b6ffcb, 0 0 12px rgba(47,211,92,.65) !important; }
-#ui #s-cmb .hl .dsel.qsel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#ui #s-cmb .hl .dsel.qsel span, #ui #s-lobby .dsel.qsel span { display: flex !important; }
+/* v832: AI SQUAD = ONE BIG SWITCH (red + striped when off, green + striped when on) and three level buttons that stay greyed out until it is on */
+.qsel { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; margin: 6px 0 !important; padding: 6px !important; border-radius: 12px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.18); }
+.qsel[data-st="on"] { border-color: rgba(47,211,92,.6); box-shadow: 0 0 14px rgba(47,211,92,.28); }
+#ui#ui#ui .qsel .qtog { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; text-align: left; width: 100%; min-height: 54px; padding: 8px 12px !important; border: 0; border-radius: 10px; cursor: pointer; clip-path: none !important; color: #fff !important; font-family: system-ui, sans-serif;
+  background: repeating-linear-gradient(135deg, rgba(0,0,0,.28) 0 10px, rgba(0,0,0,0) 10px 20px), linear-gradient(180deg, #e5383b, #8e1015) !important; box-shadow: inset 0 0 0 2px #ff7b7e, 0 3px 0 #5a0a0d !important; }
+#ui#ui#ui .qsel[data-st="on"] .qtog { background: repeating-linear-gradient(135deg, rgba(0,0,0,.22) 0 10px, rgba(0,0,0,0) 10px 20px), linear-gradient(180deg, #34d964, #11803a) !important; box-shadow: inset 0 0 0 2px #b9ffd0, 0 3px 0 #0a4a22, 0 0 16px rgba(47,211,92,.6) !important; }
+.qsel .qtog em { grid-row: 1; font: 900 clamp(15px, 2.9vh, 22px) / 1.05 system-ui, sans-serif; font-style: normal; letter-spacing: .14em; text-shadow: 0 2px 0 rgba(0,0,0,.45); white-space: nowrap; }
+.qsel .qtog u { grid-row: 2; text-decoration: none; font: 700 clamp(9px, 1.5vh, 11px) system-ui, sans-serif; letter-spacing: .06em; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qsel .qtog .qb { grid-row: 1 / 3; grid-column: 2; align-self: center; padding: 5px 12px 5px 30px; border-radius: 999px; position: relative; background: rgba(0,0,0,.45); font: 900 clamp(12px, 2.1vh, 15px) system-ui, sans-serif; letter-spacing: .08em; color: #fff; }
+.qsel .qtog .qb::before { content: ''; position: absolute; left: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.qsel[data-st="on"] .qtog .qb { padding: 5px 30px 5px 12px; }
+.qsel[data-st="on"] .qtog .qb::before { left: auto; right: 4px; }
+#ui#ui#ui .dsel.qsel button[data-q] { min-height: 36px; background: rgba(255,255,255,.1) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3) !important; color: #eef2f6 !important; font-weight: 900; white-space: nowrap; clip-path: none; transition: opacity .15s; }
+#ui#ui#ui .dsel.qsel button[data-q].lock { opacity: .32; filter: grayscale(1); cursor: not-allowed; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12) !important; }
+#ui#ui#ui .dsel.qsel button[data-q].on:not(.lock) { background: linear-gradient(180deg, #3fe06d, #1c9e43) !important; color: #05260f !important; box-shadow: inset 0 0 0 1px #b6ffcb, 0 0 12px rgba(47,211,92,.65) !important; }
+#ui#ui#ui .dsel.qsel button[data-q]:not(.lock):hover { box-shadow: inset 0 0 0 2px #fff !important; }
 #lobby-qnote { padding: 5px 8px; border-radius: 8px; border-left: 4px solid #2fd35c; background: rgba(0,0,0,.4); color: #8dffac; }
 @media (max-height: 460px) {
-  .qsel { padding: 3px 6px 4px !important; margin: 2px 0 !important; gap: 3px !important; }
-  .qsel span { font-size: 9px !important; } .qsel .qb { padding: 1px 6px; font-size: 9px; }
-  #ui#ui#ui .dsel.qsel button { min-height: 26px; padding: 2px 1px !important; font-size: 9px !important; white-space: nowrap; letter-spacing: 0; }
-  .qsel span { overflow: hidden; } .qsel span u { display: none; }
+  .qsel { gap: 3px !important; margin: 2px 0 !important; padding: 3px !important; }
+  #ui#ui#ui .qsel .qtog { min-height: 34px; padding: 3px 8px !important; }
+  .qsel .qtog em { font-size: 13px; } .qsel .qtog u { display: none; } .qsel .qtog .qb { font-size: 11px; padding: 3px 8px 3px 24px; } .qsel[data-st="on"] .qtog .qb { padding: 3px 24px 3px 8px; } .qsel .qtog .qb::before { width: 14px; height: 14px; margin-top: -7px; }
+  #ui#ui#ui .dsel.qsel button[data-q] { min-height: 24px; padding: 2px 1px !important; font-size: 9px !important; letter-spacing: 0; }
 }
 /* v831: the lobby order is MODE -> MAP -> options -> START (the map card used to sit above the modes) */
 #ui #s-cmb .hl-step { font: 900 clamp(8px, 1.5vh, 10px) var(--ui, system-ui, sans-serif); letter-spacing: .2em; color: #ffd84f; opacity: .9; margin: 2px 0 -2px; }
