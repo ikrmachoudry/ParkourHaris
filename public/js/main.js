@@ -493,7 +493,7 @@ class Race {
     const idx = players.findIndex((p) => p.id === localId);
     this.slot = Math.max(0, idx);
     const me = players[this.slot] || { name: 'Player', char: 0 };
-    this.me = { body: newBody(), model: makeActor(me.char, me.zom, me.skin), name: me.name, char: me.char, skin: me.skin };
+    this.me = { body: newBody(), model: makeActor(me.char, me.zom, me.skin), name: me.name, char: me.char, skin: me.skin };   A.voiceFem.me = (me.skin | 0) === 10;   /* v823 */
     scene.add(this.me.model.group); this.me.model.group.rotation.order = 'YXZ';
     this.me.tag = null; if (!NO_TEXT) { this.me.tag = makeNameTag(me.name, CHARACTERS[me.char].color); this.me.tag.position.set(0, this.me.model.height + 0.7, 0); this.me.model.group.add(this.me.tag); }
     players.forEach((p, i) => { if (p.id !== localId) this.remotes.set(p.id, new Remote(p, scene)); });

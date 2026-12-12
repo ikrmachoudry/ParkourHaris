@@ -1225,7 +1225,7 @@ export class CombatScene {
   // v292: knocked down or killed inside a car / jeep / Civic: you are thrown out beside it (the others see you lying there, and the car coasts to a stop) - before this you stayed seated, hidden inside the car
   ejectCar() { const R = this.R, c = R.drive; if (!c) return; const pax = R.paxMode, sp = Math.abs(c.st.speed || 0); try { R.toggleCar(true); } catch (e) { console.warn(e); } if (!pax && sp > 1 && R.rolling && !R.rolling.includes(c)) { c.st.driver = -1; c.st.parked = false; R.rolling.push(c); } if (R.drive === c) { R.drive = null; R.paxMode = false; document.body.classList.remove('driving'); } }
   goDown() {
-    this.ejectCar(); const R = this.R, T = R.jangTeam; this.down = true; this.downT = 40; this.hp = 1; R.me.body.stun = 0; R.fireHeld = false; R.aiming = false; R.prone = true; R.crouch = false; R.weapon = null; R.telescope = false; this.using = null;   /* v396: knocked down = crawl on the knees (move keys only) to a teammate */ A.voice.death(0.6);
+    this.ejectCar(); const R = this.R, T = R.jangTeam; this.down = true; this.downT = 40; this.hp = 1; R.me.body.stun = 0; R.fireHeld = false; R.aiming = false; R.prone = true; R.crouch = false; R.weapon = null; R.telescope = false; this.using = null;   /* v396: knocked down = crawl on the knees (move keys only) to a teammate */ A.voice.death(0.6, this.isFem());
     if (this.ov) { this.ov.style.display = 'grid'; } R.toast && R.toast('YOU ARE DOWN - a teammate can revive you', 4);
   }
   getUp(hp) { this.down = false; this.downT = 0; this.hp = hp; this.R.me.body.stun = 0; this.R.prone = false; if (this.ov) this.ov.style.display = 'none'; this.R.toast && this.R.toast('YOU WERE REVIVED', 3); }
