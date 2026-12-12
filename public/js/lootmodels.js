@@ -149,3 +149,29 @@ export function sc4Model(icon) {
   g.scale.setScalar(icon ? 4.2 : 3.0); if (icon) g.rotation.set(0, 0.5, 0.22); else g.position.y = 0.09;
   return g;
 }
+
+/* v814 ENERGY DRINK CAN (PUBG's third boost item: +40 boost, 4 s), made in code: a blue aluminium can with a white band, a yellow lightning bolt printed on a canvas wrap, a silver top rim with a ring pull and a silver base. Standing upright, bottom at y = 0; about 0.13 m tall like a real can. */
+let _drinkTex = null;
+function drinkTex() {
+  if (_drinkTex) return _drinkTex;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#0a3a96'); g.addColorStop(1, '#1d7cff'); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+  x.fillStyle = '#ffffff'; x.fillRect(0, 14, 256, 7); x.fillRect(0, 107, 256, 7);
+  for (const cx of [64, 192]) {   /* the wrap repeats once round the can: a bolt on each half so it is seen from every side */
+    x.fillStyle = '#ffd400'; x.beginPath(); x.moveTo(cx + 10, 22); x.lineTo(cx - 20, 68); x.lineTo(cx - 3, 68); x.lineTo(cx - 12, 106); x.lineTo(cx + 22, 56); x.lineTo(cx + 3, 56); x.closePath(); x.fill();
+    x.lineWidth = 3; x.strokeStyle = '#7a5a00'; x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; _drinkTex = t; return t;
+}
+export function drinkModel(icon) {
+  const g = new THREE.Group(), H = 0.13, R = 0.033;
+  const sil = new THREE.MeshStandardMaterial({ color: '#d6dae0', metalness: 0.85, roughness: 0.3 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H * 0.84, 28, 1, true), new THREE.MeshStandardMaterial({ map: drinkTex(), metalness: 0.55, roughness: 0.38 })); body.position.y = H * 0.5; g.add(body);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.8, R, H * 0.08, 28), sil); top.position.y = H * 0.5 + H * 0.46; g.add(top);   /* shoulder */
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.8, R * 0.8, H * 0.02, 28), sil); lid.position.y = H * 0.5 + H * 0.51; g.add(lid);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.8, R * 0.07, 8, 28), sil); rim.rotation.x = Math.PI / 2; rim.position.y = H * 0.5 + H * 0.52; g.add(rim);
+  const pull = new THREE.Mesh(new THREE.TorusGeometry(R * 0.22, R * 0.05, 6, 14), sil); pull.rotation.x = Math.PI / 2; pull.position.set(R * 0.2, H * 0.5 + H * 0.53, 0); g.add(pull);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.8, H * 0.08, 28), sil); base.position.y = H * 0.04; g.add(base);
+  g.scale.setScalar(icon ? 7 : 3.2); if (icon) { g.position.y = -0.45; g.rotation.set(0.12, -0.5, 0.18); }
+  return g;
+}

@@ -2126,3 +2126,51 @@ body.fpv #fpv-dot { display: block; }
 /* v812: a button the player REMOVED in customise: gone in the match, dimmed + red dashed in the editor so it can be restored */
 body:not(.btn-edit) .lay-off { display: none !important; }
 body.btn-edit .lay-off { opacity: .35 !important; outline: 2px dashed #ef4444 !important; }
+
+/* ===== v814 PHONE CONTROLS (PUBG layout) ===== */
+/* health bar: wider, thicker, green -> yellow -> red (the colour is set by the game from the health); the yellow boost bar stays under it */
+body.touch #c-hp { width: min(46vw, 440px) !important; font-size: 12px !important; }
+body.touch #c-hp > div:nth-child(2) { height: 13px !important; border-radius: 7px !important; border-color: rgba(255,255,255,.7) !important; background: rgba(0,0,0,.55) !important; }
+body.touch #c-hp .cp-b { border-radius: 6px; }
+body.touch #c-hp .cp-bs > div { height: 6px !important; }
+/* the bar of guns: [+ medic] [gun] [gun] [grenade] */
+body.touch #c-slots.t { bottom: 62px; gap: 6px; align-items: flex-end; }
+body.touch #c-slots.t button { min-width: 0; height: auto; box-sizing: border-box; }
+body.touch #c-slots.t button.gun { width: clamp(72px, 11vw, 108px); min-height: 48px; margin-top: 24px; padding: 3px 4px 2px; overflow: visible; }
+body.touch #c-slots.t button.gun img { width: 100%; max-width: 92px; height: 24px; margin-top: 1px; }
+body.touch #c-slots.t button.gun b { font-size: 10px; letter-spacing: .3px; }
+body.touch #c-slots.t button.gun.empty { opacity: .3; }
+body.touch #c-slots.t .fm { position: absolute; left: -1px; right: -1px; top: -24px; height: 21px; line-height: 19px; border-radius: 7px; border: 1.5px solid rgba(255,255,255,.55); background: rgba(10,12,14,.72); color: #fff; font: 900 10px/19px system-ui, sans-serif; letter-spacing: .4px; text-align: center; white-space: nowrap; touch-action: manipulation; }
+body.touch #c-slots.t .fm.auto { color: #ffd23a; border-color: #ffd23a; }
+body.touch #c-slots.t .fm.lock { opacity: .6; }
+body.touch #c-slots.t button.rnd { width: clamp(38px, 5.6vw, 54px); height: clamp(38px, 5.6vw, 54px); min-height: 0; border-radius: 50%; padding: 0; border: 2.5px solid rgba(255,255,255,.85); background: rgba(10,12,14,.6); position: relative; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }
+body.touch #c-slots.t button.rnd img { width: 70%; height: 70%; object-fit: contain; margin: 0; }
+body.touch #c-slots.t button.rnd svg { width: 62%; height: 62%; pointer-events: none; }
+body.touch #c-slots.t button.rnd > i { position: absolute; right: -5px; top: -5px; min-width: 18px; height: 18px; line-height: 18px; border-radius: 9px; padding: 0 3px; background: #f5b301; color: #111; font: 900 11px/18px system-ui, sans-serif; text-align: center; font-style: normal; }
+body.touch #c-slots.t button.rnd.none { opacity: .45; }
+body.touch #c-slots.t button.rnd.sel, body.touch #c-slots.t button.rnd.use { border-color: #f5b301; background: rgba(245,179,1,.3); }
+body.touch #c-slots.t button.rnd.med { border-color: #6fe39a; }
+body.touch #c-slots.t button.rnd.med svg path { fill: #6fe39a; }
+body.touch #c-slots.t button.rnd.use svg path { fill: #fff; }
+/* the pop-up pages (hold the + or the grenade button) */
+#c-page { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; overflow-y: auto; position: fixed; z-index: 62; width: min(400px, 62vw); padding: 6px; border-radius: 12px; background: rgba(12,14,18,.94); border: 2px solid rgba(255,255,255,.5); box-shadow: 0 6px 22px rgba(0,0,0,.6); color: #fff; font-family: system-ui, sans-serif; touch-action: manipulation; }
+#c-page h5 { grid-column: 1 / 3; margin: 2px 4px 4px; font: 900 11px system-ui; letter-spacing: 1.4px; color: #f5b301; }
+#c-page button { display: grid; grid-template-columns: 34px 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; width: 100%; min-height: 46px; margin: 2px 0; padding: 3px 6px 3px 3px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; text-align: left; }
+#c-page button i { grid-row: 1 / 3; width: 34px; height: 36px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; }
+#c-page button i img { max-width: 34px; max-height: 36px; object-fit: contain; pointer-events: none; }
+#c-page button b { font: 900 11px system-ui; white-space: nowrap; letter-spacing: .4px; align-self: end; }
+#c-page button small { font: 600 9px system-ui; white-space: nowrap; color: #b9c2cc; align-self: start; }
+#c-page button em { grid-row: 1 / 3; grid-column: 3; font: 900 15px system-ui; font-style: normal; color: #6fe39a; }
+#c-page button.off { opacity: .38; }
+#c-page button.off em { color: #ff7a7a; }
+/* the SPRINT button above the move stick: drag the stick up onto it and let go = sprint lock */
+body.touch.jang-mode #joy-lock { display: flex !important; width: 48px; height: 48px; margin-left: -24px; top: -62px; flex-direction: column; gap: 0; background: rgba(10,12,14,.55); border: 2.5px solid rgba(255,255,255,.8); }
+body.touch.jang-mode #joy-lock svg { width: 26px; height: 26px; }
+body.touch.jang-mode #joy-lock::after { content: 'SPRINT'; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 1px; font: 900 8px/1 system-ui, sans-serif; letter-spacing: .5px; color: #fff; text-shadow: 0 1px 2px #000; }
+body.touch.jang-mode #joy.arm #joy-lock, body.touch.jang-mode #joy.locked #joy-lock { background: #f5b301; border-color: #fff; }
+body.touch.jang-mode #joy.locked #joy-lock svg { fill: #111; }
+body.touch.jang-mode #joy-lock { visibility: hidden; }
+body.touch.jang-mode.jang-fight #joy-lock { visibility: visible; }
+/* no separate FIRE MODE button on a phone any more: every gun slot has its own chip */
+html body.touch.jang-mode #a-fmode, html body.touch.jang-mode.btn-edit #a-fmode { display: none !important; }
+body:has(#s-settings.active, #s-help.active, #pause:not(.hidden), #pset:not(.hidden), #victory, #prehall) #c-page, body.btn-edit #c-page, body.set-open #c-page { display: none !important; }

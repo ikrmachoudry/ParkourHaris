@@ -1111,7 +1111,7 @@ export function findPath(L, ax, az, bx, bz) {
 /* v604 PUBG FRAG GRENADE (patch notes, Update 14): lethal damage within 3.5 m, moderate 3.5-8.5 m, light 8.5-10 m. 100 = a full-health player dies; a vest takes 40% off, a helmet does nothing, prone takes 20% less. */
 export const FRAG_REACH = 10;
 export const fragDmg = (d) => (d <= 3.5 ? 100 : d <= 8.5 ? 60 - 40 * (d - 3.5) / 5 : d <= 10 ? 20 - 12 * (d - 8.5) / 1.5 : 0);
-export const LOOT_KINDS = ['pistol', 'pistol', 'revolver', 'revolver', 'smg', 'smg', 'ak', 'ak', 'ak49', 'm4', 'm4', 'shotgun', 'shotgun', 'sniper', 'vest', 'vest', 'helmet', 'helmet', 'grenade', 'grenade', 'grenade', 'ammo', 'ammo', 'ammo', 'ammo', 'ammo', 'med', 'med', 'med', 'inject', 'inject', 'inject', 'inject', 'pills', 'pills', 'pills', 'smoke', 'shield', 'molotov', 'scope', 'scope', 'sscope', 'sscope', 'sscope'];   /* v543: scope loot 3 -> 5 of the table (+67%) */
+export const LOOT_KINDS = ['pistol', 'pistol', 'revolver', 'revolver', 'smg', 'smg', 'ak', 'ak', 'ak49', 'm4', 'm4', 'shotgun', 'shotgun', 'sniper', 'vest', 'vest', 'helmet', 'helmet', 'grenade', 'grenade', 'grenade', 'ammo', 'ammo', 'ammo', 'ammo', 'ammo', 'med', 'med', 'med', 'inject', 'inject', 'inject', 'drink', 'pills', 'pills', 'drink', 'smoke', 'shield', 'molotov', 'scope', 'scope', 'sscope', 'sscope', 'sscope'];   /* v543: scope loot 3 -> 5 of the table (+67%) */
 export const WEAPON_KINDS = ['smg', 'ak', 'm4', 'ak49', 'shotgun', 'sniper', 'revolver', 'pistol', 'ak', 'm4', 'smg', 'ammo', 'ammo', 'med'];
 /* v694 AMMO BY CALIBER + SILENCERS BY CLASS (PUBG): a box fits only the guns that shoot it, a silencer only its class of gun (the shotgun has none) */
 export const AMMO_OF = { pistol: 'am9', smg: 'am9', revolver: 'am762', ak: 'am762', ak49: 'am762', m4: 'am556', shotgun: 'am12', sniper: 'am300' };
@@ -1128,7 +1128,7 @@ const silByPos = (x, z) => { const h = posH(x, z, 0x2b6e1a53) % 100; return h < 
 export const HOT = (GOJRA && VILLAGE_ON) ? [{ x: 0, z: 0, r: 95 }, { x: -286, z: -263, r: 85 }] : [];
 export const hotAt = (x, z) => { for (const h of HOT) if ((x - h.x) * (x - h.x) + (z - h.z) * (z - h.z) < h.r * h.r) return true; return false; };
 const HOT_UP = ['m4', 'ak49', 'sniper', 'vest', 'helmet', 'helmet', 'vest', 'sscope', 'sc4', 'extm', 'comp', 'grip', 'stock', 'ak', 'smg', 'm4'];
-const HOT_COMMON = new Set(['am9', 'am762', 'am556', 'am12', 'am300', 'ammo', 'med', 'pills', 'inject', 'grenade', 'smoke', 'shield', 'pistol', 'revolver']);
+const HOT_COMMON = new Set(['am9', 'am762', 'am556', 'am12', 'am300', 'ammo', 'med', 'pills', 'drink', 'inject', 'grenade', 'smoke', 'shield', 'pistol', 'revolver']);
 export const LOOT_COUNT = 220, LOOT_RESPAWN = 22;   /* v629: twice the items (was 110) and every building gets some: see seedLoot() */
 const LOOT_FAR = { vest: 45, helmet: 45, sniper: 70, ak49: 45, sscope: 35, scope: 35, molotov: 35 };   /* v629: the same RARE item is never closer than this (m) to another one of its kind; everything else keeps at least 12 m from its own kind */
 

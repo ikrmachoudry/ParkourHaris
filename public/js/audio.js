@@ -243,7 +243,7 @@ export const sfx = {
   zoneZap() { if (!play('zlaser', 0.95, 1)) { tone('sawtooth', 1400, 180, 0.5, 0.18); } },   /* v732: the laser zap when you cross into the blue circle (audio/zlaser.mp3, supplied by the owner); a synth zap if it has not loaded */   /* v729: an item dropped on the floor: a short soft thud */
   swing(bat = false) { if (bat ? !play(bank.u_woosh ? 'u_woosh' : 'whoosh', 0.8, rnd(0.92, 1.0), 0.04) : !play(bank.u_woosh ? 'u_woosh' : 'swish', 0.55, rnd(1.2, 1.35))) { noise(0.24, 0.3, 'bandpass', 500, 2800, 0, 1.2); } },
   cash() { play('cash', 0.8); },
-  empty() { play('noammo', 0.6); },
+  empty() { play('noammo', 1.0, 1, 0, 0, 0, 0.03) || play('ui_click', 0.9, 1.4); },   /* v814: the dry-fire click was only 0.6 (dropped in a busy fight) and could be missing: now full volume with a click as the fallback */
   rshot(vol = 1, ak = false) { const n = performance.now(); if (ak) { const gap = n - (sfx._rakAt || 0); sfx._rakAt = n; return playRemote(gap > 320 ? 'u_ak2' : 'u_ak1', 0.85 * vol, rnd(0.97, 1.05)); } return playRemote('u_pistol', 0.8 * vol, rnd(0.97, 1.04)); },   // somebody else's shot (multiplayer)
   shot(pan = 0, vol = 1) { if (play('u_pistol', 0.8 * vol, rnd(0.97, 1.04), 0, pan, 0, 0.25)) return; if (gun('pistol', 'pbody', 0.85 * vol, 0.7, 0.56, 700, 0.95, 0.5)) return; noise(0.09, 0.4, 'highpass', 2500, 900); },
   /* v687 SUPPRESSED shot: the same recording but dull (lowpass), low and quiet, plus a soft 'pfft' of escaping gas; cls 0 = pistol-type, 1 = rifle, 2 = sniper. vol already includes the distance. */
