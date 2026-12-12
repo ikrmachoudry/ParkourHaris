@@ -10,6 +10,7 @@ export const cmbInside = (x, z) => Math.abs(x - CMB.x) < CMB.half + 14 && Math.a
 const H = CMB.half;
 import { makeZone, zoneAt, airPoint, airLand, AIR } from './zone.js';
 import { GOJRA } from './mapid.js';
+import { SCRAP_ON, scrapSolids, scrapLootSpots } from './scrap.js';   // v822: the scrap yard (Gojra)
 import { YARD_ON, yardSolids, yardLootSpots, yardRuinSpots } from './yard.js';   // v731: the container yard (Gojra)
 import { VILLAGE_ON, VIL_HALF, VIL, POND, pondDrop, inPond, buildVillageHouses, villageSolids, makeAnimals, stepAnimals, separateAnimals, ANIMAL } from './village.js';   /* v696: the village (own files: village.js + villagedraw.js + villageanimals.js) */
 import { GJ, makeStreet, makeRuins } from './gojra.js';   /* v633: the Gojra map's data (roads, park, trees, lots, signs); only used when GOJRA */
@@ -842,6 +843,7 @@ function build() {
       let vtI = 0; for (const [x, z, sc, pine] of VIL.trees) { if ((vtI++ % 5) === 4) continue; const gy = cmbH(x, z); trees.push({ x, z, s: sc, pine, y: gy, r: ((x * 7 + z * 13) % 6.28 + 6.28) % 6.28 }); const hw = 0.3 + 0.13 * sc; addS({ x0: x - hw, z0: z - hw, x1: x + hw, z1: z + hw, y0: gy - 0.6, y1: gy + 7, k: 'tree' }); }
       villageSolids((x0, z0, x1, z1, y0, y1, vault, k) => addS({ x0, z0, x1, z1, y0, y1, k: k || 'prop', vault: vault ? 1 : 0 }), cmbH);
     }
+    if (SCRAP_ON) scrapSolids((x0, z0, x1, z1, y0, y1, vault, k) => addS({ x0, z0, x1, z1, y0, y1, k: k || 'prop', vault: vault ? 1 : 0 }), cmbH);   /* v822 THE SCRAP YARD (scrap.js) */
     if (YARD_ON) yardSolids((x0, z0, x1, z1, y0, y1, vault, k) => addS({ x0, z0, x1, z1, y0, y1, k: k || 'prop', vault: vault ? 1 : 0 }), cmbH);   /* v731 THE CONTAINER YARD (own file yard.js): containers, ramps, warehouse, scaffolds, barriers as collision boxes */
     const PK = GJ.park; for (let i = 0; i < 0; i++) { const a = i * 0.3927 + 0.2, bx = PK.x + Math.cos(a) * PK.rx * 0.72, bz = PK.z + Math.sin(a) * PK.rz * 0.72, al = Math.abs(Math.cos(a)) > 0.7, it = { x: bx, z: bz, y: cmbH(bx, bz), w: al ? 0.5 : 1.8, d: al ? 1.8 : 0.5, h: 0.9, c: '#6a4a30', k: 'bench' }; props.push(it); addS({ x0: it.x - it.w / 2, z0: it.z - it.d / 2, x1: it.x + it.w / 2, z1: it.z + it.d / 2, y0: it.y, y1: it.y + 0.9, k: 'prop' }); }
   }
@@ -911,7 +913,8 @@ function build() {
     { const mq = GJ_INFO.mosque; if (mq) for (const [fx, fz] of [[0.28, -0.22], [-0.28, -0.22], [0.28, 0.1], [0, -0.3]]) { const x = mq.x + mq.w * fx, z = mq.z + mq.d * fz; if (open(x, z, 0.7)) { spots.push({ x, z, force: 'shield' }); break; } } }
     if (VILLAGE_ON) { const hs = VIL.houses.filter((h) => h.w > 4 && h.d > 4); let got = 0; for (const h of [hs[1], hs[Math.floor(hs.length * 0.6)], hs[hs.length - 2], hs[3]]) { if (!h || got >= 2) continue; for (const [ox, oz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2], [1.6, 1.2], [-1.6, -1.2]]) { const x = h.x + ox, z = h.z + oz; if (open(x, z, 0.7) && !spots.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 2)) { spots.push({ x, z, force: 'shield' }); got++; break; } } } }
   }
-  if (YARD_ON) for (const sp of yardLootSpots(cmbH)) spots.push(sp);   /* v731: the rifle / armor / scope inside the open containers + the warehouse: fixed items (forced spots, like the tall tower's sniper) */
+  if (YARD_ON) for (const sp of yardLootSpots(cmbH)) spots.push(sp);
+  if (SCRAP_ON) for (const sp of scrapLootSpots(cmbH)) spots.push(sp);   /* v822: the scrap yard's fixed finds */   /* v731: the rifle / armor / scope inside the open containers + the warehouse: fixed items (forced spots, like the tall tower's sniper) */
   const spawns = []; for (let tries = 0; spawns.length < 26 && tries < 6000; tries++) { const x = (R() * 2 - 1) * (H - 30), z = (R() * 2 - 1) * (H - 30); if (!open(x, z, 2.2) || cmbH(x, z) < 0.5 || spawns.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < 3600)) continue; spawns.push({ x, z }); }
   // the navigation grid for the bots: 2 m cells, free when nothing solid is within 0.5 m (built the first time a match needs it)
   /* v329: ZIP LINE from the end of the 'us' tower ledge down to the Sada Ghar (clinic) roof */
