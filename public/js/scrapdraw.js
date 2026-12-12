@@ -1,6 +1,6 @@
 /* v822 THE SCRAP YARD: everything that is DRAWN of it (scrap.js has the layout and the collision). Static: everything goes into the map's merged batches B. Remove: scrap.js SCRAP_ON = false. */
 import * as THREE from 'three';
-import { SCRAP, PARTS, HANGAR, WHITE, HUTS, HUT_STAIR, SHED, CRANE, JET, CONTAINERS, DUMPSTERS, TANK, BARRELS, TYRES, CARS, CUBES, POLES } from './scrap.js';
+import { SCRAP, PARTS, HANGAR, WHITE, HUTS, HUT_STAIR, SHED, CRANE, JET, CONTAINERS, DUMPSTERS, TANK, BARRELS, TYRES, CARS, CUBES, POLES, DOCK, DOCK_TOP, SPARE_CRATES, PLATES, PIPES, CABINETS } from './scrap.js';
 
 const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
 const _Y = new THREE.Vector3(0, 1, 0);
@@ -123,8 +123,8 @@ export function drawScrap(B, group, cmbH) {
   }
 
   // ---------------------------------------------------------------- shipping containers (green / rust / blue; corrugated ribs; door end)
-  for (const [u, v, ax, c, tier] of CONTAINERS) {
-    const l = 6.1, w = 2.44, h = 2.6, [x, z] = W(u, v), y0 = gy + (tier - 1) * h, dark = shade(c, 0.62), hl = l / 2, hw = w / 2;
+  for (const [u, v, ax, c] of CONTAINERS) {
+    const l = 6.1, w = 2.44, h = 2.6, [x, z] = W(u, v), y0 = gy, dark = shade(c, 0.62), hl = l / 2, hw = w / 2;
     const cb = (m, l0, l1, t0, t1, ya, yb, cc, j = 0.02) => ax === 'x' ? box(m, x + l0, ya, z + t0, x + l1, yb, z + t1, cc, j) : box(m, x + t0, ya, z + l0, x + t1, yb, z + l1, cc, j);
     const n = Math.floor(l / 0.46); for (let i = 0; i < n; i++) { const q = -hl + 0.3 + i * (l - 0.6) / (n - 1); for (const s of [-1, 1]) cb('pmetal', q - 0.07, q + 0.07, s < 0 ? -hw - 0.045 : hw - 0.005, s < 0 ? -hw + 0.005 : hw + 0.045, y0 + 0.18, y0 + h - 0.18, dark, 0.02); }
     for (const sl of [-1, 1]) for (const st of [-1, 1]) cb('pmetal', sl > 0 ? hl - 0.17 : -hl, sl > 0 ? hl : -hl + 0.17, st > 0 ? hw - 0.17 : -hw, st > 0 ? hw : -hw + 0.17, y0, y0 + h, dark, 0.02);
@@ -141,16 +141,26 @@ export function drawScrap(B, group, cmbH) {
     for (const s of [-1, 1]) box('trim', x + s * 1.3 - 0.2, gy, z - 0.5, x + s * 1.3 + 0.2, gy + 0.35, z + 0.5, '#444', 0.01); }
   // barrels
   for (const [u, v, c] of BARRELS) { const [x, z] = W(u, v), g = new THREE.CylinderGeometry(0.29, 0.29, 0.9, 12); g.translate(x, gy + 0.45, z); slab('pmetal', g, c, 0.05); for (const y of [0.3, 0.6]) { const r = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12); r.translate(x, gy + y, z); slab('pmetal', r, shade(c, 0.7), 0.02); } }
-  // tyre piles: black tori stacked (each ~0.3 m high)
-  for (const [u, v, n] of TYRES) { const [x, z] = W(u, v); for (let i = 0; i < n; i++) { const g = new THREE.TorusGeometry(0.42, 0.18, 8, 14); g.rotateX(Math.PI / 2); g.translate(x + (i % 2 ? 0.06 : -0.04), gy + 0.18 + i * 0.3, z + (i % 2 ? -0.05 : 0.05)); slab('kit', g, '#1d1f21', 0.05); } }
-  // crushed wrecked cars (a body block, a cabin, wheels missing / flat); stacked ones sit on top of each other
-  for (const [u, v, yaw, c, tier] of CARS) {
-    const [x, z] = W(u, v), y0 = gy + (tier - 1) * 1.35, add = (w, h, d, ox, oy, oz, cc, m = 'pmetal') => { const g = new THREE.BoxGeometry(w, h, d); g.translate(ox, oy, oz); g.rotateY(-yaw); g.translate(x, y0, z); slab(m, g, cc, 0.05); };
-    add(4.2, 0.62, 1.8, 0, 0.55, 0, c); add(2.1, 0.55, 1.6, -0.2, 1.13, 0, shade(c, 0.9)); add(2.0, 0.08, 1.5, -0.2, 1.42, 0, shade(c, 0.7)); add(0.1, 0.4, 1.5, 0.9, 1.12, 0, '#1c2a3a', 'trim');
-    for (const [ox, oz] of [[-1.35, -0.9], [1.35, -0.9], [-1.35, 0.9], [1.35, 0.9]]) if ((ox + oz + u) % 2 > 0.4) add(0.7, 0.7, 0.2, ox, 0.35, oz, '#1d1f21', 'kit');
+  // THE TYRE WALL: five stacks of four tyres (each tyre a torus 0.3 m high, outer radius 0.6 = exactly the collision box)
+  for (const [u, v, n] of TYRES) { const [x, z] = W(u, v); for (let i = 0; i < n; i++) { const g = new THREE.TorusGeometry(0.42, 0.18, 8, 16); g.rotateX(Math.PI / 2); g.translate(x, gy + 0.18 + i * 0.3, z); slab('kit', g, '#1d1f21', 0.05); } }
+  // single wrecked cars: body, cabin with dark windows, four real wheels (the collision is the same body + cabin shape)
+  for (const [u, v, yaw, c] of CARS) {
+    const [x, z] = W(u, v), add = (m, w, h, d, ox, oy, oz, cc) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(ox, oy, oz); g.rotateY(-yaw); g.translate(x, gy, z); slab(m, g, cc, 0.05); };
+    add('pmetal', 4.2, 0.62, 1.8, 0, 0.55, 0, c); add('pmetal', 2.1, 0.6, 1.6, -0.2, 1.16, 0, shade(c, 0.9)); add('trim', 1.95, 0.3, 1.64, -0.2, 1.2, 0, '#1c2a3a'); add('pmetal', 2.1, 0.06, 1.6, -0.2, 1.46, 0, shade(c, 0.7));
+    for (const [ox, oz] of [[-1.35, -0.8], [1.35, -0.8], [-1.35, 0.8], [1.35, 0.8]]) { const g = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 14); g.rotateX(Math.PI / 2); g.translate(ox, 0.36, oz); g.rotateY(-yaw); g.translate(x, gy, z); slab('kit', g, '#1d1f21', 0.04); }
   }
   // compacted scrap cubes (pressed car bodies): coloured stripes
-  for (const [u, v, s, up] of CUBES) { const [x, z] = W(u, v), y0 = gy + (up ? s : 0); box('pmetal', x - s / 2, y0, z - s / 2, x + s / 2, y0 + s, z + s / 2, '#6d5b4c', 0.08); for (let i = 0; i < 4; i++) box('pmetal', x - s / 2 - 0.01, y0 + i * s / 4 + 0.05, z - s / 2 - 0.01, x + s / 2 + 0.01, y0 + i * s / 4 + s / 8, z + s / 2 + 0.01, ['#8b4a2b', '#4a5a6b', '#9a9486', '#7a2f2a'][(i + Math.floor(u)) & 3], 0.05); }
+  for (const [u, v, s] of CUBES) { const [x, z] = W(u, v), y0 = gy, up = 0; box('pmetal', x - s / 2, y0, z - s / 2, x + s / 2, y0 + s, z + s / 2, '#6d5b4c', 0.08); for (let i = 0; i < 4; i++) box('pmetal', x - s / 2 - 0.01, y0 + i * s / 4 + 0.05, z - s / 2 - 0.01, x + s / 2 + 0.01, y0 + i * s / 4 + s / 8, z + s / 2 + 0.01, ['#8b4a2b', '#4a5a6b', '#9a9486', '#7a2f2a'][(i + Math.floor(u)) & 3], 0.05); }
+  // v825 spare parts: wooden crates, steel plate piles, pipe bundles, a red tool cabinet
+  for (const [u, v, sz] of SPARE_CRATES) { const [x, z] = W(u, v), h = sz / 2; box('wood', x - h, gy, z - h, x + h, gy + sz, z + h, '#a37f4c', 0.05); for (const t of [-1, 1]) { box('wood', x - h - 0.02, gy, z + t * (h - 0.07) - 0.07, x + h + 0.02, gy + sz, z + t * (h - 0.07) + 0.07, '#7a5c36', 0.03); box('wood', x + t * (h - 0.07) - 0.07, gy, z - h - 0.02, x + t * (h - 0.07) + 0.07, gy + sz, z + h + 0.02, '#7a5c36', 0.03); } }
+  for (const [u, v, l, w, hh, ax] of PLATES) { const [x, z] = W(u, v), n = 5; for (let i = 0; i < n; i++) { const y = gy + i * hh / n, a2 = ax === 'x' ? l : w, b2 = ax === 'x' ? w : l; box('pmetal', x - a2 / 2, y, z - b2 / 2, x + a2 / 2, y + hh / n - 0.012, z + b2 / 2, i % 2 ? '#7a7f84' : '#696e73', 0.03); } }
+  for (const [u, v, l, ax] of PIPES) { const [x, z] = W(u, v); for (const k of [-1, 0, 1]) { const g = new THREE.CylinderGeometry(0.3, 0.3, l, 14); if (ax === 'x') g.rotateZ(Math.PI / 2); else g.rotateX(Math.PI / 2); g.translate(x + (ax === 'x' ? 0 : k * 0.6), gy + 0.3, z + (ax === 'x' ? k * 0.6 : 0)); slab('pmetal', g, k ? '#6f757b' : '#8a5a3c', 0.04); } }
+  for (const [u, v, ax] of CABINETS) { const [x, z] = W(u, v), w = ax === 'x' ? 0.6 : 0.3, d = ax === 'x' ? 0.3 : 0.6; box('pmetal', x - w, gy + 0.0, z - d, x + w, gy + 1.5, z + d, '#a32f26', 0.03); box('trim', x - w + 0.05, gy + 1.45, z - d - 0.01, x + w - 0.05, gy + 1.5, z + d + 0.01, '#40454a', 0.01); }
+  // the loading dock: a darker base line, a yellow safety stripe on the top edge, bumpers, a crate and barrels on top
+  { const [x0, z0] = W(DOCK.u0, DOCK.v0), [x1, z1] = W(DOCK.u1, DOCK.v1); box('pconc', x0 - 0.03, gy, z0 - 0.03, x1 + 0.03, gy + 0.18, z1 + 0.03, '#77736a', 0.03); box('pconc', x0 - 0.04, gy + DOCK.h - 0.06, z0 - 0.04, x1 + 0.04, gy + DOCK.h, z1 + 0.04, '#cfcbbf', 0.03);
+    for (const [a0, a1, b0, b1] of [[x0 - 0.05, x1 + 0.05, z0 - 0.05, z0 + 0.12], [x0 - 0.05, x1 + 0.05, z1 - 0.12, z1 + 0.05], [x1 - 0.12, x1 + 0.05, z0, z1]]) box('trim', a0, gy + DOCK.h - 0.005, b0, a1, gy + DOCK.h + 0.015, b1, '#d6b72b', 0.01);
+    const [cu, cv, cs] = DOCK_TOP.crate, [cx, cz] = W(cu, cv); box('wood', cx - cs / 2, gy + DOCK.h, cz - cs / 2, cx + cs / 2, gy + DOCK.h + cs, cz + cs / 2, '#a37f4c', 0.05);
+    for (const [bu, bv] of DOCK_TOP.barrels) { const [bx2, bz] = W(bu, bv), g = new THREE.CylinderGeometry(0.29, 0.29, 0.9, 12); g.translate(bx2, gy + DOCK.h + 0.45, bz); slab('pmetal', g, '#8b4a2b', 0.05); } }
   // lamp poles (a steel pole with a lamp head)
   for (const [u, v] of POLES) { const [x, z] = W(u, v); box('trim', x - 0.9, gy + 7.7, z - 0.12, x + 0.9, gy + 7.9, z + 0.12, '#40454a', 0.01); box('trim', x - 0.7, gy + 7.6, z - 0.2, x - 0.2, gy + 7.7, z + 0.2, '#e8e2c2', 0.01); box('trim', x + 0.2, gy + 7.6, z - 0.2, x + 0.7, gy + 7.7, z + 0.2, '#e8e2c2', 0.01); }
 }

@@ -69,7 +69,7 @@ export const hutCells = (h) => {   // the arch as 16 boxes [v0, v1, y0, y1] acro
     const v0 = Math.min(...q.map((s) => s[0])), v1 = Math.max(...q.map((s) => s[0])), y0 = Math.max(0, Math.min(...q.map((s) => s[1]))), y1 = Math.max(...q.map((s) => s[1])); if (y1 > 0.05) out.push([v0, v1, y0, y1]); }
   return out;
 };
-for (const h of HUTS) for (const [v0, v1, y0, y1] of hutCells(h)) bx(null, h.u0, h.vc + v0, h.u1, h.vc + v1, y0, y1, '#8d9298', 'prop');   // m = null: collision only (scrapdraw draws the curved shell)
+for (const h of HUTS) for (const [v0, v1, y0, y1] of hutCells(h)) bx(null, h.u0, h.vc + v0, h.u1, h.vc + v1, y0, y1, '#8d9298', 'wall');   // m = null: collision only (scrapdraw draws the curved shell); v825: kind 'wall' = the third-person camera may not enter it (it used to float through the tunnel)
 { const s = HUT_STAIR, rise = HUTS[0].R - HUTS[0].bury, tr = 0.5; for (let i = 0; i < s.n; i++) bx('pconc', s.u0 + (s.n - 1 - i) * tr, s.vc - s.w / 2, s.u0 + (s.n - i) * tr, s.vc + s.w / 2, 0, (i + 1) * rise / s.n, '#a9a69c', 'step'); }
 
 // ---------------------------------------------------------------- 4. THE SHED (north centre-east): 7 x 5 m, 3 m high, a mono-pitch roof, the door on the south
@@ -84,23 +84,42 @@ export const CRANE = { u: -3, v: -22, h: 17, jibTo: -5.5, hook: [-3, -8.2], hook
 bx('pmetal', CRANE.u - 0.9, CRANE.v - 0.9, CRANE.u + 0.9, CRANE.v + 0.9, 0, CRANE.h, '#b3362b', 'prop');
 export const JET = { u: -3, v: -8.2, y: 10.4, yaw: 0.0, pitch: -0.34, roll: 0.07 };
 
-// ---------------------------------------------------------------- 6. props: shipping containers, dumpsters, tank, barrels, tyres, crushed cars, scrap cubes, barriers, lamp poles
-export const CONTAINERS = [[-17, 17.5, 'x', '#2f6b4a', 1], [22, 10, 'x', '#8f4a2c', 1], [22, 10, 'x', '#2f5fa6', 2], [-3, 21.5, 'x', '#8f4a2c', 1]];   // [u, v, along, colour, tier]
-for (const [u, v, ax, c, tier] of CONTAINERS) { const l = 6.1, w = 2.44, h = 2.6; bx('pmetal', u - (ax === 'x' ? l : w) / 2, v - (ax === 'x' ? w : l) / 2, u + (ax === 'x' ? l : w) / 2, v + (ax === 'x' ? w : l) / 2, (tier - 1) * h, tier * h, c, 'prop'); }
-export const DUMPSTERS = [[-10.5, 8, 'x'], [-7.8, 8.4, 'x'], [-27, 5, 'z'], [30, 20, 'z']];   // green steel dumpsters (2.6 x 1.5, lid)
-for (const [u, v, ax] of DUMPSTERS) { const w = ax === 'x' ? 2.6 : 1.5, d = ax === 'x' ? 1.5 : 2.6; bx('pmetal', u - w / 2, v - d / 2, u + w / 2, v + d / 2, 0, 1.45, '#2f6b4a', 'prop', 0); }
-export const TANK = { u: 27, v: -21, r: 1.9, h: 4.2 };   // the rusty cylindrical tank at the back (east)
-bx('pmetal', TANK.u - TANK.r * 0.8, TANK.v - TANK.r * 0.8, TANK.u + TANK.r * 0.8, TANK.v + TANK.r * 0.8, 0, TANK.h, '#8b4a2b', 'prop');
-export const BARRELS = [[-33, 12, '#8b4a2b'], [-32.2, 12.8, '#3f5f7a'], [-32.7, 11, '#9a2f26'], [-12, -3, '#8b4a2b'], [-11.2, -2.4, '#6e3b22'], [14, 16, '#3f5f7a'], [14.9, 16.6, '#8b4a2b'], [14.2, 17.6, '#9a2f26'], [-24, 21, '#6e3b22'], [-23.2, 21.8, '#8b4a2b'], [32, -1, '#3f5f7a'], [11, 3, '#9a2f26']];
+// ---------------------------------------------------------------- 6. props. v825: NOTHING is stacked any more (the piles of containers / wrecks / scrap cubes are gone) and every collision box now matches what is drawn, so bullets and the camera never meet an invisible corner
+export const CONTAINERS = [[-17, 17.5, 'x', '#2f6b4a'], [22, 8.5, 'x', '#8f4a2c'], [-3, 21.5, 'x', '#8f4a2c'], [-27, 21, 'z', '#2f5fa6']];   // [u, v, along, colour] - one container each (single tier)
+for (const [u, v, ax, c] of CONTAINERS) { const l = 6.1, w = 2.44, h = 2.6; bx('pmetal', u - (ax === 'x' ? l : w) / 2, v - (ax === 'x' ? w : l) / 2, u + (ax === 'x' ? l : w) / 2, v + (ax === 'x' ? w : l) / 2, 0, h, c, 'prop'); }
+export const DUMPSTERS = [[-10.5, 8, 'x'], [-7.8, 8.4, 'x'], [-31, 8, 'z'], [30, 20, 'z']];   // green steel dumpsters (2.6 x 1.5, lid)
+for (const [u, v, ax] of DUMPSTERS) { const w = ax === 'x' ? 2.6 : 1.5, d = ax === 'x' ? 1.5 : 2.6; bx('pmetal', u - w / 2, v - d / 2, u + w / 2, v + d / 2, 0, 1.62, '#2f6b4a', 'prop', 0); }
+export const TANK = { u: 27, v: -21, r: 1.9, h: 4.2 };   // the rusty cylindrical tank at the back (east): an octagon of three boxes round the drawn cylinder
+for (const [a, b] of [[1.9, 0.79], [0.79, 1.9], [1.37, 1.37]]) bx(null, TANK.u - a, TANK.v - b, TANK.u + a, TANK.v + b, 0, TANK.h + 0.3, '#8b4a2b', 'prop');
+export const BARRELS = [[-33, 12, '#8b4a2b'], [-32.2, 12.8, '#3f5f7a'], [-32.7, 11, '#9a2f26'], [-12, -3, '#8b4a2b'], [-11.2, -2.4, '#6e3b22'], [14, 16, '#3f5f7a'], [14.9, 16.6, '#8b4a2b'], [14.2, 17.6, '#9a2f26'], [-23, 14, '#6e3b22'], [32, -1, '#3f5f7a'], [11, 3, '#9a2f26']];
 for (const [u, v] of BARRELS) bx(null, u - 0.3, v - 0.3, u + 0.3, v + 0.3, 0, 0.9, '#8b4a2b', 'prop', 1);
-export const TYRES = [[-20, 10, 4], [-18.9, 10.8, 3], [10, 20, 5], [11.1, 19.2, 3], [-30, -2, 4], [3, 8, 3], [31, 4, 4], [24, 22, 3]];   // [u, v, count in the pile]
-for (const [u, v, n] of TYRES) bx(null, u - 0.55, v - 0.55, u + 0.55, v + 0.55, 0, 0.3 * n, '#222426', 'prop', 1);
-export const CARS = [[24, 16, 0.0, '#7a2f2a', 1], [24, 16, 0.12, '#3d5a73', 2], [24, 16, -0.08, '#a8a393', 3], [-2, 12.5, 1.57, '#6b6f3a', 1], [3.4, 13.6, 1.45, '#8a7f61', 1], [-24, 13, 0.3, '#52585e', 1], [31, -10, 1.57, '#6b2f2f', 1]];   // wrecks [u, v, yaw, colour, tier (stacked)]
-for (const [u, v, yaw, , tier] of CARS) { const rot = Math.abs(Math.sin(yaw)) > 0.7, a = rot ? 0.95 : 2.1, b = rot ? 2.1 : 0.95; bx(null, u - a, v - b, u + a, v + b, (tier - 1) * 1.35, tier * 1.35 + 0.35, '#6b6f3a', 'prop'); }
-export const CUBES = [[28, 8, 1.3], [29.5, 8, 1.3], [28.7, 8, 1.3, 1], [-4, 17, 1.3], [-2.6, 17, 1.3]];   // compacted scrap cubes [u, v, size, on top?]
-for (const [u, v, s, up] of CUBES) bx('pmetal', u - s / 2, v - s / 2, u + s / 2, v + s / 2, up ? s : 0, up ? 2 * s : s, '#6d5b4c', 'prop', up ? 0 : 1);
-export const BARRIERS = [[-8, -9.5, 'x'], [6.5, 2, 'z'], [17, 4, 'x'], [-2, 6, 'x'], [14, 8, 'z'], [-19, 1, 'x'], [-24, -4, 'z']];
+// THE TYRE WALL: five stacks of four tyres in one line (1.2 m between the centres, so they touch); each stack = one box exactly the size of the drawn stack
+export const TYRES = [[-27, 4.5, 4], [-25.8, 4.5, 4], [-24.6, 4.5, 4], [-23.4, 4.5, 4], [-22.2, 4.5, 4]];   // [u, v, tyres in the stack]
+for (const [u, v, n] of TYRES) bx(null, u - 0.6, v - 0.6, u + 0.6, v + 0.6, 0, 0.3 * n + 0.06, '#222426', 'prop', 0);
+// single wrecked cars (never stacked); always turned exactly 0 or 90 degrees so the two collision boxes (body + cabin) are exactly the drawn shape
+export const CARS = [[-24, 12, 0, '#52585e'], [-2, 12.5, Math.PI / 2, '#6b6f3a'], [3.4, 13.6, Math.PI / 2, '#8a7f61'], [10, -13, Math.PI / 2, '#6b2f2f']];   // [u, v, yaw, colour]
+for (const [u, v, yaw] of CARS) { const rot = Math.abs(Math.sin(yaw)) > 0.7, F = (la, lb, ta, tb) => rot ? [ta, la, tb, lb] : [la, ta, lb, tb];   // la..lb along the car, ta..tb across
+  { const [a0, b0, a1, b1] = F(-2.1, 2.1, -0.9, 0.9); bx(null, u + a0, v + b0, u + a1, v + b1, 0, 0.86, '#6b6f3a', 'prop', 1); }   // the body (a jump-over height)
+  { const [a0, b0, a1, b1] = F(-1.25, 0.85, -0.8, 0.8); bx(null, u + a0, v + b0, u + a1, v + b1, 0.86, 1.46, '#6b6f3a', 'prop', 0); } }   // the cabin
+export const CUBES = [[28, 8, 1.3], [29.5, 8, 1.3], [-4, 17, 1.3], [-2.6, 17, 1.3]];   // compacted scrap cubes (one layer)
+for (const [u, v, s] of CUBES) bx('pmetal', u - s / 2, v - s / 2, u + s / 2, v + s / 2, 0, s, '#6d5b4c', 'prop', 0);
+export const BARRIERS = [[-8, -9.5, 'x'], [6.5, 2, 'z'], [-2, 9.5, 'x'], [14, 8, 'z'], [-19, 1, 'x'], [-14, -3, 'z']];
 for (const [u, v, ax] of BARRIERS) bx('pconc', u - (ax === 'x' ? 1.5 : 0.3), v - (ax === 'x' ? 0.3 : 1.5), u + (ax === 'x' ? 1.5 : 0.3), v + (ax === 'x' ? 0.3 : 1.5), 0, 0.9, '#b7b4aa', 'prop', 1);
+// v825 spare parts (instead of the stacked piles): wooden crates, steel plate piles, pipe bundles, a red tool cabinet - all single, all exact boxes
+export const SPARE_CRATES = [[15.5, -1, 1.1], [16.8, -0.4, 1.0], [-30, -3, 1.1], [29, 3, 1.1]];
+for (const [u, v, s] of SPARE_CRATES) bx(null, u - s / 2, v - s / 2, u + s / 2, v + s / 2, 0, s, '#a37f4c', 'prop', 1);
+export const PLATES = [[-14, 9.5, 2.4, 1.2, 0.5, 'x'], [31, 14, 2.4, 1.2, 0.5, 'z']];   // steel plate piles [u, v, long, wide, high, along]
+for (const [u, v, l, w, h, ax] of PLATES) bx(null, u - (ax === 'x' ? l : w) / 2, v - (ax === 'x' ? w : l) / 2, u + (ax === 'x' ? l : w) / 2, v + (ax === 'x' ? w : l) / 2, 0, h, '#7a7f84', 'prop', 1);
+export const PIPES = [[8, 12.5, 3.0, 'x'], [-31, 15, 3.0, 'z']];   // a bundle of three steel pipes side by side (r 0.3) [u, v, length, along]
+for (const [u, v, l, ax] of PIPES) bx(null, u - (ax === 'x' ? l : 1.8) / 2, v - (ax === 'x' ? 1.8 : l) / 2, u + (ax === 'x' ? l : 1.8) / 2, v + (ax === 'x' ? 1.8 : l) / 2, 0, 0.6, '#7a7f84', 'prop', 1);
+export const CABINETS = [[-29, 1, 'x']];   // red tool cabinets (1.2 x 0.6 x 1.5)
+for (const [u, v, ax] of CABINETS) bx('pmetal', u - (ax === 'x' ? 0.6 : 0.3), v - (ax === 'x' ? 0.3 : 0.6), u + (ax === 'x' ? 0.6 : 0.3), v + (ax === 'x' ? 0.3 : 0.6), 0, 1.5, '#a32f26', 'prop', 0);
+// the LOADING DOCK: a 1.2 m concrete platform with a few steps (4 treads of 0.24 m) to climb up, a crate and barrels on top
+export const DOCK = { u0: 20, u1: 27, v0: 13, v1: 17, h: 1.2, steps: 4, w: 2.0, tread: 0.45 };
+bx('pconc', DOCK.u0, DOCK.v0, DOCK.u1, DOCK.v1, 0, DOCK.h, '#a9a69c', 'prop', 0);
+for (let i = 0; i < DOCK.steps; i++) { const x1 = DOCK.u0 - (DOCK.steps - 1 - i) * DOCK.tread, vc = (DOCK.v0 + DOCK.v1) / 2; bx('pconc', x1 - DOCK.tread, vc - DOCK.w / 2, x1, vc + DOCK.w / 2, 0, (i + 1) * DOCK.h / (DOCK.steps + 1), '#b9b6ac', 'step'); }
+export const DOCK_TOP = { crate: [25.6, 14.3, 1.0], barrels: [[23.2, 16.2], [24.0, 16.5]] };
+{ const [u, v, c] = DOCK_TOP.crate; bx(null, u - c / 2, v - c / 2, u + c / 2, v + c / 2, DOCK.h, DOCK.h + c, '#a37f4c', 'prop', 1); for (const [bu, bv] of DOCK_TOP.barrels) bx(null, bu - 0.3, bv - 0.3, bu + 0.3, bv + 0.3, DOCK.h, DOCK.h + 0.9, '#8b4a2b', 'prop', 1); }
 export const POLES = [[-12, 2], [14, -4], [0, 23]];
 for (const [u, v] of POLES) bx('pmetal', u - 0.15, v - 0.15, u + 0.15, v + 0.15, 0, 8, '#7d838a', 'prop');
 

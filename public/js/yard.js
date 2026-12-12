@@ -16,9 +16,41 @@ export const yardAt = (x, z, m = 0) => {   // 1 on the concrete pad and on the s
 /* v732 THE TWO SILOS (the default map's silo, copied: steel cylinder + FLAT roof + the photo poster; here wider and taller). u, v = the centre from the yard centre, r = radius, h = height, dir = which way the outside stair winds up (+1 / -1).
    The stair: 60 open steel treads of 0.283 m rise round the outside (2.2 turns, 1.4 m wide, a rail on the outer edge), it starts on the yard side at ground level and ends in a landing level with the flat roof; the roof has a low parapet (you can vault it) except at the landing. */
 export const SILOS = [{ u: 42, v: -10, r: 4.2, h: 17, dir: 1 }, { u: 42, v: 10, r: 4.2, h: 17, dir: -1 }];
-export const SILO_STAIR = { n: 60, w: 1.4, dth: 0.232, th0: Math.PI };
-/* the 60 treads of a silo: { top (m above the ground), a0, a1 (angles, a0 -> a1 in the climbing direction), ro, ri (outer / inner radius) } */
-export const siloTreads = (s) => { const q = SILO_STAIR, out = []; for (let i = 0; i < q.n; i++) { const a0 = q.th0 + s.dir * i * q.dth, a1 = a0 + s.dir * q.dth * 1.12; out.push({ top: (i + 1) * s.h / q.n, a0, a1, ri: s.r + 0.05, ro: s.r + 0.05 + q.w }); } return out; };
+/* v825: the silo stair is now STRAIGHT flights (user: "make straight stairs instead of round ones"): a square stair path round the cylinder - up the yard-side (west) face from the ground, a corner landing, along the north face, a landing, down the east face (climbing), a landing, back along the south face to a final landing that touches the roof. Every tread 1.4 m wide; rails on both sides; the landings stand on columns at their outer corners.
+   siloStair(s) -> { steps: [{x0, z0, x1, z1 (from the silo centre), top, ax}], lands: [{x0, z0, x1, z1, top}], rails: [{x0, z0, x1, z1, y0, y1}], cols: [[x, z, top]], poly: { out: [[x, z, y]...], inn: [...] }, aT (the angle of the roof edge where the stair arrives) } - mirrored for dir -1 */
+export const siloStair = (s) => {
+  const HW = 0.7, D = s.r + 0.05 + HW, S0 = 2.0, NS = [14, 20, 20, 8], N = NS.reduce((a, b) => a + b, 0), rise = s.h / N, m = s.dir || 1;
+  const legs = [{ ax: 'z', f: -D, a0: S0, a1: -D + HW, o: -1 }, { ax: 'x', f: -D, a0: -D + HW, a1: D - HW, o: -1 }, { ax: 'z', f: D, a0: -D + HW, a1: D - HW, o: 1 }, { ax: 'x', f: D, a0: D - HW, a1: HW, o: 1 }];   // o = which side is the OUTER edge (-1 = low coordinate side)
+  const out = { steps: [], lands: [], rails: [], cols: [], poly: { out: [], inn: [] }, aT: m * Math.PI / 2 }, R = (x0, z0, x1, z1) => m > 0 ? { x0, z0, x1, z1 } : { x0, z0: -z1, x1, z1: -z0 }, P = (x, z, y) => [x, m * z, y];
+  let k = 0;
+  legs.forEach((lg, li) => {
+    const sg = Math.sign(lg.a1 - lg.a0), T = Math.abs(lg.a1 - lg.a0) / NS[li];
+    for (let j = 0; j < NS[li]; j++) {
+      k++; const p0 = lg.a0 + sg * j * T, p1 = p0 + sg * T, lo = Math.min(p0, p1), hi = Math.max(p0, p1), top = k * rise, pm = (p0 + p1) / 2;
+      const r = lg.ax === 'z' ? R(lg.f - HW, lo, lg.f + HW, hi) : R(lo, lg.f - HW, hi, lg.f + HW); out.steps.push({ ...r, top, ax: lg.ax });
+      const oc = lg.f + lg.o * HW, ic = lg.f - lg.o * HW, e = 0.1;
+      const strip = (c, side) => lg.ax === 'z' ? R(side < 0 ? c : c - e, lo, side < 0 ? c + e : c, hi) : R(lo, side < 0 ? c : c - e, hi, side < 0 ? c + e : c);
+      out.rails.push({ ...strip(oc, lg.o), y0: top, y1: top + 1.0 }); out.rails.push({ ...strip(ic, -lg.o), y0: top, y1: top + 1.0 });
+      out.poly.out.push(lg.ax === 'z' ? P(oc, pm, top) : P(pm, oc, top)); out.poly.inn.push(lg.ax === 'z' ? P(ic, pm, top) : P(pm, ic, top));
+    }
+    const top = k * rise;
+    if (li < 3) {   // the corner landing after the leg: (±D, ±D)
+      const cx = [-D, D, D][li], cz = [-D, -D, D][li]; out.lands.push({ ...R(cx - HW, cz - HW, cx + HW, cz + HW), top });
+      const sx = cx < 0 ? -1 : 1, sz = cz < 0 ? -1 : 1, e = 0.1;
+      if (li === 0) { out.rails.push({ ...R(cx - HW, cz - HW, cx - HW + e, cz + HW), y0: top, y1: top + 1 }, ...[R(cx - HW, cz - HW, cx + HW, cz - HW + e)].map((q) => ({ ...q, y0: top, y1: top + 1 })) ); }
+      if (li === 1) { out.rails.push(...[R(cx - HW, cz - HW, cx + HW, cz - HW + e), R(cx + HW - e, cz - HW, cx + HW, cz + HW)].map((q) => ({ ...q, y0: top, y1: top + 1 }))); }
+      if (li === 2) { out.rails.push(...[R(cx + HW - e, cz - HW, cx + HW, cz + HW), R(cx - HW, cz + HW - e, cx + HW, cz + HW)].map((q) => ({ ...q, y0: top, y1: top + 1 }))); }
+      out.cols.push([cx + sx * (HW - 0.2), m * (cz + sz * (HW - 0.2)), top]);
+      out.poly.out.push(P(cx + sx * HW, cz + sz * HW, top)); out.poly.inn.push(P(cx - sx * HW, cz - sz * HW, top));
+    } else {   // the final landing touching the roof
+      out.lands.push({ ...R(-HW, D - HW, HW, D + HW), top });
+      out.rails.push(...[R(-HW, D - HW, -HW + 0.1, D + HW), R(-HW, D + HW - 0.1, HW, D + HW)].map((q) => ({ ...q, y0: top, y1: top + 1 })));
+      out.cols.push([-HW + 0.2, m * (D + HW - 0.2), top], [HW - 0.2, m * (D + HW - 0.2), top]);
+      out.poly.out.push(P(-HW, D + HW, top)); out.poly.out.push(P(-HW, D - HW, top)); out.poly.inn.push(P(HW, D - HW, top));
+    }
+  });
+  return out;
+};
 const CL = 12.2, CW = 2.44, CH = 2.6;     // a 40 ft container
 const TR = 0.45, RISE = 0.2;              // plank ramp / stair: tread depth and riser
 export const YC = { red: '#b3362b', yellow: '#d6a42a', blue: '#2f5fa6' };
@@ -152,21 +184,16 @@ export function yardSolids(add, h) {
     } else add(cx - hx, cz - hz, cx + hx, cz + hz, Y(2.6) - 0.1, Y(2.6), 0, 'floor');
     add(cx - hx, cz - hz, cx + hx, cz - hz + 0.1, Y(2.6), Y(2.6) + 1.1, 1, 'rail'); add(cx + hx - 0.1, cz - hz, cx + hx, cz + hz, Y(2.6), Y(2.6) + 1.1, ti === 0 ? 1 : 1, 'rail');
   }
-  // v732 the silos: a RING of small wall cells (the drawing is a real cylinder; a few big boxes would block the spiral stair), a disc of roof cells, the parapet, the landing, the 60 treads (thin plates, open underneath) with rail pieces on the outer edge
+  // v732 the silos: a RING of small wall cells (the drawing is a real cylinder), a disc of roof cells and the parapet; v825: the stair is STRAIGHT flights (siloStair): thin tread plates (open underneath), landings, rails on both sides, columns under the landings
   for (const s of SILOS) {
-    const [cx, cz] = W(s.u, s.v), top = Y(s.h), q = SILO_STAIR, tr = siloTreads(s), last = tr[tr.length - 1], aE = last.a1, AN = (a) => { let d = a % (2 * Math.PI); if (d < 0) d += 2 * Math.PI; return d; };
-    const inLanding = (a, from, to) => { const d = s.dir > 0 ? AN(a - from) : AN(from - a), span = s.dir > 0 ? AN(to - from) : AN(from - to); return d <= span; };   // is angle a within the sector that starts at 'from' and runs in the climbing direction up to 'to'
+    const [cx, cz] = W(s.u, s.v), top = Y(s.h), st = siloStair(s), aT = st.aT, angD = (a) => Math.abs((((a - aT + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
     for (let k = 0; k < 60; k++) { const a = k * 2 * Math.PI / 60, x = cx + Math.cos(a) * (s.r - 0.3), z = cz + Math.sin(a) * (s.r - 0.3); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, gy - 0.5, top, 0, 'wall'); }
     for (let ix = -6; ix < 6; ix++) for (let iz = -6; iz < 6; iz++) { const x = ix * 0.8 + 0.4, z = iz * 0.8 + 0.4; if (Math.hypot(x, z) > s.r - 0.1) continue; add(cx + x - 0.4, cz + z - 0.4, cx + x + 0.4, cz + z + 0.4, top - 0.3, top, 0, 'roof'); }   // the flat roof (a disc of cells)
-    for (let ir = 0; ir < 3; ir++) for (let ia = 0; ia < 10; ia++) {   // the landing: a plate over the last 0.8 rad of the outer ring, level with the roof
-      const rr = s.r + 0.3 + ir * 0.55 + 0.0, a = aE - s.dir * 0.12 + s.dir * ia * 0.085, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr; add(x - 0.34, z - 0.34, x + 0.34, z + 0.34, top - 0.3, top, 0, 'floor'); }
-    for (let k = 0; k < 40; k++) { const a = k * 2 * Math.PI / 40; if (inLanding(a, aE - s.dir * 0.45, aE + s.dir * 1.0)) continue; const x = cx + Math.cos(a) * (s.r - 0.12), z = cz + Math.sin(a) * (s.r - 0.12); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, top, top + 0.95, 1, 'wall'); }   // the low parapet (vault over it), open at the landing
-    for (const t of tr) {
-      const am = (t.a0 + t.a1) / 2, rm = (t.ri + t.ro) / 2, ps = [[t.ri, t.a0], [t.ri, t.a1], [t.ro, t.a0], [t.ro, t.a1]].map(([r0, a]) => [cx + Math.cos(a) * r0, cz + Math.sin(a) * r0]);
-      add(Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1])), Y(t.top) - 0.25, Y(t.top), 0, 'step');
-      for (const f of [0.28, 0.72]) { const a = t.a0 + (t.a1 - t.a0) * f, x = cx + Math.cos(a) * (t.ro - 0.05), z = cz + Math.sin(a) * (t.ro - 0.05); add(x - 0.1, z - 0.1, x + 0.1, z + 0.1, Y(t.top), Y(t.top) + 1.0, 1, 'rail'); }
-    }
-    void q;
+    for (let k = 0; k < 40; k++) { const a = k * 2 * Math.PI / 40; if (angD(a) < 0.4) continue; const x = cx + Math.cos(a) * (s.r - 0.12), z = cz + Math.sin(a) * (s.r - 0.12); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, top, top + 0.95, 1, 'wall'); }   // the low parapet (vault over it), open where the stair arrives
+    for (const t of st.steps) add(cx + t.x0, cz + t.z0, cx + t.x1, cz + t.z1, Y(t.top) - 0.25, Y(t.top), 0, 'step');
+    for (const l of st.lands) add(cx + l.x0, cz + l.z0, cx + l.x1, cz + l.z1, Y(l.top) - 0.3, Y(l.top), 0, 'floor');
+    for (const r of st.rails) add(cx + r.x0, cz + r.z0, cx + r.x1, cz + r.z1, Y(r.y0), Y(r.y1), 1, 'rail');
+    for (const [x, z, t] of st.cols) add(cx + x - 0.15, cz + z - 0.15, cx + x + 0.15, cz + z + 0.15, gy - 0.3, Y(t) - 0.3, 0, 'prop');
   }
   for (const b of BARRIERS) { const [x, z] = W(b.u, b.v), w = b.ax === 'x' ? 3.0 : 0.6, d = b.ax === 'x' ? 0.6 : 3.0; add(x - w / 2, z - d / 2, x + w / 2, z + d / 2, gy, gy + 0.9, 1, 'prop'); }
   for (const [u, v, s] of CRATES) { const [x, z] = W(u, v); add(x - s / 2, z - s / 2, x + s / 2, z + s / 2, gy, gy + s, 1, 'prop'); }
