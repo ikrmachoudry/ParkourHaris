@@ -99,7 +99,7 @@ const ord = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : n + 't
 const MEDAL = ['\u{1F947}', '\u{1F948}', '\u{1F949}'];
 
 // ------------------------------------------------------------------ renderer
-const canvas = $('c');
+let canvas = $('c');
 let renderer;
 // v390: BUDGET PHONES START ON LOW (they used to start on full settings and only slowly step down). Only Android phones with a weak GPU / little memory are detected; laptops and iPhones are never touched by this.
 const GPU_NAME = (() => { try { if (!/Android/i.test(navigator.userAgent || '')) return '';   /* v532: the probe context is only needed to spot weak ANDROID GPUs; iPhones / laptops skip it (one GL context less - iOS refuses new contexts when memory is short) */
@@ -115,12 +115,17 @@ const AUTO_LOW = (() => { try {
 const LOW0 = (() => { try { return localStorage.getItem('ph_low') === '1'; } catch { return false; } })() || AUTO_LOW;
 {
   /* v532: iPhone Chrome / Safari can refuse the first WebGL context ("Error creating WebGL context") when memory is short (many tabs open) or the full-quality options are too much. Try the full options first, then plainer ones, then reload once by itself. */
-  const tries = [{ antialias: !LOW0, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, alpha: false, stencil: false, depth: true, precision: 'mediump' }]; let le = null;
-  for (const o of tries) { try { renderer = new THREE.WebGLRenderer({ canvas, ...o }); le = null; break; } catch (e) { le = e; } }
+  const tries = [{ antialias: !LOW0, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, alpha: false, stencil: false, depth: true, precision: 'mediump' }, { antialias: false, powerPreference: 'low-power', stencil: false }]; let le = null, why = '';
+  /* v824: the browser's own reason (statusMessage) for a refused context is kept and shown; every try after the first uses a FRESH canvas (a canvas that failed once can stay refused on iOS) */
+  for (let i = 0; i < tries.length; i++) { try { if (i > 0) { const nc = canvas.cloneNode(false); canvas.replaceWith(nc); canvas = nc; } canvas.addEventListener('webglcontextcreationerror', (e) => { why = (e && e.statusMessage) || why; }); renderer = new THREE.WebGLRenderer({ canvas, ...tries[i] }); le = null; break; } catch (e) { le = e; } }
   if (!renderer) {
-    let again = false; try { again = sessionStorage.getItem('ph_glretry') !== '1'; if (again) sessionStorage.setItem('ph_glretry', '1'); } catch { /* ignore */ }
-    const lp = document.querySelector('#loader p'); if (lp) lp.textContent = again ? 'Starting 3D graphics again...' : 'Your phone refused to start 3D graphics (usually low memory). Close other tabs and apps, then reload.';
-    if (again) { try { const a = JSON.parse(localStorage.getItem('ph_ev') || '[]'); a.push({ t: Date.now(), n: 'reload-gl', h: false, i: '' }); localStorage.setItem('ph_ev', JSON.stringify(a.slice(-10))); } catch { /* ignore */ } setTimeout(() => location.reload(), 900); }
+    let n = 0; try { n = +(sessionStorage.getItem('ph_glretry') || 0) || 0; sessionStorage.setItem('ph_glretry', String(n + 1)); } catch { /* ignore */ }
+    const again = n < 5, lp = document.querySelector('#loader p');   /* v824: up to 5 automatic fresh starts (a failed page frees its graphics memory when it reloads), a bit longer apart each time, then a RETRY button */
+    const reason = ' [' + String((le && le.message) || 'no context') + (why ? ' / ' + why : '') + ']';
+    if (lp) lp.textContent = again ? 'Starting 3D graphics again (' + (n + 1) + '/5)...' + reason : 'Your phone refused to start 3D graphics (usually low memory or Lockdown Mode). Close other Safari tabs and apps, then tap RETRY.' + reason;
+    if (!again && lp) { try { const bt = document.createElement('button'); bt.textContent = 'RETRY'; bt.style.cssText = 'margin-top:14px;padding:12px 30px;font:800 16px system-ui;letter-spacing:2px;border:0;border-radius:10px;background:#f5b400;color:#111'; bt.onclick = () => { try { sessionStorage.setItem('ph_glretry', '0'); } catch { /* ignore */ } location.reload(); }; lp.parentNode.appendChild(bt); } catch { /* ignore */ } }
+    try { const a = JSON.parse(localStorage.getItem('ph_ev') || '[]'); a.push({ t: Date.now(), n: 'gl-fail', h: false, i: String((le && le.message) || '') + (why ? ' / ' + why : '') }); localStorage.setItem('ph_ev', JSON.stringify(a.slice(-10))); } catch { /* ignore */ }
+    if (again) setTimeout(() => location.reload(), 1200 + n * 900);
     window.__glFail = true; throw le;
   } else { try { sessionStorage.removeItem('ph_glretry'); } catch { /* ignore */ } }
 }

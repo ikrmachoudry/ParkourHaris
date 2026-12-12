@@ -6,7 +6,7 @@ const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 /* v715: a tiny event list for "the game restarted by itself": the page was reloaded by the version check / WebGL retry, the server connection closed (iOS closes it when Safari goes to the background), or the page was frozen for a while (phone locked, app switch, heavy stall). The next start shows what happened last. */
 const E = 'ph_ev';
 export function crashEv(name, info) { try { const a = rd(E) || []; a.push({ t: Date.now(), n: name, h: !!document.hidden, i: String(info == null ? '' : info).slice(0, 40) }); wr(E, a.slice(-10)); } catch (e) { /* noop */ } }
-const EVTXT = { 'reload-ver': 'the page updated itself to a newer game version', 'reload-gl': 'the phone refused 3D graphics once (low memory) and the page started again', 'ws-close': 'the connection to the game server closed', frozen: 'the page was frozen (screen lock / app switch / a long stall)' };
+const EVTXT = { 'gl-fail': 'the phone refused 3D graphics', 'reload-ver': 'the page updated itself to a newer game version', 'reload-gl': 'the phone refused 3D graphics once (low memory) and the page started again', 'ws-close': 'the connection to the game server closed', frozen: 'the page was frozen (screen lock / app switch / a long stall)' };
 export function initCrashLog(getInfo, ver) {
   try {
     const prev = rd(K);
