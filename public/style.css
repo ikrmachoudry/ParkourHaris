@@ -2183,6 +2183,25 @@ body:has(#s-settings.active, #s-help.active, #pause:not(.hidden), #pset:not(.hid
 .in-done { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 3; padding: 7px 14px; border: 0; border-radius: 3px; background: #f5b800; color: #111; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .12em; }
 body.touch .in-wrap > input:focus ~ .in-done { display: block; }
 body.touch .in-wrap > input:focus { padding-right: 84px !important; }
-/* v829: the AI SQUAD row keeps its label (the row is otherwise unlabelled on a short landscape phone) and fits 4 buttons on one line */
+/* v830: AI SQUAD row - a card of its own: red line + red OFF badge when off, green buttons + green ON badge when on */
+.qsel { position: relative; padding: 6px 8px 8px !important; margin: 6px 0 !important; border-radius: 10px; background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.18); border-left: 4px solid #e5252a; gap: 5px !important; }
+.qsel[data-st="on"] { border-left-color: #2fd35c; border-color: rgba(47,211,92,.55); box-shadow: 0 0 12px rgba(47,211,92,.25); }
+.qsel span { display: flex !important; align-items: center; gap: 6px; font: 900 11px system-ui, sans-serif !important; letter-spacing: .12em !important; color: #fff !important; opacity: 1 !important; white-space: nowrap; }
+.qsel span em { font-style: normal; color: #ffd84f; }
+.qsel span u { text-decoration: none; opacity: .7; font-weight: 700; letter-spacing: .04em; }
+.qsel .qb { flex: none; margin-left: auto; padding: 2px 8px; border-radius: 999px; font: 900 11px system-ui, sans-serif; letter-spacing: .08em; background: #e5252a; color: #fff; }
+.qsel[data-st="on"] .qb { background: #22b24c; box-shadow: 0 0 8px rgba(47,211,92,.7); }
+#ui#ui#ui .dsel.qsel button { background: rgba(255,255,255,.08) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28) !important; color: #e8edf2 !important; min-height: 34px; font-weight: 900; }
+#ui#ui#ui .dsel.qsel button { white-space: nowrap; }
+#ui#ui#ui .dsel.qsel button:hover { box-shadow: inset 0 0 0 1px #fff !important; }
+#ui#ui#ui .dsel.qsel button[data-q="off"].on { background: rgba(229,37,42,.18) !important; color: #fff !important; box-shadow: inset 0 0 0 1px #e5252a, inset 0 -4px 0 #e5252a !important; }
+#ui#ui#ui .dsel.qsel button.on:not([data-q="off"]) { background: linear-gradient(180deg, #3fe06d, #1c9e43) !important; color: #05260f !important; box-shadow: inset 0 0 0 1px #b6ffcb, 0 0 12px rgba(47,211,92,.65) !important; }
 #ui #s-cmb .hl .dsel.qsel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-height: 520px) { #ui #s-cmb .hl .dsel.qsel span { display: block; } }
+#ui #s-cmb .hl .dsel.qsel span, #ui #s-lobby .dsel.qsel span { display: flex !important; }
+#lobby-qnote { padding: 5px 8px; border-radius: 8px; border-left: 4px solid #2fd35c; background: rgba(0,0,0,.4); color: #8dffac; }
+@media (max-height: 460px) {
+  .qsel { padding: 3px 6px 4px !important; margin: 2px 0 !important; gap: 3px !important; }
+  .qsel span { font-size: 9px !important; } .qsel .qb { padding: 1px 6px; font-size: 9px; }
+  #ui#ui#ui .dsel.qsel button { min-height: 26px; padding: 2px 1px !important; font-size: 9px !important; white-space: nowrap; letter-spacing: 0; }
+  .qsel span { overflow: hidden; } .qsel span u { display: none; }
+}
