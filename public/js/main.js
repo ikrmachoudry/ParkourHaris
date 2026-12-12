@@ -2793,7 +2793,7 @@ app.showResults = function (r) {
   const retry = $('b-res-retry'), next = $('b-res-next');
   if (r.single) {
     retry.style.display = ''; retry.textContent = 'RETRY';
-    next.style.display = ''; next.textContent = app.level < LEVEL_META.length - 1 ? 'NEXT LEVEL' : 'LEVELS'; next.disabled = false;
+    next.style.display = race && race.jang ? 'none' : ''; next.textContent = app.level < LEVEL_META.length - 1 ? 'NEXT LEVEL' : 'LEVELS'; next.disabled = false;   /* v831: no level after a Jang match */
     app.resMode = 'single';
   } else {
     retry.style.display = 'none';
@@ -3294,7 +3294,7 @@ function openPause() {
   if (!live && !race.paused) { race.paused = true; race.pauseAt = performance.now(); }
   exitLock(); keys.clear(); setSprintLock(false); touch.x = touch.y = 0; touch.jump = false; touch.sl = touch.sr = touch.gas = touch.brk = touch.hb = 0; touch.bs = 0;
   $('p-title').textContent = live ? 'Menu' : 'Paused';
-  $('p-info').textContent = race.meta.name + (live ? '  \u2022  the match goes on!' : '');
+  $('p-info').textContent = (race.jang ? 'JANG \u2022 ' + (GOJRA ? 'GOJRA MAP' : 'DEFAULT MAP') : race.meta.name) + (live ? '  \u2022  the match goes on!' : '');   /* v831: a Jang match is no 'Punjabi GTA' level */
   syncGfx();
   $('p-retry').classList.toggle('hidden', live);
   $('p-full').classList.toggle('hidden', !(document.documentElement && document.documentElement.requestFullscreen));
