@@ -3654,6 +3654,18 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   };
   requestAnimationFrame(loop);
 }
+/* v819: phone keyboard on the name / room boxes: the keyboard's enter key says DONE and closes it, and a DONE button sits on the box itself while it is being typed in (the CONTINUE button was hidden behind the keyboard and nothing closed it) */
+function doneKey(inp) {
+  if (!inp || inp.dataset.dk) return; inp.dataset.dk = 1; inp.setAttribute('enterkeyhint', 'done');
+  const w = document.createElement('div'); w.className = 'in-wrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'in-done'; b.textContent = 'DONE'; w.appendChild(b);
+  const fin = () => { try { inp.blur(); } catch (e) { /* noop */ } setTimeout(() => { try { window.scrollTo(0, 0); } catch (e) { /* noop */ } }, 60); };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); fin(); } });
+  b.addEventListener('pointerdown', (e) => e.preventDefault());   // keeps the box focused until the finger lifts (no flicker, the button does not vanish before the tap lands)
+  b.addEventListener('pointerup', (e) => { e.preventDefault(); A.sfx.click && A.sfx.click(); fin(); });
+  b.addEventListener('click', (e) => { e.preventDefault(); fin(); });
+}
+doneKey($('inp-name')); doneKey($('mp-room'));
 boot().catch((e) => { console.error(e); const p = document.querySelector('#loader p'); if (p) p.textContent = 'Error: ' + e.message; });
 // v202: every BACK / LEAVE / DONE button of the project sits in the SAME place (top-left corner of its page) and looks the same
 for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-levels-back, #b-cmb-back, #b-mp-back, #b-leave, #b-about-close, #b-help-close')) {

@@ -2176,3 +2176,10 @@ html body.touch.jang-mode #a-fmode, html body.touch.jang-mode.btn-edit #a-fmode 
 body:has(#s-settings.active, #s-help.active, #pause:not(.hidden), #pset:not(.hidden), #victory, #prehall) #c-page, body.btn-edit #c-page, body.set-open #c-page { display: none !important; }
 
 /* v816: 7 Jang players now (two rows on the player page): the phone pictures are a bit smaller so both rows and the buttons fit */
+
+/* v819: DONE button on the name / room box (only while the box is focused on a touch screen; closes the keyboard) */
+.in-wrap { position: relative; display: block; width: 100%; }
+.in-wrap > input { width: 100%; box-sizing: border-box; }
+.in-done { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 3; padding: 7px 14px; border: 0; border-radius: 3px; background: #f5b800; color: #111; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .12em; }
+body.touch .in-wrap > input:focus ~ .in-done { display: block; }
+body.touch .in-wrap > input:focus { padding-right: 84px !important; }
