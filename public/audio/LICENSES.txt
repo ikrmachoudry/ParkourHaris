@@ -34,3 +34,8 @@ zlaser.mp3: 'RAYO LASER' by freesound_community (Freesound), via Pixabay Content
 shield_pk.mp3: one page-turn (the 6th sound, about 10.2 s) cut from 'Pickup_item' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised.
 shield_eq.mp3: 'item-equip' by freesound_community (Freesound), via Pixabay Content License, supplied by the game owner; mono 32 kHz, normalised.
 Shotgun firing (freesound_community): u_shotgun.mp3, supplied by the game's owner; used as supplied.
+
+--- v821: female voice for the girl character (Waadu-Saiyapaa) - real recorded voices, replacing the earlier pitch-shifted male samples ---
+f_g0-f_g8.mp3 (short hurt grunts): 'Female RPG Voice Starter Pack' by cicifyre (CC0 1.0), opengameart.org/content/female-rpg-voice-starter-pack.
+f_scream0.mp3, f_scream1.mp3, f_death0.mp3, f_death1.mp3 (pain / death screams): 'Female screams' by congusbongus (CC BY 3.0; some takes CC0), opengameart.org/content/female-screams - cut from Freesound recordings by thanvannispen, tcrocker68, pushkin and Archeos - credit: congusbongus (and the four Freesound authors); and 'High pitch scream sounds(2)' by pauliuw (CC0 1.0). Which of the screams comes from which pack could not be told apart, so all four are credited under the stricter licence (CC BY 3.0).
+Trimmed, peak-normalised, mono 44.1 kHz mp3. Found via the pinned-source list of github.com/Dyltom/killer-tiger (scripts/fetch-voices.ts, CREDITS.md).

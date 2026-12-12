@@ -66,7 +66,7 @@ const SAMPLES = ['w_fist', 'w_punch1', 'w_punch2', 'w_punch3', 'w_bat', 'w_pisto
   'eng_car', 'eng_civic', 'eng_moto', 'eng_dirt', 'eng_v8', 'eng_diesel', 'eng_tractor', 'eng_boat', 'skid', 'crash0', 'mh0', 'mh1', 'mh2', 'mm0', 'mm1', 'mm2', 'ml0', 'ml1', 'ml2', 'gl0', 'gl1', 'th0', 'th1', 'th2',
   'fsc0', 'fsc1', 'fsc2', 'fsc3', 'fsg0', 'fsg1', 'fsg2', 'fsg3', 'fsw0', 'fsw1', 'fsw2', 'fsw3',
   'spl_big0', 'spl_big1', 'spl_med0', 'spl_med1', 'spl_sm0', 'spl_sm1', 'spl_sm2', 'spl_sm3', 'water_in', 'water_out', 'sea_loop', 'lap_loop', 'rain_loop', 'city_loop',
-  'cow_moo', 'zlaser', 'ui_click', 'ui_select', 'ui_back', 'ui_tick', 'ui_ok', 'ui_ok2', 'ui_open', 'ui_warn', 'ui_bong', 'pickup', 'cash', 'respawn', 'bouncepad', 'noammo', 'boom0', 'boom1', 'boom2', 'win', 'fin', 'door_o', 'door_c', 'latch', 'pk0', 'pk1', 'pk2', 'dr0', 'dr1', 'shield_pk', 'shield_eq', 'f_grunt', 'f_pain', 'f_death', 'f_scared0', 'f_scared1', 'f_scared2'];
+  'cow_moo', 'zlaser', 'ui_click', 'ui_select', 'ui_back', 'ui_tick', 'ui_ok', 'ui_ok2', 'ui_open', 'ui_warn', 'ui_bong', 'pickup', 'cash', 'respawn', 'bouncepad', 'noammo', 'boom0', 'boom1', 'boom2', 'win', 'fin', 'door_o', 'door_c', 'latch', 'pk0', 'pk1', 'pk2', 'dr0', 'dr1', 'shield_pk', 'shield_eq', 'f_g0', 'f_g1', 'f_g2', 'f_g3', 'f_g4', 'f_g5', 'f_g6', 'f_g7', 'f_g8', 'f_scream0', 'f_scream1', 'f_death0', 'f_death1'];
 const bank = {};
 let bankLeft = 1e9, bankStarted = false, menuBuf = null, menuSrc = null, menuG = null, menuWant = false;
 let leanWin = false;   /* v628: see trimForJang */
@@ -118,11 +118,12 @@ const gun = (crack, body, vol, rate, bodyRate, bodyLp, bodyVol, rev) => { const 
 let sayAt = 0, sayCur = null;
 const say = (name, vol = 1) => { const b = bank[name]; if (!commentary || !b || !ctx) return false; const n = performance.now(); if (n - sayAt < (sayCur ? sayCur.dur : 0) * 1000 * 0.85) { return false; } sayAt = n; sayCur = { dur: b.duration }; return play(name, vol, 1, 0, 0, 0, 0.05); };
 export const hurtMute = { on: false };   // v401: set by the game while the match is over / at the victory place / in the plane: no damage sounds then
+const FEM_HURT = ['f_g0', 'f_g1', 'f_g2', 'f_g3', 'f_g4', 'f_g5', 'f_g6', 'f_g7', 'f_g8'];
 export const voice = {
-  scream(vol = 0.8, fem) { if (fem && ((play(pick(['f_scared0', 'f_scared1', 'f_scared2']), Math.min(1.2, vol * 1.2), rnd(0.96, 1.1), 0, 0, 0, 0.2)))) return true; return play(pick(['u_scared0', 'u_scared1', 'u_scared2']), Math.min(1.2, vol * 1.2), rnd(0.92, 1.12), 0, 0, 0, 0.2) || play(pick(['scream1', 'scream2']), Math.min(1.4, vol * 1.5), rnd(0.85, 1.35), 0, 0, 0, 0.25); },
-  death(vol = 0.9, fem) { if (fem && play('f_death', Math.min(1.2, vol * 1.1), rnd(0.96, 1.06), 0, 0, 0, 0.2)) return true; return play('u_death', Math.min(1.2, vol * 1.1), rnd(0.93, 1.07), 0, 0, 0, 0.2) || play('death', vol, rnd(0.9, 1.1)); },
-  grunt(vol = 0.9, fem) { if (hurtMute.on) return 0; if (fem && play(Math.random() < 0.3 ? 'f_pain' : 'f_grunt', Math.min(1.3, vol * 1.2), rnd(0.95, 1.1), 0, 0, 0, 0.15)) return true; return play('u_grunt', Math.min(1.3, vol * 1.2), rnd(0.9, 1.1), 0, 0, 0, 0.15) || play('pain', vol, rnd(0.9, 1.1)); },   // anybody (AI people, cops) taking a hit
-  pain(vol = 0.8, fem) { if (hurtMute.on) return 0; if (fem && play('f_pain', vol, rnd(0.95, 1.08))) return true; return play('pain', vol, rnd(0.9, 1.1)); },
+  scream(vol = 0.8, fem) { if (fem && play(pick(['f_scream0', 'f_scream1']), Math.min(1.3, vol * 1.3), rnd(0.97, 1.05), 0, 0, 0, 0.2)) return true; return play(pick(['u_scared0', 'u_scared1', 'u_scared2']), Math.min(1.2, vol * 1.2), rnd(0.92, 1.12), 0, 0, 0, 0.2) || play(pick(['scream1', 'scream2']), Math.min(1.4, vol * 1.5), rnd(0.85, 1.35), 0, 0, 0, 0.25); },
+  death(vol = 0.9, fem) { if (fem && play(pick(['f_death0', 'f_death1']), Math.min(1.3, vol * 1.25), rnd(0.97, 1.04), 0, 0, 0, 0.2)) return true; return play('u_death', Math.min(1.2, vol * 1.1), rnd(0.93, 1.07), 0, 0, 0, 0.2) || play('death', vol, rnd(0.9, 1.1)); },
+  grunt(vol = 0.9, fem) { if (hurtMute.on) return 0; if (fem && play(pick(FEM_HURT), Math.min(1.4, vol * 1.3), rnd(0.97, 1.05), 0, 0, 0, 0.12)) return true; return play('u_grunt', Math.min(1.3, vol * 1.2), rnd(0.9, 1.1), 0, 0, 0, 0.15) || play('pain', vol, rnd(0.9, 1.1)); },   // anybody (AI people, cops) taking a hit; fem = the girl (v816/v821: real recorded female voices, see audio/LICENSES.txt)
+  pain(vol = 0.8, fem) { if (hurtMute.on) return 0; if (fem && play(pick(FEM_HURT), Math.min(1.4, vol * 1.3), rnd(0.97, 1.05), 0, 0, 0, 0.12)) return true; return play('pain', vol, rnd(0.9, 1.1)); },
   // the announcer: says the weapon's name when the player changes weapon (Haris's own recordings), and a shout for the punches of a combo
   weapon(k) { const n = { fist: 'w_fist', bat: 'w_bat', pistol: 'w_pistol', ak: 'w_ak', sniper: 'w_sniper' }[k || 'fist']; return n ? say(n) : false; },
   punch(i) { return say(['w_punch1', 'w_punch2', 'w_punch3'][Math.max(0, Math.min(2, i - 1))], 0.8); },
