@@ -11,6 +11,8 @@ export class RemoteHost {
   post(m) { if (!this.dead) this.w.postMessage(m); }
   init(id) { this.post({ c: 'init', id }); }
   addDroid(tm) { this.post({ c: 'droid', tm }); }
+  addSquad(n, sd) { this.post({ c: 'squad', n, sd }); }   // v829
+  sup(p, m) { this.call('sup', p, m); }   // v829: (v828 forgot the worker path: a Gojra room had no sup())
   dropDroid(tm) { this.post({ c: 'dd', tm }); }
   tick(dt, players) { this.post({ c: 'tick', dt, pl: players }); }
   call(f, p, m) { this.post({ c: 'call', f, p: { id: p.id, jx: p.jx, jz: p.jz, jtm: p.jtm, jal: p.jal, jdn: p.jdn }, m }); }

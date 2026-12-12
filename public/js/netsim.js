@@ -1,6 +1,6 @@
 // v245: the SHARED MATCH on the phone: the same API as CombatSim (bots, loot, shoot, take...) but the bots and the loot are driven by the SERVER's snapshots, so every player of the room
 // fights the same bots and picks up the same guns. Hits are predicted here (instant hit marker) and sent to the server, which decides.
-import { CombatSim } from './combat.js';
+import { CombatSim, BOT_W } from './combat.js';
 export class NetSim extends CombatSim {
   constructor(seed, net, myId) {
     super(seed, 8); this.net = net; this.myId = myId; this.ready = false; this.tgt = this.bots.map(() => null); this.tmpN = 0; this.tmpMap = new Map(); this.sid = 1 + Math.floor(Math.random() * 2e9);
@@ -15,7 +15,7 @@ export class NetSim extends CombatSim {
     while (this.bots.length < arr.length) { this.bots.push(this.newBot(this.bots.length)); this.tgt.push(null); }   /* v771: if the first full list (cinit) was missed, the bots still grow to the server's count (the HUD showed 8/8) */
     this.lastBotsAt = this.t;
     for (let i = 0; i < arr.length && i < this.bots.length; i++) { const a = arr[i], b = this.bots[i], was = b.alive;
-      b.hp = a[3]; b.alive = !!a[4]; b.speed = a[5]; b.walk = !!a[6]; b.weapon = a[7] ? 'ak' : 'pistol'; b.id = i; b.y = a[8] == null ? null : a[8]; b.stn = a[9] | 0; b.thr = a[10] || 0; b.droid = a[11] ? 1 : 0; b.dtm = (a[11] | 0) - 1;   /* v457 INTELLIDROID */
+      b.hp = a[3]; b.alive = !!a[4]; b.speed = a[5]; b.walk = !!a[6]; b.weapon = BOT_W[a[7] | 0] || 'pistol'; b.sq = a[12] | 0; b.id = i; b.y = a[8] == null ? null : a[8]; b.stn = a[9] | 0; b.thr = a[10] || 0; b.droid = a[11] ? 1 : 0; b.dtm = (a[11] | 0) - 1;   /* v457 INTELLIDROID */
       if (was && !b.alive) b.dieT = 0; { const pg = this.tgt[i]; let vx = 0, vz = 0; if (!snap && was && b.alive && pg && pg.at !== undefined) { const dtp = this.t - pg.at; if (dtp > 0.03 && dtp < 0.6) { vx = (a[0] - pg.rx) / dtp; vz = (a[1] - pg.rz) / dtp; if (vx * vx + vz * vz > 64) vx = vz = 0; else { vx = (pg.vx || 0) * 0.4 + vx * 0.6; vz = (pg.vz || 0) * 0.4 + vz * 0.6; } } } this.tgt[i] = { x: a[0], z: a[1], yaw: a[2], rx: a[0], rz: a[1], at: this.t, vx, vz, ex: 0 }; }   /* v512: remember the speed too: between two snapshots (10 / s) the bot keeps moving at it, so it does not step */
       if (snap || !was || Math.hypot(a[0] - b.x, a[1] - b.z) > 8) { b.x = a[0]; b.z = a[1]; b.yaw = a[2]; } }
   }
