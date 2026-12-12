@@ -49,7 +49,7 @@ function build() {
 function heroPlace() {
   const h = L.el && L.el.querySelector('.ls-hero'); if (!h) return;
   let k = 8; try { k = +(localStorage.getItem('ph_skin') || localStorage.getItem('ph_char') || 8); } catch (e) {}
-  if (!(k >= 4 && k <= 8)) k = 8;
+  if (!(k >= 4 && k <= 10)) k = 8;
   const src = 'img/fall' + k + '.png'; if (h.getAttribute('src') !== src) h.setAttribute('src', src);
   const W = innerWidth, H = innerHeight, sc = Math.max(W / 1000, H / 450), ox = (W - 1000 * sc) / 2, oy = (H - 450 * sc) / 2;
   h.style.width = (160 * sc) + 'px'; h.style.left = (ox + (435 - 80) * sc) + 'px'; h.style.top = (oy + 428 * sc) + 'px';

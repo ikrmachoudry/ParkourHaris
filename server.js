@@ -311,8 +311,8 @@ function removePlayer(p) {
 
 function joinRoom(p, room) {
   p.room = room;
-  p.char = room.combat ? (Number.isInteger(p.char) && p.char >= 0 && p.char < CHARACTERS.length ? p.char : 0) : freeChar(room, p.char, p.id); if (!(p.skin >= 0 && p.skin < 9) || (p.skin < 4 && p.skin !== p.char)) p.skin = p.char;   // a GTA hero look belongs to its slot; the Jang soldiers (4..8) can sit in any slot
-  if (p.skin >= 4 && !room.combat) { const used = new Set([...room.players.values()].filter((q) => q.id !== p.id).map((q) => q.skin)); if (used.has(p.skin)) { let k = 4; while (k < 9 && used.has(k)) k++; p.skin = k < 9 ? k : p.char; } }
+  p.char = room.combat ? (Number.isInteger(p.char) && p.char >= 0 && p.char < CHARACTERS.length ? p.char : 0) : freeChar(room, p.char, p.id); if (!(p.skin >= 0 && p.skin < 11) || (p.skin < 4 && p.skin !== p.char)) p.skin = p.char;   // a GTA hero look belongs to its slot; the Jang soldiers (4..8) can sit in any slot
+  if (p.skin >= 4 && !room.combat) { const used = new Set([...room.players.values()].filter((q) => q.id !== p.id).map((q) => q.skin)); if (used.has(p.skin)) { let k = 4; while (k < 11 && used.has(k)) k++; p.skin = k < 11 ? k : p.char; } }
   room.players.set(p.id, p); if (room.combat) ghosts.set(p.id, p);   // v806: sessions of Jang team-up players (resume after a dropped connection)
   p.finished = false; p.finTime = 0; p.x = 0; p.y = 0; p.z = 0;
   send(p.ws, { t: 'joined', id: p.id, code: room.code, tok: p.tok }); sendBusy(room, p);
@@ -535,8 +535,8 @@ wss.on('connection', (ws, req) => {
         const c = m.char | 0;
         const taken = !room.combat && [...room.players.values()].some((q) => q.id !== p.id && q.char === c);
         if (taken || c < 0 || c >= CHARACTERS.length) return;
-        const sk = m.skin | 0; if (!room.combat && sk >= 4 && sk < 9 && [...room.players.values()].some((q) => q.id !== p.id && q.skin === sk)) return;   // two players never wear the same soldier
-        p.char = c; p.skin = sk >= 4 && sk < 9 ? sk : c;
+        const sk = m.skin | 0; if (!room.combat && sk >= 4 && sk < 11 && [...room.players.values()].some((q) => q.id !== p.id && q.skin === sk)) return;   // two players never wear the same soldier
+        p.char = c; p.skin = sk >= 4 && sk < 11 ? sk : c;
         bcast(room, lobbyMsg(room));
         break;
       }

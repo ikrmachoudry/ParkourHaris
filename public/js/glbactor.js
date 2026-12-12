@@ -430,10 +430,10 @@ export class GlbActor extends HeroActor {
 export const HERO_GLB = ['models/hero0.glb', 'models/hero1.glb', 'models/hero2.glb', 'models/hero3.glb', 'models/hero4.glb'];
 export const ZOMBIE_LOOK = { role: 'civilian', top: '#d3a794', pants: '#262b33', shoes: '#d3a794', skinTone: '#d3a794', hair: '#0d0a08', hat: null, sleeve: 5 };   // the procedural stand-in while hero4.glb loads
 // JANG has its own four soldiers (Mixamo bodies, ~9k triangles each); GTA keeps the MakeHuman ones
-export const JANG_GLB = ['models/jang0.glb', 'models/jang1.glb', 'models/jang2.glb', 'models/jang3.glb'];
+export const JANG_GLB = ['models/jang0.glb', 'models/jang1.glb', 'models/jang2.glb', 'models/jang3.glb', 'models/jang4.glb', 'models/jang5.glb'];   // jang4 = Science Daaaan (skin 9), jang5 = Wassdu Saiypa (skin 10)
 let jangSet = false;
 export const isJangSet = () => jangSet;
 export const setJangSet = (v) => { jangSet = !!v; };
 export const makeHero = (id, look, facial = true) => (id | 0) === 4 ? new GlbActor(4, HERO_GLB[4], { look: look || ZOMBIE_LOOK, zombie: true }) : jangSet && JANG_GLB[id | 0] ? new GlbActor(id, JANG_GLB[id | 0], { look, facial: false }) : HERO_GLB[id | 0] ? new GlbActor(id, HERO_GLB[id | 0], { look, facial }) : new HeroActor(id, look);
 // a look 0..7: 0..3 the GTA heroes, 4..7 the Jang soldiers (usable in GTA too)
-export const makeSkin = (skin, look, facial = true) => (skin | 0) === 8 ? new GlbActor(8, HERO_GLB[2], { look, facial: false }) : (skin | 0) >= 4 && (skin | 0) < 8 ? new GlbActor(skin | 0, JANG_GLB[(skin | 0) - 4], { look, facial: false }) : makeHero(skin, look, facial);
+export const makeSkin = (skin, look, facial = true) => (skin | 0) === 8 ? new GlbActor(8, HERO_GLB[2], { look, facial: false }) : (skin | 0) >= 4 && (skin | 0) < 8 ? new GlbActor(skin | 0, JANG_GLB[(skin | 0) - 4], { look, facial: false }) : (skin | 0) === 9 || (skin | 0) === 10 ? new GlbActor(skin | 0, JANG_GLB[(skin | 0) - 5], { look, facial: false }) : makeHero(skin, look, facial);

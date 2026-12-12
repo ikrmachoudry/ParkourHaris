@@ -2664,7 +2664,7 @@ $('b-zom').onclick = () => { A.initAudio(); A.sfx.click(); app.zom = !app.zom; t
 // ---- character cards
 function charCards(container, opts) {
   container.innerHTML = '';
-  SKINS.filter((c) => opts.jang ? c.jang : c.skin !== 8).forEach((c) => {
+  SKINS.filter((c) => opts.jang ? c.jang : c.skin < 8).forEach((c) => {
     const d = document.createElement('div'); d.className = 'card'; d.dataset.id = c.skin;
     d.innerHTML = `<img alt="${c.name}" src="${thumbs[c.skin] || ''}"><b style="color:${c.color}">${c.name.replace(" ", "<br>")}</b>`;   /* v577: last name under the first name */
     d.onclick = () => opts.onPick(c.skin);
@@ -2694,12 +2694,12 @@ function levelCards(container, opts) {
 }
 
 // ---- thumbnails of the three characters (rendered once with a temporary GL context)
-async function makeThumbs(skins = [0, 1, 2, 3], fall = false) {   // fall = the skydiving pose seen from behind and above (used to make the loading-screen pictures)
+async function makeThumbs(skins = [0, 1, 2, 3], fall = false, px = 1) {   // fall = the skydiving pose seen from behind and above (used to make the loading-screen pictures)
   // the heroes are GLB models that load in the background: wait until every one is in (or failed), then take the pictures
   const heroes = skins.map((i) => makeSkin(i));
   for (let w = 0; w < 100 && heroes.some((c) => c.ready === false && !c.failed); w++) await new Promise((res) => setTimeout(res, 200));
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  r.setSize(256, 320, false); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.setClearColor(0x000000, 0);
+  r.setPixelRatio(px); r.setSize(256, 320, false); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.setClearColor(0x000000, 0);
   const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#b9a4ff', 1.6));
   const dl = new THREE.DirectionalLight('#ffffff', 2.6); dl.position.set(3, 5, 6); sc.add(dl);
   const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.7;
@@ -3427,7 +3427,7 @@ $('p-quit').onclick = () => { A.sfx.back(); $('pause').classList.add('hidden'); 
 async function boot() {
   await ensureFont();
   stage = new Stage();
-  thumbs = ['', '', '', '', 'img/sk4.png', 'img/sk5.png', 'img/sk6.png', 'img/sk7.png', 'img/sk8.png'];
+  thumbs = ['', '', '', '', 'img/sk4.png', 'img/sk5.png', 'img/sk6.png', 'img/sk7.png', 'img/sk8.png', 'img/sk9.png', 'img/sk10.png'];
   makeThumbs().then((t) => { thumbs = t.concat(thumbs.slice(4)); document.querySelectorAll('.card[data-id] img').forEach((im) => { const u = t[+im.parentNode.dataset.id]; if (u) im.src = u; }); }).catch((e) => console.error(e));
   resize();
   stage.setTitle();
@@ -3661,7 +3661,7 @@ for (const el of document.querySelectorAll('#b-home-back, #b-profile-back, #b-le
 }
 try { initCrashLog(() => { const cs = race && race.mission && race.mission.cs, inf = renderer && renderer.info && renderer.info.memory, q = new URLSearchParams(location.search).get('map'); return { map: String(q || (cs && cs.on ? 'jang' : race ? 'gta' : 'menu')).slice(0, 20) + (cs && cs.on ? ' (jang)' : race ? ' (gta)' : ''), geo: inf ? inf.geometries : 0, tex: inf ? inf.textures : 0, fps: Math.round(window.__lag && window.__lag.fps || 0) }; }, 'v782'); } catch (e) { /* noop */ }   /* v702: leaves a note if the phone kills the tab (see crashlog.js) */
 globalThis.__phHold = () => !!(race && race.paused && !race.multi);   // map or menu open (single player): the mission directors stop too
-window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall) => makeThumbs(ids, fall), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
+window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, potatoize, Q, P, goWeak, bld: () => cmbLayout().buildings, clinic: () => { const b = cmbLayout().buildings.find((q) => q.kind === "clinic"); return { x: CMB.x + b.x, z: CMB.z + b.z, fy: b.fy }; }, get voice() { return voice; }, onLobby: (m) => onLobby(m),  towers: () => cmbLayout().towers, openProfile: (m) => openProfile(m), renderLobby: () => renderLobby(), thumbsFor: (ids, fall, px) => makeThumbs(ids, fall, px), loadScreen, THREE, A, rend: renderer, app, Remote, stepBody, newBody, startSingle: (l) => startSingle(l), keys, press, touch, get race() { return race; }, get stage() { return stage; } };
 
 
 // ------------------------------------------------------------------ touch controls

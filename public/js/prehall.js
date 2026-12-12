@@ -119,7 +119,7 @@ export function startHall(o) {
   const ppl = (o.ppl || []).filter((p) => p.id !== undefined);
   const actors = new Map();
   const mk = (p, i) => {
-    const sk = p.skin | 0, jsOld = isJangSet(); setJangSet(true); let c; try { c = sk >= 4 && sk <= 8 ? makeSkin(sk, undefined, false) : makeHero((p.char | 0) % 4, undefined, false); } finally { setJangSet(jsOld); }   /* v753: the SAME characters as in the match: the Jang models (the hall opens before the match switches the Jang set on, so skins 0-3 used to be the old city heroes) */ const ang = (i / Math.max(1, ppl.length)) * 6.283 + 0.4, rr = 4 + (i % 2) * 2.2;
+    const sk = p.skin | 0, jsOld = isJangSet(); setJangSet(true); let c; try { c = sk >= 4 && sk <= 10 ? makeSkin(sk, undefined, false) : makeHero((p.char | 0) % 4, undefined, false); } finally { setJangSet(jsOld); }   /* v753: the SAME characters as in the match: the Jang models (the hall opens before the match switches the Jang set on, so skins 0-3 used to be the old city heroes) */ const ang = (i / Math.max(1, ppl.length)) * 6.283 + 0.4, rr = 4 + (i % 2) * 2.2;
     const x = Math.cos(ang) * rr, z = Math.sin(ang) * rr * 0.7 + 1;
     c.group.position.set(x, 0, z); scene.add(c.group);
     /* v754: a simple soldier shown at once while the real model is still loading (a phone can take a long time: nothing used to show) */
