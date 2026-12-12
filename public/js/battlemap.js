@@ -585,7 +585,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
     }
   };
   for (const p of L.props) { if (p.pub && kitDraw(p)) continue; if (mp[p.k]) mp[p.k](p); else if (p.k === 'round') round(p); else if (p.k === 'tower') {
-    const t = L.towers.find((q) => Math.abs(q.x - p.x) < 0.1 && Math.abs(q.z - p.z) < 0.1), py = t.py, gy = p.y, X = p.x, Z = p.z, wc = '#a5a59f';
+    const t = L.towers.find((q) => Math.abs(q.x - p.x) < 0.1 && Math.abs(q.z - p.z) < 0.1), py = t.py, gy = p.y, X = p.x, Z = p.z, SILO = t.flag === 'silo', wc = SILO ? '#b9bec4' : '#a5a59f';   /* v827: flag 'silo' = a Gojra yard silo built as a tall tower: grey steel, no shooting windows, no flag */
     const O = TW.O, S2 = TW.S2, K = TW.K;
     // v222: a ROUND tower - a real cylinder wall with a door, a round core, and a true spiral stair (wedge-shaped steps, no corners, no landings)
     const NS = t.n, DPH = 2 * Math.PI / TW.per, ST = TW.ST, DOOR = TW.door;
@@ -595,7 +595,7 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
       else { sh.moveTo(r1 * Math.cos(a0), r1 * Math.sin(a0)); sh.absarc(0, 0, r1, a0, a1, false); sh.lineTo(r0 * Math.cos(a1), r0 * Math.sin(a1)); sh.absarc(0, 0, r0, a1, a0, true); sh.closePath(); }
       const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: seg }); g.rotateX(-Math.PI / 2); g.translate(X, y0, Z); return g; };
     B.add('wall', sector(S2, O, DOOR, Math.PI * 2 - DOOR, gy - 1, 3.9, 56), wc, 0.04);   // the wall below the door lintel: open at the door
-    { let cur = gy + 2.9; for (const w of towerWins(gy, NS)) { B.add('wall', sector(S2, O, 0, Math.PI * 2, cur, w.y0 - cur, 56), wc, 0.04); B.add('wall', sector(S2, O, w.ph + w.hw, w.ph - w.hw + Math.PI * 2, w.y0, w.y1 - w.y0, 56), wc, 0.04); cur = w.y1; }   // v237: the wall with the shooting windows cut out
+    { let cur = gy + 2.9; for (const w of SILO ? [] : towerWins(gy, NS)) { B.add('wall', sector(S2, O, 0, Math.PI * 2, cur, w.y0 - cur, 56), wc, 0.04); B.add('wall', sector(S2, O, w.ph + w.hw, w.ph - w.hw + Math.PI * 2, w.y0, w.y1 - w.y0, 56), wc, 0.04); cur = w.y1; }   // v237: the wall with the shooting windows cut out
       B.add('wall', sector(S2, O, TW.ledge + TW.lhw, TW.ledge - TW.lhw + Math.PI * 2, cur, py + 1.2 - cur, 56), wc, 0.04); B.add('wall', sector(S2, O, TW.ledge - TW.lhw, TW.ledge + TW.lhw, cur, py - 0.3 - cur, 12), wc, 0.04);   // v251: the roof wall has a gap = the LEDGE to jump from
       B.add('wall', sector(O - 0.9, O + 0.02, TW.ledge - TW.lhw, TW.ledge + TW.lhw, py - 0.3 + 0.004, 0.02, 8), '#ffcc00', 0.03); B.add('wall', sector(O - 0.45, O + 0.03, TW.ledge - TW.lhw, TW.ledge + TW.lhw, py - 0.3 + 0.008, 0.02, 8), '#1c1c1c', 0.03);   /* v502: the yellow/black hazard stripes were 0.34 m thick blocks, but the real floor of the ledge (and its collision) is flush with the platform: they looked like a wall piece you sink into. Now thin paint ON the floor */ }   // yellow + black hazard edge
     for (let y = gy + 3.4; y < py; y += 3.4) { const bg = new THREE.CylinderGeometry(O + 0.06, O + 0.06, 0.22, 56, 1, true); bg.translate(X, y + 0.11, Z); B.add('trim', bg, '#8d8d87', 0); }   // bands round the shaft
@@ -610,8 +610,8 @@ export function buildBattleMap(quality = 1) { flags.length = 0;
         const lh = (q.y1 - q.y0) + 1.0;
         const np = Math.max(1, Math.ceil(lh / 5)), ph = lh / np; let placed = !!dm; if (dm) for (let pi = 0; pi < np; pi++) placed = place('ladder', q.x, q.y0 + ph * (pi + 0.5), q.z, 1.05, ph + 0.02, 0.28, q.phi) && placed;   /* v504: a long ladder is stacked from 5 m pieces (the rungs keep their spacing) */
         if (!placed) for (const sx of [-0.45, 0.45]) B.box('metal', q.x + sx - 0.03, q.y0, q.z - 0.03, q.x + sx + 0.03, q.y0 + lh, q.z + 0.03, '#9a9a9a', 0); } }
-    B.box('metal', X + 2.0, py, Z - 2.2, X + 2.2, py + 7.5, Z - 2.0, '#cfcfcf', 0);   // the flag mast
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2, 12, 6), new THREE.MeshBasicMaterial({ map: flagTex("pk"), side: THREE.DoubleSide })); fl.position.set(X + 2.2 + 1.7, py + 6.2, Z - 2.1); fl.userData.base = fl.geometry.attributes.position.array.slice(); flags.push(fl); group.add(fl);
+    if (!SILO) { B.box('metal', X + 2.0, py, Z - 2.2, X + 2.2, py + 7.5, Z - 2.0, '#cfcfcf', 0);   // the flag mast
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2, 12, 6), new THREE.MeshBasicMaterial({ map: flagTex("pk"), side: THREE.DoubleSide })); fl.position.set(X + 2.2 + 1.7, py + 6.2, Z - 2.1); fl.userData.base = fl.geometry.attributes.position.array.slice(); flags.push(fl); group.add(fl); }
     // v300: the spinning parachute pack + ring on the roof are gone (you walk off the ledge and free-fall, the parachute opens by itself)
     B.box('conc', X + TW.O - 0.1, py - 0.62, Z - 0.85, X + TW.O + 2.2, py - 0.3, Z + 0.85, '#a5a59f', 0.02); B.box('trim', X + TW.O + 2.0, py - 0.3, Z - 0.85, X + TW.O + 2.2, py - 0.24, Z + 0.85, '#ffd60a', 0);   // v300: the small LEDGE platform (yellow edge)
     // v369: the DOOR is painted so it can be found from anywhere round the tower: yellow / black hazard stripes down both sides and across the top (the door is on the south side)

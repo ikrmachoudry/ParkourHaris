@@ -15,7 +15,7 @@ export const yardAt = (x, z, m = 0) => {   // 1 on the concrete pad and on the s
   for (const s of SILOS) if (Math.hypot(x - YARD.x - s.u, z - YARD.z - s.v) < s.r + 6.6 + m) return 1; return 0; };
 /* v732 THE TWO SILOS (the default map's silo, copied: steel cylinder + FLAT roof + the photo poster; here wider and taller). u, v = the centre from the yard centre, r = radius, h = height, dir = which way the outside stair winds up (+1 / -1).
    The stair: 60 open steel treads of 0.283 m rise round the outside (2.2 turns, 1.4 m wide, a rail on the outer edge), it starts on the yard side at ground level and ends in a landing level with the flat roof; the roof has a low parapet (you can vault it) except at the landing. */
-export const SILOS = [{ u: 42, v: -10, r: 4.2, h: 17, dir: 1 }, { u: 42, v: 10, r: 4.2, h: 17, dir: -1 }];
+export const SILOS = [{ u: 42, v: -10, r: 4.4, h: 17.1, dir: 1 }, { u: 42, v: 10, r: 4.4, h: 17.1, dir: -1 }];
 /* v825: the silo stair is now STRAIGHT flights (user: "make straight stairs instead of round ones"): a square stair path round the cylinder - up the yard-side (west) face from the ground, a corner landing, along the north face, a landing, down the east face (climbing), a landing, back along the south face to a final landing that touches the roof. Every tread 1.4 m wide; rails on both sides; the landings stand on columns at their outer corners.
    siloStair(s) -> { steps: [{x0, z0, x1, z1 (from the silo centre), top, ax}], lands: [{x0, z0, x1, z1, top}], rails: [{x0, z0, x1, z1, y0, y1}], cols: [[x, z, top]], poly: { out: [[x, z, y]...], inn: [...] }, aT (the angle of the roof edge where the stair arrives) } - mirrored for dir -1 */
 export const siloStair = (s) => {
@@ -184,17 +184,7 @@ export function yardSolids(add, h) {
     } else add(cx - hx, cz - hz, cx + hx, cz + hz, Y(2.6) - 0.1, Y(2.6), 0, 'floor');
     add(cx - hx, cz - hz, cx + hx, cz - hz + 0.1, Y(2.6), Y(2.6) + 1.1, 1, 'rail'); add(cx + hx - 0.1, cz - hz, cx + hx, cz + hz, Y(2.6), Y(2.6) + 1.1, ti === 0 ? 1 : 1, 'rail');
   }
-  // v732 the silos: a RING of small wall cells (the drawing is a real cylinder), a disc of roof cells and the parapet; v825: the stair is STRAIGHT flights (siloStair): thin tread plates (open underneath), landings, rails on both sides, columns under the landings
-  for (const s of SILOS) {
-    const [cx, cz] = W(s.u, s.v), top = Y(s.h), st = siloStair(s), aT = st.aT, angD = (a) => Math.abs((((a - aT + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
-    for (let k = 0; k < 60; k++) { const a = k * 2 * Math.PI / 60, x = cx + Math.cos(a) * (s.r - 0.3), z = cz + Math.sin(a) * (s.r - 0.3); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, gy - 0.5, top, 0, 'wall'); }
-    for (let ix = -6; ix < 6; ix++) for (let iz = -6; iz < 6; iz++) { const x = ix * 0.8 + 0.4, z = iz * 0.8 + 0.4; if (Math.hypot(x, z) > s.r - 0.1) continue; add(cx + x - 0.4, cz + z - 0.4, cx + x + 0.4, cz + z + 0.4, top - 0.3, top, 0, 'roof'); }   // the flat roof (a disc of cells)
-    for (let k = 0; k < 40; k++) { const a = k * 2 * Math.PI / 40; if (angD(a) < 0.4) continue; const x = cx + Math.cos(a) * (s.r - 0.12), z = cz + Math.sin(a) * (s.r - 0.12); add(x - 0.22, z - 0.22, x + 0.22, z + 0.22, top, top + 0.95, 1, 'wall'); }   // the low parapet (vault over it), open where the stair arrives
-    for (const t of st.steps) add(cx + t.x0, cz + t.z0, cx + t.x1, cz + t.z1, Y(t.top) - 0.25, Y(t.top), 0, 'step');
-    for (const l of st.lands) add(cx + l.x0, cz + l.z0, cx + l.x1, cz + l.z1, Y(l.top) - 0.3, Y(l.top), 0, 'floor');
-    for (const r of st.rails) add(cx + r.x0, cz + r.z0, cx + r.x1, cz + r.z1, Y(r.y0), Y(r.y1), 1, 'rail');
-    for (const [x, z, t] of st.cols) add(cx + x - 0.15, cz + z - 0.15, cx + x + 0.15, cz + z + 0.15, gy - 0.3, Y(t) - 0.3, 0, 'prop');
-  }
+  /* v827: the silos' collision is the default map's tall-tower build (combat.js tower(): shaft, door, landings, ladders, roof), not made here any more */
   for (const b of BARRIERS) { const [x, z] = W(b.u, b.v), w = b.ax === 'x' ? 3.0 : 0.6, d = b.ax === 'x' ? 0.6 : 3.0; add(x - w / 2, z - d / 2, x + w / 2, z + d / 2, gy, gy + 0.9, 1, 'prop'); }
   for (const [u, v, s] of CRATES) { const [x, z] = W(u, v); add(x - s / 2, z - s / 2, x + s / 2, z + s / 2, gy, gy + s, 1, 'prop'); }
   for (const [u, v] of DRUMS) { const [x, z] = W(u, v); add(x - 0.3, z - 0.3, x + 0.3, z + 0.3, gy, gy + 0.9, 1, 'prop'); }

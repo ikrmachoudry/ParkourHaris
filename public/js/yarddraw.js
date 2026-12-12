@@ -1,7 +1,7 @@
 /* v731 THE CONTAINER YARD: everything that is DRAWN of it (yard.js has the layout and the collision). Static things go into the map's merged batches B (almost free); nothing moves.
    Remove: yard.js YARD_ON = false (battlemap.js then never calls drawYard). */
 import * as THREE from 'three';
-import { YARD, YC, WH, SCAF, BARRIERS, CRATES, DRUMS, POLES, WH_CRATES, SILOS, siloStair, yardContainers, yardFlights, yardPlanks } from './yard.js';
+import { YARD, YC, WH, SCAF, BARRIERS, CRATES, DRUMS, POLES, WH_CRATES, SILOS, yardContainers, yardFlights, yardPlanks } from './yard.js';
 
 const CL = 12.2, CW = 2.44, CH = 2.6;
 const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
@@ -138,26 +138,12 @@ export function drawYard(B, group, cmbH) {
   for (const s of SILOS) {
     const [cx, cz] = W(s.u, s.v), r = s.r, h = s.h, top = Y(h), cyl = (r0, hh, y, col, mat = 'pmetal', seg = 40) => { const g = new THREE.CylinderGeometry(r0, r0, hh, seg); g.translate(cx, y + hh / 2, cz); slab(mat, g, col, 0.03); };
     cyl(r + 6.6, 0.07, gy, '#9c9b95', 'pconc', 48);   // the concrete apron
-    cyl(r, h, gy, '#b9bec4');   // the steel body
-    cyl(r + 0.2, 0.5, gy, '#7d838a');   // the foot ring
-    for (const y of [1.6, 5.6, 9.6, 13.6, 16.2]) cyl(r + 0.07, 0.26, gy + y, '#8e949b');   // the steel bands
-    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, g = new THREE.BoxGeometry(0.07, h - 0.9, 0.07); g.rotateY(-a + Math.PI / 2); g.translate(cx + Math.cos(a) * (r + 0.04), gy + 0.5 + (h - 0.9) / 2, cz + Math.sin(a) * (r + 0.04)); slab('pmetal', g, '#a4aab1', 0.02); }   // the seams between the steel sheets
-    cyl(r + 0.16, 0.3, top - 0.3, '#9ea4ab');   // the roof rim (its top is exactly the walkable roof)
-    { const st = siloStair(s), aT = st.aT, angD = (a) => Math.abs((((a - aT + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
-      for (let k = 0; k < 40; k++) { const a = k * Math.PI / 20.0; if (angD(a) < 0.4) continue;
-        const g = new THREE.BoxGeometry(0.34, 0.95, 0.66); g.rotateY(-a); g.translate(cx + Math.cos(a) * (r - 0.12), top + 0.475, cz + Math.sin(a) * (r - 0.12)); slab('pmetal', g, '#8d9399', 0.02); }   // the parapet blocks
-      box('pmetal', cx - 0.9, top, cz - 0.9, cx + 0.9, top + 0.12, cz + 0.9, '#6e747a', 0.02); box('pmetal', cx - 0.6, top + 0.12, cz - 0.6, cx + 0.6, top + 0.5, cz + 0.6, '#9aa0a6', 0.02);   // a roof hatch + vent (just a picture)
-      // v825 the STRAIGHT stair: steel tread plates with a riser plate, the landings with a thick edge, columns under the landings, a hand rail with posts on both sides
-      const rise = s.h / st.steps.length;
-      for (const t of st.steps) { const y = Y(t.top); box('pmetal', cx + t.x0, y - 0.08, cz + t.z0, cx + t.x1, y, cz + t.z1, '#4f555b', 0.03);
-        box('trim', cx + t.x0, y - rise, cz + t.z0, cx + t.x1, y - 0.08, cz + t.z1, '#2f3438', 0.02); }   // plate + a dark filled block under it (the stair looks like a real steel stair, not floating plates)
-      for (const l of st.lands) { const y = Y(l.top); box('pmetal', cx + l.x0, y - 0.3, cz + l.z0, cx + l.x1, y, cz + l.z1, '#4f555b', 0.03); box('pmetal', cx + l.x0 - 0.03, y - 0.34, cz + l.z0 - 0.03, cx + l.x1 + 0.03, y - 0.25, cz + l.z1 + 0.03, '#8d9399', 0.02); }
-      for (const [x, z, t] of st.cols) box('pmetal', cx + x - 0.12, gy, cz + z - 0.12, cx + x + 0.12, Y(t) - 0.3, cz + z + 0.12, '#6e747a', 0.02);
-      for (const line of [st.poly.out, st.poly.inn]) { let prev = null; for (const [x, z, t] of line) { const px = cx + x, pz = cz + z, y = Y(t); box('pmetal', px - 0.025, y, pz - 0.025, px + 0.025, y + 1.0, pz + 0.025, '#8d9399', 0.02); if (prev) rod('pmetal', prev[0], prev[1] + 1.0, prev[2], px, y + 1.0, pz, 0.05, '#8d9399'); prev = [px, y, pz]; } } }
+    /* v827: the silo BODY (cylinder, door, hollow inside, landings, ladders, roof, parapet, ledge) is now the default map's tall-tower build (combat.js tower() + battlemap.js, flag 'silo'); only the apron, the sheet seams and the photo poster are drawn here */
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; if (Math.sin(a) > 0 && Math.abs(Math.cos(a)) * (r + 0.04) < 2.2) continue; const g = new THREE.BoxGeometry(0.07, h - 0.9, 0.07); g.rotateY(-a + Math.PI / 2); g.translate(cx + Math.cos(a) * (r + 0.04), gy + 3.9 + (h - 4.8) / 2, cz + Math.sin(a) * (r + 0.04)); slab('pmetal', g, '#a4aab1', 0.02); }   // the seams between the steel sheets
     // the photo poster of the default silo (Haris's beanie picture, cut out), curved round the steel, facing the yard
     if (typeof document !== 'undefined') {
       if (!drawYard.pm) { const tx = new THREE.TextureLoader().load('models/props/silo-pic.webp'); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; drawYard.pm = new THREE.MeshLambertMaterial({ map: tx, transparent: true, alphaTest: 0.03, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); }
-      const ph = 12.4, pw = ph * 0.639, arc = pw / (r + 0.05), face = Math.atan2(YARD.x - cx, YARD.z - cz), g = new THREE.CylinderGeometry(r + 0.05, r + 0.05, ph, 28, 1, true, face - arc / 2, arc);
+      const ph = 12.4, pw = ph * 0.639, arc = pw / (r + 0.1), face = Math.atan2(YARD.x - cx, YARD.z - cz), g = new THREE.CylinderGeometry(r + 0.1, r + 0.1, ph, 28, 1, true, face - arc / 2, arc);
       const m = new THREE.Mesh(g, drawYard.pm); m.position.set(cx, gy + 2.2 + ph / 2, cz); m.name = 'siloPhoto'; group.add(m);
     }
   }
