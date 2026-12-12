@@ -73,7 +73,7 @@ export function drawScrap(B, group, cmbH) {
     for (let a = 0.6; a < len - 0.3; a += 0.9) slab('pmetal', arch(R + 0.07, R - t - 0.02, 0.16, a), '#6d7378', 0.02);   // ring ribs
     for (const e of [0, len - 0.25]) slab('pconc', arch(R + 0.2, R - t - 0.1, 0.25, e), '#a9a69c', 0.03);   // concrete end arches
     // dirt banks on both sides, the floor inside
-    for (const s of [-1, 1]) { const v0 = z + s * (R - 0.4), v1 = z + s * (R + 1.5); box('pground', x0, y, Math.min(v0, v1), x0 + len, gy + 0.45, Math.max(v0, v1), '#7a6a52', 0.1); }
+    for (const s of [-1, 1]) { const v0 = z + s * (R - 0.3), v1 = z + s * (R + 1.5); box('pground', x0, y, Math.min(v0, v1), x0 + len, gy + 0.45, Math.max(v0, v1), '#7a6a52', 0.1); }
     box('pconc', x0 + 0.1, gy + 0.06, z - R + 0.4, x0 + len - 0.1, gy + 0.1, z + R - 0.4, '#77736a', 0.04);
   }
   // the hut stair's side walls + a rail on the roof deck
@@ -84,7 +84,8 @@ export function drawScrap(B, group, cmbH) {
   // ---------------------------------------------------------------- THE SHED: mono-pitch corrugated roof (high at the back), a rusty door frame
   { const S = SHED, [cx, cz] = W((S.u0 + S.u1) / 2, (S.v0 + S.v1) / 2), w = S.u1 - S.u0 + 0.6, d = S.v1 - S.v0 + 0.6, rise = 0.9, ang = Math.atan2(rise, d), g = new THREE.BoxGeometry(w, 0.16, Math.hypot(d, rise)); g.rotateX(-ang); g.translate(cx, gy + S.h + 0.35, cz); slab('pmetal', g, '#8a8f93', 0.04);
     const [x0, z0] = W(S.u0, S.v0), [x1, z1] = W(S.u1, S.v1); box('pmetal', x0 - 0.2, gy + S.h, z0 - 0.2, x1 + 0.2, gy + S.h + 0.9, z0 - 0.02, '#8a8f93', 0.03);
-    box('pconc', x0 - 0.1, gy, z0 - 0.1, x1 + 0.1, gy + 0.5, z1 + 0.1, '#8f8b82', 0.03); }
+    /* v826: the shed's concrete foot is a RING round the walls (it was a solid 0.5 m block filling the shed = clipping in the floor); the door gap stays open */
+    { const [da] = W(S.u0 + 2.2, 0), [db] = W(S.u0 + 4.4, 0); box('pconc', x0 - 0.1, gy, z0 - 0.1, x1 + 0.1, gy + 0.5, z0 + 0.15, '#8f8b82', 0.03); box('pconc', x0 - 0.1, gy, z0, x0 + 0.15, gy + 0.5, z1 + 0.1, '#8f8b82', 0.03); box('pconc', x1 - 0.15, gy, z0, x1 + 0.1, gy + 0.5, z1 + 0.1, '#8f8b82', 0.03); box('pconc', x0 - 0.1, gy, z1 - 0.15, da, gy + 0.5, z1 + 0.1, '#8f8b82', 0.03); box('pconc', db, gy, z1 - 0.15, x1 + 0.1, gy + 0.5, z1 + 0.1, '#8f8b82', 0.03); } }
 
   // ---------------------------------------------------------------- THE CRANE (red lattice mast, jib with trolley, counter-weight, cab) + the hanging JET
   { const C = CRANE, [cx, cz] = W(C.u, C.v), top = gy + C.h, post = 0.14, sp = 0.85;

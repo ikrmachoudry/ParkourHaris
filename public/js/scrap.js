@@ -29,7 +29,11 @@ export const HANGAR = { u0: -31, u1: -13, v0: -23, v1: -7, h: 5.6, peak: 8.6, do
   wall('u', H.v0, H.u0, H.u1, D, 0, H.h, [[-24, -21.8, 0, 2.6]], 'pmetal', wc);                              // north (rear) wall + a rear door
   wall('v', H.u0, H.v0, H.v1, D, 0, H.h, [[-14, -12, 1.8, 3.0]], 'pmetal', wc);                              // west wall + a window
   wall('v', H.u1, H.v0, H.v1, D, 0, H.h, [[-14, -11.8, 0, 2.5], [-20, -18, 1.8, 3.0]], 'pmetal', wc);        // east wall: a side door + a window
-  bx('pconc', H.u0 - 0.04, H.v0 - 0.04, H.u1 + 0.04, H.v1 + 0.04, 0, 1.15, base);                           // the concrete block plinth (drawn on the outside)
+  /* v826: the concrete plinth is a RING round the walls (it used to be one solid 1.15 m block filling the whole hall = the floor you saw was 1.15 m above where you walked = 'clipping in the floor'); drawing only, with the same door / window holes as the walls */
+  wall('u', H.v1, H.u0 - 0.1, H.u1 + 0.1, D + 0.1, 0, 1.15, [[H.door[0], H.door[1], 0, H.door[2]]], 'pconc', base, null);
+  wall('u', H.v0, H.u0 - 0.1, H.u1 + 0.1, D + 0.1, 0, 1.15, [[-24, -21.8, 0, 2.6]], 'pconc', base, null);
+  wall('v', H.u0, H.v0, H.v1, D + 0.1, 0, 1.15, [], 'pconc', base, null);
+  wall('v', H.u1, H.v0, H.v1, D + 0.1, 0, 1.15, [[-14, -11.8, 0, 2.5]], 'pconc', base, null);
   bx('proof', H.u0 - 0.5, H.v0 - 0.5, H.u1 + 0.5, H.v1 + 0.5, H.h, H.h + 0.25, '#8c8f93', 'roof');        // the roof (flat for the collision; the drawing adds the gable)
 }
 export const HANGAR_CRATES = [[-29, -20.5, 1.2], [-29, -19.2, 1.2], [-27.8, -20.5, 1.2], [-15, -21, 1.1], [-15, -19.8, 1.1], [-16.2, -21, 1.1], [-29, -9, 1.1]];
@@ -45,7 +49,11 @@ export const WHITE = { u0: 17, u1: 31, v0: -17, v1: -3, h1: 3.3, h2: 6.6, stair:
   wall('u', Wb.v0, Wb.u0, Wb.u1, D, 0, h1, [[21, 23, 1.1, 2.3]], 'pmetal', wc);
   wall('v', Wb.u0, Wb.v0, Wb.v1, D, 0, h1, [[-11, -8.8, 0, 2.4]], 'pmetal', wc);
   wall('v', Wb.u1, Wb.v0, Wb.v1, D, 0, h1, [[-12, -9, 1.1, 2.3]], 'pmetal', wc);
-  bx('pmetal', Wb.u0 - 0.05, Wb.v0 - 0.05, Wb.u1 + 0.05, Wb.v1 + 0.05, 0, 1.35, bl);   // the blue corrugated base (drawn over the wall's lower part)
+  /* v826: the blue base is a RING over the lower part of the walls (it was one solid 1.35 m block filling the whole ground floor) with the door holes cut out; 1.1 m high = under the window sills */
+  wall('u', Wb.v1, Wb.u0 - 0.1, Wb.u1 + 0.1, D + 0.1, 0, 1.1, [[18.2, 20.6, 0, 2.2]], 'pmetal', bl, null);
+  wall('u', Wb.v0, Wb.u0 - 0.1, Wb.u1 + 0.1, D + 0.1, 0, 1.1, [], 'pmetal', bl, null);
+  wall('v', Wb.u0, Wb.v0, Wb.v1, D + 0.1, 0, 1.1, [[-11, -8.8, 0, 2.4]], 'pmetal', bl, null);
+  wall('v', Wb.u1, Wb.v0, Wb.v1, D + 0.1, 0, 1.1, [], 'pmetal', bl, null);
   bx('pconc', Wb.u0 - 0.1, Wb.v0 - 0.1, Wb.u1 + 0.1, Wb.v1 + 0.1, h1 - 0.25, h1, '#bdb9ac', 'floor');   // the first floor slab (also the ceiling)
   // upper floor: a door on the south wall (onto the balcony), windows east / west / north
   wall('u', Wb.v1, Wb.u0, Wb.u1, D, h1, h2, [[18.2, 20.6, h1, h1 + 2.4], [26.5, 28.5, h1 + 1.1, h1 + 2.3]], 'pmetal', wc);
@@ -83,6 +91,20 @@ export const SHED = { u0: 6, u1: 13, v0: -23, v1: -18, h: 3.0 };
 export const CRANE = { u: -3, v: -22, h: 17, jibTo: -5.5, hook: [-3, -8.2], hookY: 14.2 };
 bx('pmetal', CRANE.u - 0.9, CRANE.v - 0.9, CRANE.u + 0.9, CRANE.v + 0.9, 0, CRANE.h, '#b3362b', 'prop');
 export const JET = { u: -3, v: -8.2, y: 10.4, yaw: 0.0, pitch: -0.34, roll: 0.07 };
+/* v826: the hanging JET is solid (bullets, the camera and anyone on a roof used to pass through it): the same body / wings / tail / fins as scrapdraw.js, sliced into small boxes, turned by the same pitch / roll the drawing uses */
+{ const J = JET, pa = J.pitch * 0.5, rl = J.roll, cR = Math.cos(rl), sR = Math.sin(rl), cP = Math.cos(pa), sP = Math.sin(pa);
+  const rot = (x, y, z) => { const x1 = x * cR - y * sR, y1 = x * sR + y * cR; return [x1, y1 * cP - z * sP, y1 * sP + z * cP]; };   // roll (about z) then pitch (about x); yaw is 0
+  const put = (x0, x1, y0, y1, z0, z1) => { let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const r = rot(x, y, z); for (let i = 0; i < 3; i++) { a[i] = Math.min(a[i], r[i]); b[i] = Math.max(b[i], r[i]); } } bx(null, J.u + a[0], J.v + a[2], J.u + b[0], J.v + b[2], J.y + a[1], J.y + b[1], '#98a2ab', 'prop'); };
+  const prof = [[0.0, 7.6], [0.18, 7.3], [0.45, 6.4], [0.75, 5.0], [0.95, 3.4], [1.05, 1.5], [1.08, -1.0], [1.12, -3.0], [1.1, -5.0], [0.95, -6.6], [0.7, -7.6]], rAt = (z) => { for (let i = 0; i < prof.length - 1; i++) { const [r0, z0] = prof[i], [r1, z1] = prof[i + 1]; if (z <= z0 && z >= z1) return r1 + (r0 - r1) * (z - z1) / (z0 - z1); } return 0; };
+  for (let z = -7.6; z < 7.6 - 0.01; z += 0.95) { const z1 = Math.min(7.6, z + 0.95), r = Math.max(rAt(z), rAt(z1)); if (r > 0.05) put(-r, r, -r, r, z, z1); }   // the body
+  put(-1.17, -0.07, -0.65, 0.45, -7.9, -5.7); put(0.07, 1.17, -0.65, 0.45, -7.9, -5.7);   // the two engine nozzles
+  put(-1.3, -0.6, -0.75, 0.05, 1.5, 3.7); put(0.6, 1.3, -0.75, 0.05, 1.5, 3.7);   // the intakes
+  put(-0.6, 0.6, 0.0, 1.25, 2.05, 5.15);   // the canopy
+  for (const sg of [-1, 1]) {
+    for (let x = 0; x < 5.6 - 0.01; x += 0.8) { const x1 = Math.min(5.6, x + 0.8), zMax = 1.2 - (1.2 + 3.4) * x / 5.6, zMin = -4.8 + 0.2 * x1 / 5.6; put(sg > 0 ? x : -x1, sg > 0 ? x1 : -x, -0.06, 0.1, zMin, zMax); }   // the delta wing (leading edge from (0, 1.2) to (5.6, -3.4), trailing edge at -4.8..-4.6)
+    for (let x = 0; x < 2.5 - 0.01; x += 0.85) { const x1 = Math.min(2.5, x + 0.85), zMax = -4.4 - 1.8 * x / 2.5, zMin = -7.0 - 0.2 * x1 / 2.5; put(sg > 0 ? x : -x1, sg > 0 ? x1 : -x, -0.12, 0.0, zMin, zMax); }   // the tailplane
+    put(sg > 0 ? 0.45 : -1.1, sg > 0 ? 1.1 : -0.45, 0.7, 3.35, -6.95, -5.05);   // the tail fin
+  } }
 
 // ---------------------------------------------------------------- 6. props. v825: NOTHING is stacked any more (the piles of containers / wrecks / scrap cubes are gone) and every collision box now matches what is drawn, so bullets and the camera never meet an invisible corner
 export const CONTAINERS = [[-17, 17.5, 'x', '#2f6b4a'], [22, 8.5, 'x', '#8f4a2c'], [-3, 21.5, 'x', '#8f4a2c'], [-27, 21, 'z', '#2f5fa6']];   // [u, v, along, colour] - one container each (single tier)
