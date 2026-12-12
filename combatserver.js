@@ -8,7 +8,7 @@ export class CombatHost {
   botsMsg() { const rb = this.sim.bots.filter((q) => !q.droid); return { t: 'cb', na: rb.filter((q) => q.alive).length, nt: rb.length, st: q2(this.sim.t), b: this.sim.bots.map((b) => [q2(b.x), q2(b.z), q2(b.yaw), Math.max(0, b.hp | 0), b.alive ? 1 : 0, +(b.speed || 0).toFixed(1), b.walk ? 1 : 0, Math.max(0, BOT_W.indexOf(b.weapon)), b.y == null ? null : q2(b.y), b.stn | 0, +(b.thr || 0).toFixed(2), b.droid ? b.dtm + 1 : 0, b.sq | 0]), ...(this.sim.animals.length ? { an: this.sim.animals.map((a) => [q2(a.x), q2(a.z), q2(a.yaw), Math.max(0, a.hp | 0), a.alive ? 1 : 0, a.st | 0, a.fl ? 1 : 0, q2(a.ph || 0)]) } : null) }; }   /* v696: + the village animals [x, z, yaw, hp, alive, state, burning, oxen phase] */
   lootItem(it) { return [it.id, it.k, q2(it.x), q2(it.z), it.spot, it.am && typeof it.am === 'object' ? [it.am.mag | 0, it.am.res | 0] : 0, it.alive ? 1 : 0, it.gold | 0, it.y === undefined ? null : q2(it.y)]; }
   addDroid(tm) { this.sim.addDroid(tm); }
-  addSquad(n, sd) { this.sim.addSquad(n, sd); }   // v829: the AI SQUAD of Science-Daan bots
+  addSquad(n, sd, ally) { this.sim.addSquad(n, sd, ally); }   // v829: the AI SQUAD of Science-Daan bots
   dropDroid(tm) { for (const b of this.sim.bots) if (b.droid && b.dtm === (tm | 0) && b.alive) { b.alive = false; b.hp = 0; b.respawn = 1e9; b.dieT = 0; } }   // v720: the team is out: its INTELLIDROID goes with it   // v457: INTELLIDROID
   init(id) { this.sendTo(id, { ...this.botsMsg(), t: 'cinit', l: this.sim.loot.filter((it) => it.alive).map((it) => this.lootItem(it)) }); }
   tick(dt, players) {   // players: [{id, x, z, al}] in world coordinates
