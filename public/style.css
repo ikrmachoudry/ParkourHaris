@@ -2134,11 +2134,12 @@ body.touch #c-hp > div:nth-child(2) { height: 13px !important; border-radius: 7p
 body.touch #c-hp .cp-b { border-radius: 6px; }
 body.touch #c-hp .cp-bs > div { height: 6px !important; }
 /* the bar of guns: [+ medic] [gun] [gun] [grenade] */
-body.touch #c-slots.t { bottom: 62px; gap: 6px; align-items: flex-end; }
+body.touch #c-slots.t { bottom: 50px; gap: 6px; align-items: flex-end; }   /* v837: the gun bar sits 12 px lower, right above the health bar */
 body.touch #c-slots.t button { min-width: 0; height: auto; box-sizing: border-box; }
-body.touch #c-slots.t button.gun { width: clamp(72px, 11vw, 108px); min-height: 48px; margin-top: 24px; padding: 3px 4px 2px; overflow: visible; }
-body.touch #c-slots.t button.gun img { width: 100%; max-width: 92px; height: 24px; margin-top: 1px; }
-body.touch #c-slots.t button.gun b { font-size: 10px; letter-spacing: .3px; }
+body.touch #c-slots.t button.gun { width: clamp(64px, 9.4vw, 88px); min-height: 0; margin-top: 24px; padding: 2px 4px 2px; overflow: visible; flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: space-between; }   /* v837: smaller boxes (about 79 x 46 instead of 93 x 53), the name and the ammo share one line */
+body.touch #c-slots.t button.gun img { width: 100%; max-width: 92px; height: 31px; margin: 0; flex: 0 0 100%; }   /* v837: bigger gun pictures (31 px high, were 24) */
+body.touch #c-slots.t button.gun b { font-size: 9px; letter-spacing: .2px; line-height: 11px; white-space: nowrap; }
+body.touch #c-slots.t button.gun small { font-size: 9px; line-height: 11px; white-space: nowrap; }
 body.touch #c-slots.t button.gun.empty { opacity: .3; }
 body.touch #c-slots.t .fm { position: absolute; left: -1px; right: -1px; top: -24px; height: 21px; line-height: 19px; border-radius: 7px; border: 1.5px solid rgba(255,255,255,.55); background: rgba(10,12,14,.72); color: #fff; font: 900 10px/19px system-ui, sans-serif; letter-spacing: .4px; text-align: center; white-space: nowrap; touch-action: manipulation; }
 body.touch #c-slots.t .fm.auto { color: #ffd23a; border-color: #ffd23a; }
