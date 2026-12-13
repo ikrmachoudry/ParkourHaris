@@ -2235,8 +2235,8 @@ body:not(:has(#s-title.active)) #inst-pill, body.in-race #inst-pill { display: n
 body.in-race #inst-card, body:not(:has(#s-title.active)) #inst-card { display: none !important; }
 
 /* v840: SCIENCEDAAN left/total in the top right corner (next to the settings gear), phone and laptop */
-#c-sqc { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 58px); z-index: 30; pointer-events: none; padding: 5px 10px; border-radius: 10px; background: rgba(0,0,0,.4); border: 1px solid rgba(127,224,255,.55); color: #7fe0ff; font: 900 12px/1 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 2px #000; white-space: nowrap; }
-#c-sqc.dead { color: #9aa6ae; border-color: rgba(255,255,255,.25); }
+#c-sqc { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 58px); z-index: 30; pointer-events: none; padding: 5px 10px; border-radius: 10px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.7); color: #fff; font: 900 13px/1 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+#c-sqc.dead { color: #fff; }
 body:not(.in-race) #c-sqc { display: none !important; }
-@media (max-height: 460px) { #c-sqc { padding: 4px 8px; font-size: 11px; } }
+@media (max-height: 460px) { #c-sqc { padding: 4px 8px; font-size: 12px; } }
 #c-sqc.off { visibility: hidden; }
