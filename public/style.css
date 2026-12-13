@@ -2220,3 +2220,14 @@ body.touch .in-wrap > input:focus { padding-right: 84px !important; }
 #ui#ui#ui .qsel .qally.on .qa { color: #fff; background: rgba(0,0,0,.35); }
 #ui#ui#ui .qsel .qally.lock { opacity: .32; filter: grayscale(1); cursor: not-allowed; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12) !important; }
 @media (max-height: 460px) { #ui#ui#ui .qsel .qally { min-height: 22px; padding: 1px 8px !important; } #ui#ui#ui .qsel .qally u { display: none; } #ui#ui#ui .qsel .qally em { font-size: 10px; letter-spacing: .06em; } #ui#ui#ui .qsel .qally { grid-template-columns: 1fr auto; } #ui#ui#ui .qsel .qally .qa { font-size: 9px; padding: 1px 7px; } }
+
+/* v838 INSTALL APP card + pill (Android / iPhone / iPad browsers; never shown inside the installed app or a match) */
+#inst-card { position: fixed; left: 138px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 9990; width: min(calc(100vw - 154px), 440px); padding: 9px 12px; border-radius: 12px; background: rgba(14,22,34,.97); border: 1px solid #ff9a3c; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+#inst-card b { display: block; font-weight: 900; color: #ff9a3c; letter-spacing: .06em; margin-bottom: 3px; font-size: 13px; }
+#inst-card i { font-style: normal; font-weight: 800; color: #ffd48a; }
+#inst-card .ib { margin-top: 7px; display: flex; gap: 8px; justify-content: center; }
+#inst-card button { padding: 8px 16px; border: 0; border-radius: 8px; background: #333; color: #ddd; font: 700 13px system-ui, sans-serif; cursor: pointer; }
+#inst-card #inst-go { background: #ff9a3c; color: #111; font-weight: 900; }
+#inst-pill { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 60; display: block; padding: 7px 12px; border: 1.5px solid #ff9a3c; border-radius: 999px; background: rgba(14,22,34,.9); color: #ff9a3c; font: 900 11px system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; }
+body:not(:has(#s-title.active)) #inst-pill, body.in-race #inst-pill { display: none !important; }
+@media (max-height: 460px) { #inst-card { padding: 6px 10px; font-size: 11px; line-height: 1.3; } #inst-card b { font-size: 12px; } #inst-card button { padding: 6px 14px; font-size: 12px; } #inst-card .ib { margin-top: 5px; } }
