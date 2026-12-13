@@ -2134,12 +2134,12 @@ body.touch #c-hp > div:nth-child(2) { height: 13px !important; border-radius: 7p
 body.touch #c-hp .cp-b { border-radius: 6px; }
 body.touch #c-hp .cp-bs > div { height: 6px !important; }
 /* the bar of guns: [+ medic] [gun] [gun] [grenade] */
-body.touch #c-slots.t { bottom: 50px; gap: 6px; align-items: flex-end; }   /* v837: the gun bar sits 12 px lower, right above the health bar */
+body.touch #c-slots.t { --gh: clamp(30px, 9.4vh, 38px); bottom: 36px; gap: 5px; align-items: flex-end; }   /* v839: the gun bar sits 26 px lower than v836, about 5 px above the health bar (v837 left a gap of ~18 px on a real iPhone) */
 body.touch #c-slots.t button { min-width: 0; height: auto; box-sizing: border-box; }
-body.touch #c-slots.t button.gun { width: clamp(64px, 9.4vw, 88px); min-height: 0; margin-top: 24px; padding: 2px 4px 2px; overflow: visible; flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: space-between; }   /* v837: smaller boxes (about 79 x 46 instead of 93 x 53), the name and the ammo share one line */
-body.touch #c-slots.t button.gun img { width: 100%; max-width: 92px; height: 31px; margin: 0; flex: 0 0 100%; }   /* v837: bigger gun pictures (31 px high, were 24) */
-body.touch #c-slots.t button.gun b { font-size: 9px; letter-spacing: .2px; line-height: 11px; white-space: nowrap; }
-body.touch #c-slots.t button.gun small { font-size: 9px; line-height: 11px; white-space: nowrap; }
+body.touch #c-slots.t button.gun { width: calc(var(--gh) * 2 - 2px); min-height: 0; margin-top: 24px; padding: 1px 3px 1px; overflow: visible; flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: space-between; }   /* v837: smaller boxes (about 79 x 46 instead of 93 x 53), the name and the ammo share one line */
+body.touch #c-slots.t button.gun img { width: calc(var(--gh) * 2); max-width: none; height: var(--gh); margin: calc(var(--gh) * -.14) -4px; flex: 0 0 auto; object-fit: contain; }   /* v839: the picture is 2:1 and about 36 px high (was 31 / 24); it reaches a little over the box edge, so the BOX is smaller (about 71 x 38) and the gun about 16 % bigger */
+body.touch #c-slots.t button.gun b { font-size: 9px; letter-spacing: .1px; line-height: 10px; white-space: nowrap; }
+body.touch #c-slots.t button.gun small { font-size: 8.5px; line-height: 10px; white-space: nowrap; }
 body.touch #c-slots.t button.gun.empty { opacity: .3; }
 body.touch #c-slots.t .fm { position: absolute; left: -1px; right: -1px; top: -24px; height: 21px; line-height: 19px; border-radius: 7px; border: 1.5px solid rgba(255,255,255,.55); background: rgba(10,12,14,.72); color: #fff; font: 900 10px/19px system-ui, sans-serif; letter-spacing: .4px; text-align: center; white-space: nowrap; touch-action: manipulation; }
 body.touch #c-slots.t .fm.auto { color: #ffd23a; border-color: #ffd23a; }
@@ -2231,3 +2231,5 @@ body.touch .in-wrap > input:focus { padding-right: 84px !important; }
 #inst-pill { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 60; display: block; padding: 7px 12px; border: 1.5px solid #ff9a3c; border-radius: 999px; background: rgba(14,22,34,.9); color: #ff9a3c; font: 900 11px system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; }
 body:not(:has(#s-title.active)) #inst-pill, body.in-race #inst-pill { display: none !important; }
 @media (max-height: 460px) { #inst-card { padding: 6px 10px; font-size: 11px; line-height: 1.3; } #inst-card b { font-size: 12px; } #inst-card button { padding: 6px 14px; font-size: 12px; } #inst-card .ib { margin-top: 5px; } }
+/* v839: the install card belongs to the home page only: it must never sit on a match or another menu (it stayed on screen when the player started a game before tapping Not now) */
+body.in-race #inst-card, body:not(:has(#s-title.active)) #inst-card { display: none !important; }
