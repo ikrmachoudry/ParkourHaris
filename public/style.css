@@ -1547,10 +1547,10 @@ body.jang-mode #bigmap-jtip { display: block; position: absolute; left: 50%; top
 
 /* v489: ONE rule for every full page: while Settings / Pause / Help / About / the guide / the victory page / the button editor is open, the in-game HUD (slots, health, scope chip, zoom, pick-up, backpack ...) is hidden so nothing sits on top of the page */
 #s-settings { z-index: 9000 !important; }
-body:has(#prehall) :is(#hud, #c-hud, #c-slots, #c-hp, #c-pick, #c-use, #c-spuse, #c-sppage, #c-spdn, #c-glide, #c-jump, #c-rev, #c-fdroid, #c-rvp, #c-train, #c-bag, #c-dive, #c-pullup, #mm-btn, #act-pad, #a-jump, #a-crouch, #a-prone, #a-punch, #a-fire, #a-act, #nade-cancel, #joy-lock, #vc, #pinflag, .nade-fuse) { display: none !important; }   /* v763: nothing of the match HUD (the yellow action button...) shows over the hangar */
-body:has(#s-settings.active, #s-help.active, #s-about.active, #pause:not(.hidden), #pset:not(.hidden), #victory) :is(#hud, #c-hud, #c-slots, #c-hp, #c-pick, #c-use, #c-spuse, #zone-warn, #c-sppage, #c-spdn, #c-glide, #c-jump, #c-rev, #c-fdroid, #c-rvp, #c-train, #c-train-x, #c-bag, #c-dive, #c-pullup, #rscope-chip, #scope-zoom, #dd-line, #mm-btn, #vc, #perfro, #pinflag, #joy-lock, #zonefx, #zonenear, #zonenear-t, #minimap, #bigmap, #a-jump, #act-pad, #c-specbar, #c-sphp, #c-spslots, #c-spinfo) { display: none !important; }
+body:has(#prehall) :is(#hud, #c-hud, #c-sqc, #c-slots, #c-hp, #c-pick, #c-use, #c-spuse, #c-sppage, #c-spdn, #c-glide, #c-jump, #c-rev, #c-fdroid, #c-rvp, #c-train, #c-bag, #c-dive, #c-pullup, #mm-btn, #act-pad, #a-jump, #a-crouch, #a-prone, #a-punch, #a-fire, #a-act, #nade-cancel, #joy-lock, #vc, #pinflag, .nade-fuse) { display: none !important; }   /* v763: nothing of the match HUD (the yellow action button...) shows over the hangar */
+body:has(#s-settings.active, #s-help.active, #s-about.active, #pause:not(.hidden), #pset:not(.hidden), #victory) :is(#hud, #c-hud, #c-sqc, #c-slots, #c-hp, #c-pick, #c-use, #c-spuse, #zone-warn, #c-sppage, #c-spdn, #c-glide, #c-jump, #c-rev, #c-fdroid, #c-rvp, #c-train, #c-train-x, #c-bag, #c-dive, #c-pullup, #rscope-chip, #scope-zoom, #dd-line, #mm-btn, #vc, #perfro, #pinflag, #joy-lock, #zonefx, #zonenear, #zonenear-t, #minimap, #bigmap, #a-jump, #act-pad, #c-specbar, #c-sphp, #c-spslots, #c-spinfo) { display: none !important; }
 /* the button editor: a slim one-row bar (tap the arrows to move it to the bottom), and the pieces you cannot move are hidden so they do not pile up on the buttons */
-body.btn-edit :is(#c-slots, #c-hp, #c-hud, #perfro, #c-pick, #c-use, #zonenear, #zonenear-t) { display: none !important; }
+body.btn-edit :is(#c-slots, #c-hp, #c-hud, #c-sqc, #perfro, #c-pick, #c-use, #zonenear, #zonenear-t) { display: none !important; }
 body.btn-edit #scope-zoom { display: flex !important; }
 #lay-bar { padding: 4px 8px !important; min-height: 0 !important; flex-wrap: nowrap !important; gap: 4px !important; max-width: 92vw !important; width: max-content; border-radius: 12px !important; top: max(4px, env(safe-area-inset-top)) !important; opacity: .94; }
 #lay-bar.lay-bot { top: auto !important; bottom: max(4px, env(safe-area-inset-bottom)) !important; }
@@ -1790,7 +1790,7 @@ body.touch #mm-btn { padding: clamp(6px, 1.4vh, 9px) 12px !important; font-size:
 #ui#ui#ui #b-settings.btn:hover, #ui#ui#ui #p-settings.btn:hover, #ui#ui#ui #b-lobby-set.btn:hover { background: linear-gradient(180deg, #ffd6a8, #ffb066) !important; color: #000 !important; box-shadow: inset 0 0 0 1px #fff !important; }
 #b-gm { background: linear-gradient(180deg, #ffc58a, #ff9f4a) !important; border-color: #ffe0c0 !important; color: #3a1a00 !important; }
 /* (4) while the SETTINGS page is open nothing of the match HUD may show through or sit over it */
-body.set-open :is(.tmh, #tm-hp, #c-hud, #c-hp, #c-bag, #c-train, #c-train-x, #c-slots, #a-reload, #b-gm, #b-full, #b-auto, #mm-btn, #minimap, #mm, .ls-x, #c-kill, #c-feed, #c-zone, #c-alive, #c-ping, #c-comp, #c-dive) { visibility: hidden !important; pointer-events: none !important; }
+body.set-open :is(.tmh, #tm-hp, #c-hud, #c-sqc, #c-hp, #c-bag, #c-train, #c-train-x, #c-slots, #a-reload, #b-gm, #b-full, #b-auto, #mm-btn, #minimap, #mm, .ls-x, #c-kill, #c-feed, #c-zone, #c-alive, #c-ping, #c-comp, #c-dive) { visibility: hidden !important; pointer-events: none !important; }
 body.set-open #sz-chip, body.set-open body > div[style*="max(44px, 7vh)"], body.set-open div[style*="max(44px, 7vh)"] { visibility: hidden !important; pointer-events: none !important; }
 
 /* v580: the sniper scope is a PICTURE rendered from the real scope GLB (models/ads/scope-ring.webp): the ring around a clear lens; the picture is a 124vmin square with its lens hole 33vmin in radius; outside the ring the real game view stays visible. Nothing is drawn by CSS gradients. */
@@ -2233,3 +2233,10 @@ body:not(:has(#s-title.active)) #inst-pill, body.in-race #inst-pill { display: n
 @media (max-height: 460px) { #inst-card { padding: 6px 10px; font-size: 11px; line-height: 1.3; } #inst-card b { font-size: 12px; } #inst-card button { padding: 6px 14px; font-size: 12px; } #inst-card .ib { margin-top: 5px; } }
 /* v839: the install card belongs to the home page only: it must never sit on a match or another menu (it stayed on screen when the player started a game before tapping Not now) */
 body.in-race #inst-card, body:not(:has(#s-title.active)) #inst-card { display: none !important; }
+
+/* v840: SCIENCEDAAN left/total in the top right corner (next to the settings gear), phone and laptop */
+#c-sqc { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 58px); z-index: 30; pointer-events: none; padding: 5px 10px; border-radius: 10px; background: rgba(0,0,0,.4); border: 1px solid rgba(127,224,255,.55); color: #7fe0ff; font: 900 12px/1 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+#c-sqc.dead { color: #9aa6ae; border-color: rgba(255,255,255,.25); }
+body:not(.in-race) #c-sqc { display: none !important; }
+@media (max-height: 460px) { #c-sqc { padding: 4px 8px; font-size: 11px; } }
+#c-sqc.off { visibility: hidden; }
