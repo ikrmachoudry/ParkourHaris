@@ -2308,3 +2308,11 @@ body.touch #act-pad #a-gl svg { width: 52%; height: 52%; }
 body.touch #act-pad #a-gl.on { background: rgba(40,190,90,.9); border-color: #b8ffd0; box-shadow: 0 0 10px rgba(80,255,140,.7); }
 html body.touch.jang-mode #act-pad #a-gl .gl-t { font: 900 clamp(13px, 4vmin, 18px) system-ui, sans-serif; color: #fff; letter-spacing: .02em; text-shadow: 0 1px 2px #000; }
 html body.touch.jang-mode #act-pad #a-gl.on { background: rgba(40,190,90,.92) !important; border-color: #b8ffd0 !important; box-shadow: 0 0 10px rgba(80,255,140,.7) !important; }
+
+/* v857 LAPTOP / DESKTOP ONLY (body.touch = phones and tablets keep the old chat): the team-room chat is wider, taller and has bigger letters */
+@media (min-width: 900px) and (min-height: 561px) {
+  body:not(.touch) .lchat { width: min(460px, 36vw); }
+  body:not(.touch) .lchat-log { height: var(--lchl, clamp(110px, calc(100vh - 470px), 360px)); font-size: 15px; line-height: 1.4; padding: 8px 10px; }
+  body:not(.touch) .lchat-in input { font-size: 16px; padding: 10px 12px; }
+  body:not(.touch) .lchat-in button { font-size: 15px; padding: 0 16px; }
+}
