@@ -61,6 +61,16 @@ export class Glass {
     }
     return n;
   }
+  // v856: the whole panes a segment would cross (nothing shatters): the throw test of the grenade aim assist
+  peek(x0, y0, z0, x1, y1, z1) {
+    const out = []; if (!this.panesM) return out;
+    for (const p of this.near(x0, z0, x1, z1, 1.5)) {
+      let t; if (p.alongX) { const d = z1 - z0; if (Math.abs(d) < 1e-6) continue; t = (p.cz - z0) / d; } else { const d = x1 - x0; if (Math.abs(d) < 1e-6) continue; t = (p.cx - x0) / d; }
+      if (t < 0 || t > 1) continue; const hx = x0 + (x1 - x0) * t, hy = y0 + (y1 - y0) * t, hz = z0 + (z1 - z0) * t;
+      if (Math.abs((p.alongX ? hx - p.cx : hz - p.cz)) > p.hw + 0.04 || hy < p.y0 - 0.04 || hy > p.y1 + 0.04) continue; out.push(p);
+    }
+    return out;
+  }
   // an explosion at (x,y,z) of radius r: the panes close to it shatter (at most 12 at once: cheap)
   blast(x, y, z, r) {
     if (!this.panesM) return 0; let n = 0; const R = r * 1.5;

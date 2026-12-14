@@ -1640,8 +1640,9 @@ class Race {
   /* v615: ONE flight formula for the red line and for the real throw, so the line is always where the grenade goes. A fast, FLAT throw like PUBG (the line is nearly straight and only bends over the last part), the arc only rises for a far or high target. */
   nadeFlight(x, y, z, tg) {
     const dx = tg.x - x, dz = tg.z - z, d = Math.max(1.5, Math.hypot(dx, dz));
+    if (tg.win) { const B = tg.win.B, se = this.rectEntry(x, z, tg.x, tg.z, CMB.x + B.x, CMB.z + B.z, B.w / 2, B.d / 2); if (se !== null) { const f = this.nadeThrough(x, y, z, dx / d, dz / d, se * d, tg.win.wy, d, tg.y); if (f) return f; } }   /* v856: through the window of an upper storey */
     const T = this.mission && this.mission.cs ? clamp(0.4 + d * 0.02 + Math.max(0, tg.y - y) * 0.06, 0.5, 1.4) : clamp(0.45 + d * 0.03 + Math.max(0, tg.y - y) * 0.07, 0.5, 1.9);   // Jang only: the flat PUBG throw
-    let TT = T;
+    let TT = Math.max(T, tg.TT0 || 0);   /* v856: TT0 = a higher arc asked for by the roof test throw */
     if (this.mission && this.mission.cs && this.world.terrain) {   /* v631 (Jang): HILLS. The flat throw is a plain parabola, so throwing up a slope (or over a crest) the red line ran INSIDE the hill and the real grenade hit the slope right in front of you. The arc now gets higher (longer flight) until every point of it clears the ground by 25 cm; line and throw use this same function. */
       const TF = this.world.terrain; for (let it = 0; it < 7; it++) {
         const vyy = (tg.y + 0.07 - y + 0.5 * 18 * TT * TT) / TT; let ok = true;
@@ -1683,8 +1684,95 @@ class Race {
   }
   // the TARGET SIGN: where the crosshair meets the ground (at most 38 m away); the grenade is thrown so that it lands exactly there
   /* v599 ROOFTOP THROW: the first point under the crosshair on a roof is its FRONT LIP, so the sign sat on the wall face and the arc skimmed the edge (the grenade hit the wall and fell back). When the target is a roof / platform clearly higher than my feet and the ground just before it is lower (= a lip), the target moves 1-2 m ONTO the roof, along the look direction, as far as there is still roof. Throw and red arc both use this. */
+  /* v856 UPPER-FLOOR / ROOF THROW ASSIST (Jang). Measured in a headless test (the grenade really thrown from 7-23 m at 13 buildings, every camera angle): the 2nd floor could be hit from 16-44 % of the places by 3-11 camera steps, the 3rd floor never, a roof from 12-62 %, and in half of the cases the marker stood on the roof / floor but the grenade landed on the parapet or hit the wall. Reasons: (1) aiming UP never stopped at a floor (v732), so a window of the 2nd floor gave a marker 37 m away; (2) the arc was only 'high enough over the roof edge', never checked against the walls. Now: when the crosshair goes through a window of an UPPER storey the marker lies on that room's floor 1.5-3.4 m behind the window and the arc is bent so that it passes THROUGH the window opening; the flight is test-thrown on the real grenade physics (nadeSim) before the marker is shown, and several heights / depths are tried, so a window gives a wide aiming range. Roof: the same test throw, with higher arcs and deeper targets if the first arc lands on the parapet. A target that cannot be reached falls back to the old behaviour. */
+  nadeStart() { const b = this.me.body, yaw = Number.isFinite(this.camYaw) ? this.camYaw + Math.PI : b.yaw; return { x: b.x + Math.sin(yaw) * 0.55, y: b.y + (this.prone ? 0.55 : this.crouch ? 1.05 : 1.55), z: b.z + Math.cos(yaw) * 0.55 }; }
+  /* the same physics as the flying grenade in updateNades (a thrown grenade stops at its FIRST touch of the ground): returns where it lands, or null */
+  nadeSim(x, y, z, vx, vy, vz) {
+    const cs = this.mission && this.mission.cs, off = [];
+    try { return this.nadeSim0(x, y, z, vx, vy, vz, cs, off); } finally { for (const q of off) if (q.solid && q.solid._ws) q.solid._ws.active = true; }
+  }
+  nadeSim0(x, y, z, vx, vy, vz, cs, off) {
+    const W = this.world, n = this._ns || (this._ns = { rad: 0.08, hgt: 0.16, noSnap: 0 }); n.x = x; n.y = y; n.z = z; n.vx = vx; n.vy = vy; n.vz = vz; n.py = y; n.hit = 0; const h = 0.025;
+    for (let i = 0; i < 160; i++) {
+      n.py = n.y; n.vy = Math.max(-30, n.vy - 18 * h); const ox = n.x, oz = n.z; n.x += n.vx * h; n.y += n.vy * h; n.z += n.vz * h;
+      if (cs && cs.glassPeek && !this.__noGlassPass) for (const q of cs.glassPeek(ox, n.py, oz, n.x, n.y, n.z)) if (q.solid && q.solid._ws && q.solid._ws.active) { q.solid._ws.active = false; off.push(q); }   /* the test throw flies through a pane the real grenade breaks */
+      if (W.resolveHorizontal) { W.resolveHorizontal(n); const mx = n.x - ox, mz = n.z - oz, d0 = Math.hypot(n.vx * h, n.vz * h); if (Math.hypot(mx - n.vx * h, mz - n.vz * h) > 0.004 && d0 > 1e-6) { const nx = n.x - (ox + n.vx * h), nz = n.z - (oz + n.vz * h), nl = Math.hypot(nx, nz) || 1, dn = (n.vx * nx + n.vz * nz) / nl; n.vx = (n.vx - 2 * dn * nx / nl) * 0.45; n.vz = (n.vz - 2 * dn * nz / nl) * 0.45; n.hit = (n.hit || 0) + 1; } }
+      const g = W.findGround(n, n.py, false); if (g && n.y <= g.top + 0.06 && n.vy <= 0) return { x: n.x, y: g.top, z: n.z, t: i * h, walls: n.hit | 0 };
+      if (W.terrain && n.y < W.terrain(n.x, n.z) - 0.2 && n.vy < 0) return { x: n.x, y: W.terrain(n.x, n.z), z: n.z, t: i * h, walls: n.hit | 0 };
+    }
+    return null;
+  }
+  /* the arc that passes through the point at horizontal distance d1 and height wy and lands at distance d2 / height ty (ONE parabola, the gravity is 18) */
+  nadeThrough(x, y, z, hx, hz, d1, wy, d2, ty) {
+    const dW = wy - y, dT = ty + 0.07 - y; if (!(d2 > d1 + 0.3) || d1 < 0.5) return null;
+    const s2 = (dW * d2 - dT * d1) / (9 * d1 * d2 * (d2 - d1)); if (!(s2 > 1e-6)) return null; const s = Math.sqrt(s2), vh = 1 / s, q = (dW + 9 * d1 * d1 * s2) / d1, T = d2 * s;
+    if (T < 0.45 || T > 3.4 || vh > 46) return null;
+    return { T, vx: hx * vh, vz: hz * vh, vy: q * vh };
+  }
+  rectEntry(x0, z0, x1, z1, cx, cz, hw, hd) {   /* where (0..1) the segment first enters the rectangle (null: it does not) */
+    let t0 = 0, t1 = 1; for (const [o, d, lo, hi] of [[x0, x1 - x0, cx - hw, cx + hw], [z0, z1 - z0, cz - hd, cz + hd]]) { if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return null; continue; } let u = (lo - o) / d, v = (hi - o) / d; if (u > v) { const w = u; u = v; v = w; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return null; }
+    return t0;
+  }
+  nadeWin() {   /* the crosshair goes through a window of an upper storey: the target is that room's floor */
+    const cs = this.mission && this.mission.cs; if (!(this.jang && cs && cs.on) || !this.world.terrain || this.__noAssist) return null;
+    const now = performance.now(), cam = this.camera, o = cam.position, dv = cam.getWorldDirection(this._nw1 || (this._nw1 = new THREE.Vector3())), b = this.me.body, c = this._nwC;
+    if (c && now - c.t < (c.res ? 110 : 240) && Math.abs(c.ox - o.x) < 0.04 && Math.abs(c.oy - o.y) < 0.04 && Math.abs(c.oz - o.z) < 0.04 && Math.abs(c.dx - dv.x) < 0.0015 && Math.abs(c.dy - dv.y) < 0.0015 && Math.abs(c.dz - dv.z) < 0.0015 && Math.abs(c.bx - b.x) < 0.05 && Math.abs(c.by - b.y) < 0.05 && Math.abs(c.bz - b.z) < 0.05 && c.st === !!(this.prone || this.crouch)) return c.res;
+    let res = null; const hz = Math.hypot(dv.x, dv.z);
+    try { if (hz > 0.12) res = this.nadeWin0(o, dv, hz, b); } catch (e) { res = null; }
+    this._nwC = { t: now, ox: o.x, oy: o.y, oz: o.z, dx: dv.x, dy: dv.y, dz: dv.z, bx: b.x, by: b.y, bz: b.z, st: !!(this.prone || this.crouch), res }; return res;
+  }
+  nadeWin0(o, dv, hz, b) {
+    const L = cmbLayout(), bl = L.buildings; if (!bl) return null; const TF = this.world.terrain, ux = dv.x / hz, uz = dv.z / hz, near = [];
+    for (const B of bl) { if ((B.fl || 1) < 2) continue; const bx = CMB.x + B.x, bz = CMB.z + B.z; if (Math.hypot(bx - b.x, bz - b.z) > 70) continue; near.push(B); } if (!near.length) return null;
+    let W = null, WB = null, WK = 0;
+    for (let t = 2; t <= 70 && !W; t += 0.25) {
+      const x = o.x + dv.x * t, y = o.y + dv.y * t, z = o.z + dv.z * t; if (Math.hypot(x - b.x, z - b.z) > 48 || y < TF(x, z) + 0.05) break;
+      for (const B of near) {
+        const bx = CMB.x + B.x, bz = CMB.z + B.z; if (Math.abs(x - bx) > B.w / 2 || Math.abs(z - bz) > B.d / 2) continue;
+        if (Math.abs(b.x - bx) < B.w / 2 + 0.3 && Math.abs(b.z - bz) < B.d / 2 + 0.3 && b.y > B.fy - 0.5) return null;   /* I stand inside that building: the old floor logic works there */
+        let k = 0; for (let f = 1; f < (B.fl || 1); f++) { const F = B.fy + f * (B.fh + 0.3); if (y >= F + 0.2 && y <= F + B.fh - 0.25) { k = f; break; } }
+        if (!k) { if (y < B.fy + B.fh) return null; continue; }   /* the wall under / over the window: no assist */
+        W = { x, y, z }; WB = B; WK = k; break;
+      }
+    }
+    if (!W) return null;
+    const B = WB, bx = CMB.x + B.x, bz = CMB.z + B.z, F = B.fy + WK * (B.fh + 0.3), st = this.nadeStart();
+    /* the real OPENING the crosshair is in (a wall piece under / over / beside a window gives no assist): its sill and lintel decide the heights the arc may pass at */
+    const ex = W.x - bx, ez = W.z - bz, sd = [[Math.abs(ez + B.d / 2), 'N'], [Math.abs(ez - B.d / 2), 'S'], [Math.abs(ex + B.w / 2), 'W'], [Math.abs(ex - B.w / 2), 'E']].sort((p, q) => p[0] - q[0])[0][1], al = sd === 'N' || sd === 'S' ? ex : ez, ry = W.y - B.fy;
+    const op = (B.openings || []).find((q) => q.k === 'win' && q.s === sd && Math.abs(q.c - al) <= q.hw + 0.05 && ry >= q.y0 - 0.15 && ry <= q.y1 + 0.15); if (!op) return null;
+    const wys = []; { const lo = B.fy + op.y0 + 0.28, hi = B.fy + op.y1 - 0.3, md = (lo + hi) / 2; if (hi > lo) for (const v of [Math.max(lo, Math.min(hi, W.y)), md, lo, hi]) if (!wys.some((q) => Math.abs(q - v) < 0.12)) wys.push(v); }
+    for (const dep of [2.4, 1.6, 3.4, 4.4]) {
+      const Tx = W.x + ux * dep, Tz = W.z + uz * dep; if (Math.abs(Tx - bx) > B.w / 2 - 0.7 || Math.abs(Tz - bz) > B.d / 2 - 0.7) continue;
+      const g = this.world.findGround({ x: Tx, y: F - 0.05, z: Tz }, F + 0.05, false); if (!g || Math.abs(g.top - F) > 0.2) continue;
+      const dd = Math.hypot(Tx - st.x, Tz - st.z), hx = (Tx - st.x) / dd, hzz = (Tz - st.z) / dd, se = this.rectEntry(st.x, st.z, Tx, Tz, bx, bz, B.w / 2, B.d / 2); if (se === null) continue; const d1 = se * dd;
+      for (const wy of wys) {
+        const fl = this.nadeThrough(st.x, st.y, st.z, hx, hzz, d1, wy, dd, g.top); if (!fl) continue;
+        const r = this.nadeSim(st.x, st.y, st.z, fl.vx, fl.vy, fl.vz);
+        if (r && Math.hypot(r.x - Tx, r.z - Tz) < 1.4 && Math.abs(r.y - g.top) < 0.3) return { x: Tx, y: g.top, z: Tz, win: { B, wy }, floor: WK };
+      }
+    }
+    return null;
+  }
+  nadeRoofFix(t) {   /* a roof target: test-throw it; if the arc lands on the parapet / hits the wall, try higher arcs and deeper points */
+    if (this.__noAssist) return t;
+    const now = performance.now(), c = this._nrC, b = this.me.body; if (c && now - c.t < 110 && Math.abs(c.bx - b.x) < 0.05 && Math.abs(c.bz - b.z) < 0.05 && Math.abs(c.by - b.y) < 0.05 && Math.abs(c.tx - t.x) < 0.03 && Math.abs(c.tz - t.z) < 0.03 && c.yaw === this.camYaw) return c.res;
+    let res = t; try {
+      const B = t.roof, bx = CMB.x + B.x, bz = CMB.z + B.z, st = this.nadeStart(), ddx = t.x - st.x, ddz = t.z - st.z, dl = Math.hypot(ddx, ddz) || 1, ux = ddx / dl, uz = ddz / dl; let done = false;
+      for (const dep of [0, 1.4, 2.8, 4.2]) {
+        const Tx = t.x + ux * dep, Tz = t.z + uz * dep; if (Math.abs(Tx - bx) > B.w / 2 - 0.8 || Math.abs(Tz - bz) > B.d / 2 - 0.8) continue;
+        const g = dep ? this.world.findGround({ x: Tx, y: t.y - 0.05, z: Tz }, t.y + 0.05, false) : { top: t.y }; if (!g || Math.abs(g.top - t.y) > 0.3) continue;
+        for (const T0 of [0, 1.1, 1.35, 1.7, 2.1, 2.6]) {
+          const tg = { x: Tx, y: g.top, z: Tz, roof: B, TT0: T0 }, f = this.nadeFlight(st.x, st.y, st.z, tg), r = this.nadeSim(st.x, st.y, st.z, f.vx, f.vy, f.vz);
+          if (r && Math.hypot(r.x - Tx, r.z - Tz) < 1.5 && Math.abs(r.y - g.top) < 0.4) { res = tg; done = true; break; }
+        }
+        if (done) break;
+      }
+    } catch (e) { res = t; }
+    this._nrC = { t: now, bx: b.x, by: b.y, bz: b.z, tx: t.x, tz: t.z, yaw: this.camYaw, res }; return res;
+  }
   nadeTarget() {
-    const t = this.nadeTarget0(); if (t.roof) return t;   /* v787: already a point ON a roof */
+    { const w = this.nadeWin(); if (w) return w; }   /* v856 */
+    const t = this.nadeTarget0(); if (t.roof) return this.nadeRoofFix(t);   /* v787: already a point ON a roof (v856: test-thrown and corrected) */
     try {
       const b = this.me.body, dv = this.camera.getWorldDirection(this._nd2 || (this._nd2 = new THREE.Vector3())), hz = Math.hypot(dv.x, dv.z);
       if (hz > 0.2 && t.y > b.y + 1.2 && Math.hypot(t.x - b.x, t.z - b.z) > 3) {
@@ -1750,7 +1838,7 @@ class Race {
       const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 40), mat), ring2 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 24), mat);
       for (const a of [0, Math.PI / 2]) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.12), mat); bar.rotation.z = a; g.add(bar); }
-      g.add(ring, ring2); g.rotation.x = -Math.PI / 2; g.renderOrder = 999; g.visible = false; this.scene.add(g); this.nadeMark = g;
+      g.add(ring, ring2); g.rotation.x = -Math.PI / 2; g.renderOrder = 999; g.visible = false; this.scene.add(g); this.nadeMark = g; this._nmMat = mat;
     }
     const mk = this.nadeMark; if (!on) { mk.visible = false; this._shSt = null; this.shieldSign(null); this.nadeArc(null); return; }
     const t = this.nadeTarget(), pulse = 1 + Math.sin(performance.now() / 160) * 0.08, R = WEAPONS.grenade.radius;
@@ -1760,6 +1848,7 @@ class Race {
       this._shSt = { ok: sp.ok, why: sp.why, ang }; mk.visible = false; this.shieldSign(t, pulse); this.nadeArc(t); return;
     }
     this._shSt = null; this.shieldSign(null);
+    { const as = !!(t.win || t.TT0 !== undefined); if (this._asst !== as) { this._asst = as; this._nmMat.color.set(as ? '#4ade80' : '#ff3b30'); } }   /* v856: GREEN = this throw was test-flown and lands exactly there (through the window / on the roof); red = the ordinary throw */
     mk.visible = true; mk.position.set(t.x, t.y + 0.08, t.z); mk.scale.setScalar(pulse * (R / 7));
     { const TF = this.world.terrain; if (this.jang && TF && !(this.mission && this.mission.cs && this.mission.cs.inBuilding)) {   /* v631 (Jang): the landing sign lies ON the slope (it was a flat disc half buried in a hillside) */
         const gx = (TF(t.x + 1, t.z) - TF(t.x - 1, t.z)) / 2, gz = (TF(t.x, t.z + 1) - TF(t.x, t.z - 1)) / 2, nrm = (this._nmN || (this._nmN = new THREE.Vector3())).set(-gx, 1, -gz).normalize(), qa = this._nmQ || (this._nmQ = new THREE.Quaternion()), qf = this._nmF || (this._nmF = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
@@ -1801,7 +1890,7 @@ class Race {
     const x0 = b.x + fx * 0.55, y0 = b.y + (this.prone ? 0.55 : this.crouch ? 1.05 : 1.55), z0 = b.z + fz * 0.55, dx = t.x - x0, dz = t.z - z0, d = Math.max(1.5, Math.hypot(dx, dz));
     const { T, vx, vy, vz } = this.nadeFlight(x0, y0, z0, t);
     const hl = Math.hypot(vx, vz) || 1, sx = -vz / hl, sz = vx / hl, cp = this.camera.position, P = m.geometry.attributes.position.array;
-    const sst = this._shSt; m.material.color.set(sst ? (sst.ok ? '#7bf08a' : '#8b8f96') : '#ff3b2f');   /* v782: shield: green line on a good spot, grey when disabled */
+    const sst = this._shSt; m.material.color.set(sst ? (sst.ok ? '#7bf08a' : '#8b8f96') : this._asst ? '#4ade80' : '#ff3b2f');   /* v782: shield: green line on a good spot, grey when disabled */
     const jg = !!(this.mission && this.mission.cs); m.material.opacity = jg ? (this.nadeHolding || this.nadeT > 0 ? 0.95 : 0.6) : 0.88;   /* v615: faint while the grenade is only in the hand, bright while the pin is out */
     for (let i = 0; i <= N; i++) {
       const u = i / N * T, x = x0 + vx * u, y = y0 + vy * u - 9 * u * u, z = z0 + vz * u, dc = Math.hypot(x - cp.x, y - cp.y, z - cp.z), w = (jg ? Math.max(0.004, dc * 0.0021) : Math.min(0.2, 0.012 + dc * 0.0085)) * (i === 0 ? 0.4 : 1);   /* v615: a THIN line (about 3 px on any screen at any distance), the old ribbon was 20-40 cm wide */
@@ -1855,6 +1944,7 @@ class Race {
       let steps = Math.max(1, Math.ceil(dt / 0.02)), h = dt / steps;
       for (let k = 0; k < steps; k++) {
         n.py = n.y; n.vy = Math.max(-30, n.vy - (n.gl ? 7 : 18) * h); const ox = n.x, oz = n.z; n.x += n.vx * h; n.y += n.vy * h; n.z += n.vz * h;
+        { const cs9 = this.jang && this.mission && this.mission.cs; if (cs9 && cs9.on && cs9.glassShot) cs9.glassShot(ox, n.py, oz, n.x, n.y, n.z); }   /* v856: a grenade breaks a window pane it flies into (like a bullet) and flies on: it used to bounce off the glass of a wide window */
         if (this.world.resolveHorizontal) { this.world.resolveHorizontal(n); const mx = n.x - ox, mz = n.z - oz, d0 = Math.hypot(n.vx * h, n.vz * h); if (Math.hypot(mx - n.vx * h, mz - n.vz * h) > 0.004 && d0 > 1e-6) { const nx = n.x - (ox + n.vx * h), nz = n.z - (oz + n.vz * h), nl = Math.hypot(nx, nz) || 1, dn = (n.vx * nx + n.vz * nz) / nl; n.vx = (n.vx - 2 * dn * nx / nl) * 0.45; n.vz = (n.vz - 2 * dn * nz / nl) * 0.45; if (Math.abs(dn) > 3) A.sfx.click(); } }
         const g = this.world.findGround(n, n.py, false);
         if (g && n.y <= g.top + 0.06 && n.vy <= 0) { n.y = g.top + 0.06; if (n.aim) { n.aim = false; n.vx *= 0.1; n.vz *= 0.1; n.vy = 0; A.sfx.click(); n.spin *= 0.3; continue; } if (n.vy < -2.5) { A.sfx.click(); n.vx *= 0.65; n.vz *= 0.65; } else { n.vx *= Math.max(0, 1 - 4 * h); n.vz *= Math.max(0, 1 - 4 * h); } n.vy = n.vy < -2.5 ? -n.vy * 0.38 : 0; n.spin *= 0.6; }

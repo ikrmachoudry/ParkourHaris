@@ -552,6 +552,7 @@ export class CombatScene {
   /* v606: the MUZZLE FLASH tells you where a shot comes from. Its size follows the distance to the camera (2.5% of it, 0.5 - 4 m) so it is a clear bright dot at 150 m too (the old 14 cm sparks were smaller than a pixel beyond ~30 m). */
   muzzleFlash(x, y, z) { const P = this.R.particles; if (!P) return; const c = this.R.camera.position, cd = Math.hypot(x - c.x, z - c.z); P.emit(x, y, z, 1, { color: '#fff2b8', speed: 0, up: 0, spread: 0.04, life: 0.16, size: Math.min(4, Math.max(0.5, cd * 0.025)), gravity: 0 }); }
   glassShot(x0, y0, z0, x1, y1, z1) { if (this.glass) this.glass.seg(x0 - CMB.x, y0, z0 - CMB.z, x1 - CMB.x, y1, z1 - CMB.z); }   // my own bullets (called from main.js)
+  glassPeek(x0, y0, z0, x1, y1, z1) { return this.glass ? this.glass.peek(x0 - CMB.x, y0, z0 - CMB.z, x1 - CMB.x, y1, z1 - CMB.z) : []; }   // v856
   glassBlast(x, y, z, r) { if (this.glass) this.glass.blast(x - CMB.x, y, z - CMB.z, r); }
   // ---------------------------------------------------------------- per frame
   // ---------------------------------------------------------------- v235 team: my teammates (ghost soldiers) in the plane, in the air and on the ground
