@@ -749,6 +749,8 @@ class Race {
     for (const [lat, fw, h] of [[-hw, hl, hFL], [hw, hl, hFR], [-hw, -hl, hBL], [hw, -hl, hBR]]) { v.set(lat, 0, fw).applyEuler(m.rotation); lift = Math.max(lift, h - (m.position.y + v.y)); }
     st.vlift = Math.max(lift, (st.vlift || 0) - dt * 1.5); st.vlift = Math.min(st.vlift, 1.2); m.position.y += st.vlift;
   }
+  squadVehMesh(id) { try { const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); mesh.rotation.order = 'YXZ'; this.scene.add(mesh); return { mesh, st: newCar(id, 0, 0, 0) }; } catch (e) { return null; } }   // v854: a squad jeep / bike drawn by the combat scene
+  squadVehAnim(o, dt) { animateCar(o.mesh, o.st, dt); }
   seatModel(g, car, pax, pseat = 0) { this._seatModel(g, car, pax, pseat); if (car.st.vlift) g.position.y += car.st.vlift; }
   _seatModel(g, car, pax, pseat = 0) {
     const st = car.st, ud = car.mesh.userData, seat = ud.seat;
@@ -2934,7 +2936,7 @@ async function ensureNet() {
   net.on('resumed', (m) => { app.resumedAt = Date.now(); });
   net.on('resume_fail', () => { app.resumeFail = true; });
   net.on('cinit', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onInit) cs.sim.onInit(m); });
-  net.on('cb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.applyBots) { cs.sim.applyBots(m.b); if (m.nt) cs.sim.srvN = [m.na | 0, m.nt | 0]; if (m.an && cs.sim.applyAnimals) cs.sim.applyAnimals(m.an); if (m.st !== undefined) { cs.sim.srvT = m.st; cs.sim.srvAt = performance.now(); } } });
+  net.on('cb', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.applyBots) { cs.sim.applyBots(m.b); if (cs.sim.applySv) cs.sim.applySv(m.sv); if (m.nt) cs.sim.srvN = [m.na | 0, m.nt | 0]; if (m.an && cs.sim.applyAnimals) cs.sim.applyAnimals(m.an); if (m.st !== undefined) { cs.sim.srvT = m.st; cs.sim.srvAt = performance.now(); } } });
   net.on('ce', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared && cs.sim && cs.sim.onEvents) cs.sim.onEvents(m.e); });
   net.on('cfr', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.shared) cs.onFlareReply(m); });   /* v727: the server's answer to my flare shot */
   net.on('oil', (m) => { const cs = race && race.mission && race.mission.cs; if (cs && cs.oil && cs.shared) cs.oil.onNet(m); });   /* v681: a teammate / an enemy poured, lit or put down a petrol can */

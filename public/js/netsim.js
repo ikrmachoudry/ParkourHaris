@@ -9,15 +9,21 @@ export class NetSim extends CombatSim {
   hello() { this.net.send({ t: 'chello' }); this.helloT = 0; }
   // ---- from the server
   onInit(m) { while (this.bots.length < (m.b || []).length) { this.bots.push(this.newBot(this.bots.length)); this.tgt.push(null); } if ((m.b || []).length) { this.bots.length = m.b.length; this.tgt.length = m.b.length; }   // v378: the server decides how many bots (by difficulty)
-    this.applyBots(m.b, true); this.applyAnimals(m.an, true); this.loot = []; for (const a of m.l || []) this.addLoot(a); this.ready = true; }
+    this.applyBots(m.b, true); this.applySv(m.sv, true); this.applyAnimals(m.an, true); this.loot = []; for (const a of m.l || []) this.addLoot(a); this.ready = true; }
   addLoot(a) { const [id, k, x, z, spot, am, al, gold, yy] = a; let it = this.loot.find((l) => l.id === id); if (!it) { it = { id }; this.loot.push(it); } Object.assign(it, { k, x, z, y: yy === null || yy === undefined ? undefined : yy, spot: -1, am: Array.isArray(am) ? { mag: am[0], res: am[1] } : undefined, alive: !!al, gold: gold | 0 }); return it; }
   applyBots(arr, snap) {
     while (this.bots.length < arr.length) { this.bots.push(this.newBot(this.bots.length)); this.tgt.push(null); }   /* v771: if the first full list (cinit) was missed, the bots still grow to the server's count (the HUD showed 8/8) */
     this.lastBotsAt = this.t;
     for (let i = 0; i < arr.length && i < this.bots.length; i++) { const a = arr[i], b = this.bots[i], was = b.alive;
-      b.hp = a[3]; b.alive = !!a[4]; b.speed = a[5]; b.walk = !!a[6]; b.weapon = BOT_W[a[7] | 0] || 'pistol'; b.sq = a[12] | 0; b.id = i; b.y = a[8] == null ? null : a[8]; b.stn = a[9] | 0; b.thr = a[10] || 0; b.droid = a[11] ? 1 : 0; b.dtm = (a[11] | 0) - 1;   /* v457 INTELLIDROID */
+      b.hp = a[3]; b.alive = !!a[4]; b.speed = a[5]; b.walk = !!a[6]; b.weapon = BOT_W[a[7] | 0] || 'pistol'; b.sq = a[12] | 0; b.vid = a[13] ? a[13] >> 3 : 0; b.seat = a[13] ? a[13] & 7 : 0; b.id = i; b.y = a[8] == null ? null : a[8]; b.stn = a[9] | 0; b.thr = a[10] || 0; b.droid = a[11] ? 1 : 0; b.dtm = (a[11] | 0) - 1;   /* v457 INTELLIDROID */
       if (was && !b.alive) b.dieT = 0; { const pg = this.tgt[i]; let vx = 0, vz = 0; if (!snap && was && b.alive && pg && pg.at !== undefined) { const dtp = this.t - pg.at; if (dtp > 0.03 && dtp < 0.6) { vx = (a[0] - pg.rx) / dtp; vz = (a[1] - pg.rz) / dtp; if (vx * vx + vz * vz > 64) vx = vz = 0; else { vx = (pg.vx || 0) * 0.4 + vx * 0.6; vz = (pg.vz || 0) * 0.4 + vz * 0.6; } } } this.tgt[i] = { x: a[0], z: a[1], yaw: a[2], rx: a[0], rz: a[1], at: this.t, vx, vz, ex: 0 }; }   /* v512: remember the speed too: between two snapshots (10 / s) the bot keeps moving at it, so it does not step */
       if (snap || !was || Math.hypot(a[0] - b.x, a[1] - b.z) > 8) { b.x = a[0]; b.z = a[1]; b.yaw = a[2]; } }
+  }
+  /* v854 SQUAD VEHICLES from the server: [id, 0 jeep / 1 bike, x, z, yaw, y, speed]; they glide to the last snapshot */
+  applySv(arr, snap) {
+    if (!arr) { if (this.sv && this.sv.length && snap) this.sv = []; return; } const old = new Map((this.sv || []).map((v) => [v.id, v])), out = [];
+    for (const q of arr) { let v = old.get(q[0]); if (!v) { v = { id: q[0], k: q[1] ? 'bike' : 'jeep', x: q[2], z: q[3], yaw: q[4], y: q[5], sp: q[6] }; } v.tx = q[2]; v.tz = q[3]; v.tyaw = q[4]; v.ty = q[5]; v.sp = q[6]; if (snap || Math.hypot(q[2] - v.x, q[3] - v.z) > 12) { v.x = q[2]; v.z = q[3]; v.yaw = q[4]; v.y = q[5]; } out.push(v); }
+    this.sv = out;
   }
   /* v696 the village animals: the server runs them (fires, bullets, wandering); here they only glide to the last snapshot */
   applyAnimals(arr, snap) {
@@ -37,6 +43,7 @@ export class NetSim extends CombatSim {
   tick(dt) {
     this.t += dt; this.helloT += dt;
     if (!this.ready && this.helloT > 2.5) this.hello();   /* v809 NO LOOT / NO BOTS ON A SLOW PHONE: the server sends the full bot + loot list (cinit) ONCE, when this phone says hello. A phone that was still loading (an Android) missed it and never asked again: it saw no weapons and no bots for the whole match (the helloT clock was counted but never used). Now it asks again every 2.5 s until the list has arrived. */
+    if (this.sv) { const fv = Math.min(1, dt * 9); for (const v of this.sv) { if (v.tx === undefined) continue; v.x += (v.tx - v.x) * fv; v.z += (v.tz - v.z) * fv; v.y += (v.ty - v.y) * fv; v.yaw += Math.atan2(Math.sin(v.tyaw - v.yaw), Math.cos(v.tyaw - v.yaw)) * fv; } }   // v854
     { const f2 = Math.min(1, dt * 9); for (let i = 0; i < this.animals.length; i++) { const a = this.animals[i], g = this.aTgt && this.aTgt[i]; if (!a.alive) { a.dieT += dt; continue; } if (!g) continue; a.x += (g.x - a.x) * f2; a.z += (g.z - a.z) * f2; a.yaw += Math.atan2(Math.sin(g.yaw - a.yaw), Math.cos(g.yaw - a.yaw)) * f2; } }   // v696 if (!this.ready && this.helloT > 2) this.hello();
     const f = Math.min(1, dt * 12);
     for (let i = 0; i < this.bots.length; i++) { const b = this.bots[i], g = this.tgt[i]; if (!b.alive) { b.dieT += dt; } if (b.flash > 0) b.flash -= dt; if (!g) continue; if ((g.vx || g.vz) && g.ex < 0.3) { g.ex += dt; g.x += g.vx * dt; g.z += g.vz * dt; } b.x += (g.x - b.x) * f; b.z += (g.z - b.z) * f; b.yaw += Math.atan2(Math.sin(g.yaw - b.yaw), Math.cos(g.yaw - b.yaw)) * f; }

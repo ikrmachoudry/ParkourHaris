@@ -22,6 +22,7 @@ export const vnoise = (x, z, s) => { const xi = Math.floor(x), zi = Math.floor(z
 export const fbm = (x, z, s, o = 4) => { let a = 0.5, f = 1, t = 0, n = 0; for (let i = 0; i < o; i++) { t += a * vnoise(x * f, z * f, s + i * 7); n += a; a *= 0.5; f *= 2; } return t / n; };
 
 // ---------------------------------------------------------------- terrain (map-local metres; x east, z south)
+const SQ_JEEP_SEAT = [[0.45, 0.35], [-0.45, 0.35], [0.45, -0.85], [-0.45, -0.85]], SQ_BIKE_SEAT = [[0, 0.1], [0, -0.55]];   // v854: [right, forward] of each seat from the vehicle centre
 export const SEA_Y = -1.2;   // the sea / river water level of the whole game (gta.js GT.SEA)
 export const riverX = (z) => GOJRA ? -99999 : -90 + 50 * Math.sin(z * 0.011 + 0.6) + 18 * Math.sin(z * 0.037 + 2);
 /* v582: THE WHOLE DRY RIVER BED IS TALL GRASS (drawn in battlemap.js, a strip 27 m each side of the river line along the whole map) except a few natural bald stretches (riverGap) and the 16 m under the bridge deck; a crouching / prone player in it is hidden like in the land patches (grassHide) */
@@ -1321,6 +1322,62 @@ export class CombatSim {
       this.bots.push(b); this.sqs.push(b);
     }
     this.droidBot = this.droidBot || this.sqs[0];
+    try { this.addSquadVeh(); } catch (e) { this.sv = []; }   /* v854: every squad rides in a jeep (3-4 members) or on a bike (1-2) */
+  }
+  /* v854 SQUAD VEHICLES (release 2): each squad group starts INSIDE a jeep (3-4 members, 4 seats) or on a dirt bike (1-2 members, 2 seats) and drives at the nearest living player over open ground (it feels its way round walls, trees, steep slopes, the sea and the bridge deck). Within 45 m of a player, or when a rider is hit, or when it is stuck for 2.5 s, everybody jumps off and fights on foot; 25 s later, with every member close and the players far away, they climb back on. Nobody shoots from the vehicle; the vehicle runs players over (event 'vram'). The vehicle itself cannot be destroyed (the riders can be shot). Only the sim moves it: clients draw it from sim.sv (solo) or from the snapshot (online). */
+  addSquadVeh() {
+    this.sv = []; const S = this.sqs || []; const gs = [...new Set(S.map((b) => b.sqg | 0))];
+    for (const g of gs) {
+      const mem = S.filter((b) => (b.sqg | 0) === g && b.alive); if (!mem.length) continue; const k = mem.length >= 3 ? 'jeep' : 'bike', n = k === 'jeep' ? 4 : 2, c = mem[0];
+      let px = c.x, pz = c.z; for (let t = 0; t < 24; t++) { const a = this.R() * 6.283, r = t ? 3 + this.R() * 4 : 0, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (!this.vBlocked(x, z, x, z, k === 'jeep' ? 1.6 : 0.9)) { px = x; pz = z; break; } }
+      const v = { id: this.sv.length + 1, g, k, x: px, z: pz, y: cmbH(px, pz), yaw: this.R() * 6.283, sp: 0, seats: new Array(n).fill(null), stuck: 0, noBoard: 0, rt: 0, ramT: 0 };
+      mem.slice(0, n).forEach((b, i) => { v.seats[i] = b; b.vid = v.id; b.seat = i; b.vHp = b.hp; b.x = px; b.z = pz; b.y = null; });
+      this.sv.push(v);
+    }
+  }
+  vBlocked(x0, z0, x1, z1, R) {
+    if (Math.abs(x1) > 380 || Math.abs(z1) > 380) return true;
+    const h1 = cmbH(x1, z1); if (h1 < SEA_Y + 0.55 || onDeck(x1, z1)) return true;
+    if (x0 !== x1 || z0 !== z1) { const st = Math.hypot(x1 - x0, z1 - z0); if (Math.abs(h1 - cmbH(x0, z0)) > 0.55 * st + 0.35) return true; }
+    return hitsSolid(this.L, x1, z1, R, h1 + 0.5);
+  }
+  sqSeatPos(v, i) { const o = v.k === 'jeep' ? SQ_JEEP_SEAT[i] || SQ_JEEP_SEAT[0] : SQ_BIKE_SEAT[i] || SQ_BIKE_SEAT[0], sy = Math.sin(v.yaw), cy = Math.cos(v.yaw); return { x: v.x + sy * o[0] + cy * o[1], z: v.z + cy * o[0] - sy * o[1] }; }
+  sqDismount(v, why) {
+    v.noBoard = this.t + 25; v.why = why;
+    v.seats.forEach((b, i) => { if (!b) return; b.vid = 0; b.seat = -1; b.y = null; const a0 = v.yaw + (i % 2 ? -1.57 : 1.57); let ok = false; for (let t = 0; t < 8 && !ok; t++) { const r = 2.3 + (t >> 1) * 0.9 + (i >> 1) * 0.9, a = a0 + (t % 2 ? 0.5 : -0.5) * (t >> 1), x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r; if (!hitsSolid(this.L, x, z, 0.55) && cmbH(x, z) > SEA_Y + 0.6 && !onDeck(x, z)) { b.x = x; b.z = z; ok = true; } } if (!ok) { b.x = v.x; b.z = v.z; } b.alert = 3; b.think = 0; b.path = null; b.hide = 0; b.cov = null; b.speed = 0; v.seats[i] = null; });
+  }
+  sqVehTick(dt, PL) {
+    for (const v of this.sv || []) {
+      for (let i = 0; i < v.seats.length; i++) { const b = v.seats[i]; if (b && (!b.alive || b.vid !== v.id)) { if (b.vid === v.id) b.vid = 0; v.seats[i] = null; } }
+      if (!v.seats[0]) { const j = v.seats.findIndex(Boolean); if (j > 0) { v.seats[0] = v.seats[j]; v.seats[j] = null; v.seats[0].seat = 0; } }
+      const drv = v.seats[0]; let tp = null, td = 1e9; for (const p of PL) { if (!p || !p.alive) continue; const d = Math.hypot(p.x - v.x, p.z - v.z); if (d < td) { td = d; tp = p; } }
+      v.ramT -= dt;
+      if (drv) {
+        let hurt = false; for (const b of v.seats) if (b) { if (b.hp < (b.vHp == null ? b.hp : b.vHp) - 2) hurt = true; b.vHp = b.hp; }
+        if (tp) { if (v.pgD === undefined || td < v.pgD - 8) { v.pgD = td; v.pgT = this.t; } else if (this.t - v.pgT > 14) v.stuck = 99; }   /* no real progress towards the player for 14 s (a river, a wall line): give up and walk */
+        if (hurt || (tp && td < 45) || v.stuck > 4.5) { this.sqDismount(v, hurt ? 'hit' : v.stuck > 4.5 ? 'stuck' : 'near'); v.sp = 0; v.stuck = 0; v.pgD = undefined; continue; }
+        if (!tp) { v.sp = Math.max(0, v.sp - 8 * dt); }
+        else {
+          const bike = v.k === 'bike', VM = bike ? 19 : 16, R = bike ? 0.9 : 1.6, RM = bike ? 0.6 : 1.05, want = Math.atan2(tp.x - v.x, tp.z - v.z), fr = (a, d) => { for (let q = 1.6; q <= d + 0.01; q += 1.6) if (this.vBlocked(v.x, v.z, v.x + Math.sin(a) * q, v.z + Math.cos(a) * q, R)) return false; return true; };   /* plan with a fat margin (R), move with the real body (RM) */
+          if (v.rt > 0) {   /* backing out of a corner: reverse with the nose swinging round */
+            v.rt -= dt; v.sp += Math.max(-14 * dt, Math.min(14 * dt, -5 - v.sp)); v.yaw += (v.rs || 1) * 1.2 * dt;
+            const bx = v.x + Math.sin(v.yaw) * v.sp * dt, bz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlocked(v.x, v.z, bx, bz, RM)) { v.x = bx; v.z = bz; } else v.sp = 0;
+          } else {
+            const LA = bike ? 11 : 13; let best = want; if (!fr(want, LA)) { best = null; const sg = v.sd || (v.sd = this.R() < 0.5 ? 1 : -1); v.sdT = this.t + 2; for (const da of [0.45, 0.9, 1.4, 2.0, 2.8]) { if (fr(want + sg * da, LA)) { best = want + sg * da; break; } if (fr(want - sg * da, LA)) { best = want - sg * da; break; } } if (best === null) best = want + sg * 1.8; } else if (v.sdT && this.t > v.sdT) v.sd = 0;
+            let da = best - v.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); const tr = (bike ? 2.6 : 2.0) / (1 + Math.abs(v.sp) * 0.05); v.yaw += Math.max(-tr * dt, Math.min(tr * dt, da));
+            const tv = VM * (Math.abs(da) > 1.1 ? 0.3 : Math.abs(da) > 0.5 ? 0.65 : 1); v.sp += Math.max(-14 * dt, Math.min(7 * dt, tv - v.sp));
+            const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt;
+            if (this.vBlocked(v.x, v.z, nx, nz, RM)) { v.sp = 0; v.stuck += dt; if (v.stuck > 0.7 && !(v.rt > 0)) { v.rt = 1.4; v.rs = this.R() < 0.5 ? -1 : 1; v.stuck += 0.35; } } else { v.x = nx; v.z = nz; v.stuck = Math.max(0, v.stuck - dt * 0.8); }
+          }
+          v.y = cmbH(v.x, v.z);
+          if (v.sp > 5 && v.ramT <= 0) for (const p of PL) { if (!p || !p.alive) continue; if (Math.hypot(p.x - v.x, p.z - v.z) < (bike ? 1.5 : 2.3) && !(p.y !== undefined && Math.abs(p.y - v.y) > 2.5)) { v.ramT = 1; this.events.push({ k: 'vram', x: p.x, z: p.z, tp: p.id, dmg: Math.round(Math.min(90, (v.sp - 3) * 6)), vk: v.k }); } }
+        }
+      } else {
+        v.sp = Math.max(0, v.sp - 12 * dt); if (v.sp > 0.2) { const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlocked(v.x, v.z, nx, nz, v.k === 'bike' ? 0.9 : 1.6)) { v.x = nx; v.z = nz; v.y = cmbH(v.x, v.z); } else v.sp = 0; }
+        if (this.t >= v.noBoard && (!tp || td > 140)) { const mem = (this.sqs || []).filter((b) => b.alive && (b.sqg | 0) === v.g && !b.vid); if (mem.length && mem.length <= v.seats.length && mem.every((b) => Math.hypot(b.x - v.x, b.z - v.z) < 14 && b.y == null && !b.cl)) { mem.forEach((b, i) => { v.seats[i] = b; b.vid = v.id; b.seat = i; b.vHp = b.hp; b.path = null; }); v.stuck = 0; v.pgD = undefined; } }
+      }
+      v.seats.forEach((b, i) => { if (!b) return; const q = this.sqSeatPos(v, i); b.x = q.x; b.z = q.z; b.y = null; b.yaw = v.yaw; b.speed = 0; b.walk = false; b.stn = 0; b.seen = false; b.thr = 0; });
+    }
   }
   sqLeader(g) { const S = this.sqs || []; for (let i = 0; i < S.length; i++) if (S[i].alive && (S[i].sqg | 0) === (g | 0)) return S[i]; return null; }
   addDroid(tm) {
@@ -1453,10 +1510,12 @@ export class CombatSim {
     if (this.droidBot) this.droidFollow(PL);
     { const A = this.bots, N = A.length;   /* v534: bots no longer stack on top of each other (in the last circle they all walked to the same spot and stood in one clump): a gentle push apart, never into a wall */
       for (let i = 0; i < N; i++) { const a = A[i]; if (!a.alive || a.droid || a.y != null) continue; for (let j = i + 1; j < N; j++) { const c = A[j]; if (!c.alive || c.droid || c.y != null) continue; const dx = c.x - a.x, dz = c.z - a.z, d2 = dx * dx + dz * dz; if (d2 >= 1.0) continue; const d = Math.sqrt(d2) || 0.01, k = (1.0 - d) * 0.5, ux = d2 < 1e-4 ? 1 : dx / d, uz = d2 < 1e-4 ? 0 : dz / d, ax = a.x - ux * k * Math.min(1, dt * 8), az = a.z - uz * k * Math.min(1, dt * 8), cx = c.x + ux * k * Math.min(1, dt * 8), cz = c.z + uz * k * Math.min(1, dt * 8); if (!hitsSolid(L, ax, az, 0.3, cmbH(ax, az) + 0.6)) { a.x = ax; a.z = az; } if (!hitsSolid(L, cx, cz, 0.3, cmbH(cx, cz) + 0.6)) { c.x = cx; c.z = cz; } } } }
+    if (this.sv && this.sv.length) this.sqVehTick(dt, PL);
     for (const b of this.bots) {
       if (b.droid && !b.placed) { b.speed = 0; continue; }
       if (!b.alive) { b.dieT += dt; b.respawn -= dt; if (b.respawn <= 0 && !this.noRespawn) { const w = b.weapon, p = this.respawnPoint(PL, zn, b); if (!p) { b.respawn = 1.2; continue; } Object.assign(b, this.newBot(b.id), { x: p.x, z: p.z, weapon: w }); this.events.push({ k: 'bot', id: b.id }); } continue; }
       if (b.flash > 0) b.flash -= dt; if (b.alert > 0) b.alert -= dt;
+      if (b.vid) continue;   /* v854: riding a squad vehicle: the vehicle moves it (sqVehTick) */
       if (b.sq) { b.sqLed = this.sqLeader(b.sqg); b.sqLd = b.sqLed && b.sqLed !== b ? Math.hypot(b.sqLed.x - b.x, b.sqLed.z - b.z) : 0; }   /* v829: the squad leader = the first living member */
       if (b.droid && this.droidRv(b, PL, dt)) continue;   /* v568 */
       if (b.cl) {   // on the stairs: walk the flight up (or down) along its line, the height follows
