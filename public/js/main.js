@@ -2854,7 +2854,7 @@ function voiceUI(speakOnly) {
   if (document.body.classList.contains('vc-on') !== on) document.body.classList.toggle('vc-on', on);
   if (!on) return;
   if (document.body.classList.contains('in-lobby') && !voice.ptt) voice.setPtt(true, false);   /* v429: the lobby is push to talk only (up to 16 people: no open mics, no echo) */
-  $('vc-mic').classList.toggle('held', voice.held); $('vc-mode').textContent = voice.ptt ? (document.body.classList.contains('touch') ? 'PUSH TO TALK · hold the mic' : 'PUSH TO TALK · hold T') : (voice.aec ? 'VOICE-ACTIVATED MIC · tap to change' : 'OPEN MIC · tap to change'); $('vc-mode').classList.toggle('ptt', voice.ptt); $('vc-mic').classList.toggle('on', voice.want); $('vc-mic').classList.toggle('talk', voice.speaking.has(voice.me)); $('vc-spk').classList.toggle('off', !voice.spk);
+  $('vc-mic').classList.toggle('held', voice.held); $('vc-mic').classList.toggle('pt', !!(voice.ptt && window.phMicTap())); $('vc-mode').textContent = voice.ptt ? (window.phMicTap() ? (document.body.classList.contains('touch') ? 'MIC · tap: yellow = talking, tap again: stop' : 'MIC · click or press T: yellow = talking, again: stop') : document.body.classList.contains('touch') ? 'PUSH TO TALK · hold the mic' : 'PUSH TO TALK · hold T') : (voice.aec ? 'VOICE-ACTIVATED MIC · tap to change' : 'OPEN MIC · tap to change'); $('vc-mode').classList.toggle('ptt', voice.ptt); $('vc-mic').classList.toggle('on', voice.want); $('vc-mic').classList.toggle('talk', voice.speaking.has(voice.me)); $('vc-spk').classList.toggle('off', !voice.spk);
   { /* v438: one line that says what the voice is doing, so a silent connection can be diagnosed from a screenshot */
     const ms = voiceMates().filter((p) => p.id !== app.myId), relay = (voice.ice || []).some((x) => /turn/i.test(JSON.stringify(x.urls)));
     const one = (p) => { const o = voice.peers.get(p.id), st = o ? o.pc.connectionState : 'new', nm = String(p.name).replace(/[<>&"]/g, '').slice(0, 9), dg = o ? ' [' + o.pc.iceConnectionState.slice(0, 5) + ' h' + o.cand.h + ' s' + o.cand.s + ' r' + o.cand.r + (o.err ? ' E' + o.err : '') + ']' : ' [no link yet]'; return st === 'connected' ? '\u2713 ' + nm : st === 'failed' || st === 'closed' || st === 'disconnected' ? '\u2717 ' + nm + ' no link' + dg : '\u2026 ' + nm + dg; };   /* v439: h/s/r = how many direct / STUN / relay routes were found; E401 = the relay refused the login */
@@ -2870,7 +2870,15 @@ function voiceUI(speakOnly) {
 const vcTap = (el, fn) => { let lt = 0; el.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); lt = Date.now(); fn(e); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() - lt < 700) return; fn(e); }); };
 // v386 PUSH TO TALK (PUBG style): the mic line is open ONLY while Y (laptop) or the mic button (phone) is held; tap the grey label to switch to open mic and back
 vcTap($('vc-mode'), () => { if (!voice || document.body.classList.contains('in-lobby')) return; A.sfx.click(); voice.setPtt(!voice.ptt); voiceUI(); });
-{ const mic = $('vc-mic'); const down = (e) => { if (!voice || !voice.ptt) return; e.preventDefault(); e.stopPropagation(); if (!voice.want) { mic.classList.add('wait'); voice.setMic(true).then(() => { mic.classList.remove('wait'); voiceUI(); }); } voice.setHeld(true); voiceUI(); }; const up = () => { if (voice && voice.held) { voice.setHeld(false); voiceUI(); } };
+/* v850: OPTIONAL tap-to-toggle mic (Settings > Sound > TAP-TO-TALK MIC). Default stays HOLD to talk. GREEN = ready, tap / click / T once = YELLOW live, again = off. */
+window.phMicTap = () => { try { return localStorage.getItem('ph_mictap') === '1'; } catch (e) { return false; } };
+window.phMicToggle = () => {
+  if (!voice || !voice.ptt) return false; const nw = performance.now(); if (nw - (voice._mtT || 0) < 280) return true; voice._mtT = nw; const mic = $('vc-mic');
+  if (voice.held) { voice.setHeld(false); A.sfx.click(); voiceUI(); return true; }
+  if (!voice.want) { mic.classList.add('wait'); voice.setMic(true).then((ok) => { mic.classList.remove('wait'); if (!ok && !voice.want) voice.setHeld(false); voiceUI(); }).catch(() => { mic.classList.remove('wait'); voice.setHeld(false); voiceUI(); }); }
+  voice.resumeAudio(); voice.setHeld(true); A.sfx.click(); voiceUI(); return true;
+};
+{ const mic = $('vc-mic'); const down = (e) => { if (!voice || !voice.ptt) return; e.preventDefault(); e.stopPropagation(); if (window.phMicTap()) { window.phMicToggle(); return; } if (!voice.want) { mic.classList.add('wait'); voice.setMic(true).then(() => { mic.classList.remove('wait'); voiceUI(); }); } voice.setHeld(true); voiceUI(); }; const up = () => { if (window.phMicTap()) return; if (voice && voice.held) { voice.setHeld(false); voiceUI(); } };
   mic.addEventListener('touchstart', down, { passive: false }); mic.addEventListener('mousedown', down); mic.addEventListener('touchend', up); mic.addEventListener('touchcancel', up); mic.addEventListener('pointerup', up); mic.addEventListener('pointercancel', up);   /* v439 iPhone: the tap helper below swallows the finger-lift before it reaches the window, so the mic stayed yellow (held) forever: the button now listens to the lift itself */ window.addEventListener('touchend', up); window.addEventListener('touchcancel', up); window.addEventListener('mouseup', up); window.addEventListener('blur', up); }
 vcTap($('vc-mic'), async () => {
   if (voice && voice.ptt) return;   // in push-to-talk the mic button is a hold button (handled above); T arms / disarms the mic
@@ -3223,7 +3231,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') press.jump = true;
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF') press.dive = true;
-  if (voiceOn() && voice && voice.ptt && e.code === 'KeyT') { if (e.repeat) { keys.delete(e.code); return; } if (!voice.want) setTimeout(() => { if (voice.held || !voice.want) voice.setMic(true).then(() => voiceUI()).catch(() => {}); }, 60); voice.setHeld(true); voiceUI(); keys.delete(e.code); return; }   // v386: hold T to talk (push to talk)
+  if (voiceOn() && voice && voice.ptt && e.code === 'KeyT') { if (e.repeat) { keys.delete(e.code); return; } if (window.phMicTap()) { window.phMicToggle(); keys.delete(e.code); return; } if (!voice.want) setTimeout(() => { if (voice.held || !voice.want) voice.setMic(true).then(() => voiceUI()).catch(() => {}); }, 60); voice.setHeld(true); voiceUI(); keys.delete(e.code); return; }   // v386: hold T to talk (push to talk)
   if (voiceOn() && !e.repeat && (e.code === 'KeyT' || e.code === 'KeyL')) { $(e.code === 'KeyT' ? 'vc-mic' : 'vc-spk').click(); keys.delete(e.code); return; }   // v236: T = talk (mic on/off), L = loud speaker (hear teammates on/off); V is the weapon swap again
   if (e.code === 'KeyM') { if (race && !race.over && race.meta.city) race.toggleMap(); else toggleSound(); }
   if (e.code === 'Tab' && race && race.meta.city) { e.preventDefault(); const csT = race.mission && race.mission.cs; if (csT && csT.on && csT.inv) { if (!e.repeat && !race.menuOpen && !race.over) csT.inv.toggle(); } else race.toggleMap(); return; }   /* v526: TAB opens / closes the BACKPACK in Jang (the map stays on M) */
@@ -3242,7 +3250,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && race && !race.menuOpen) race.honkOn();
   if (e.code === 'Escape' || e.code === 'KeyP') { if (race && !race.over) (race.menuOpen ? closePause() : openPause()); }
 });
-window.addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyT' && voice && voice.held) { voice.setHeld(false); voiceUI(); } if (e.code === 'KeyH') A.hornStop(); });
+window.addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyT' && voice && voice.held && !window.phMicTap()) { voice.setHeld(false); voiceUI(); } if (e.code === 'KeyH') A.hornStop(); });
 window.addEventListener('blur', () => { keys.clear(); dragging = false; });
 window.addEventListener('resize', resize);
 // v480: phones sometimes report the OLD screen size when they fire 'resize' (rotation, address bar, keyboard) - the picture then stayed stretched. Re-check the real size a few times a second and after a rotation.
@@ -3265,6 +3273,7 @@ function setTab(pg) {
 function paintSettings() {
   document.querySelectorAll('.qrow[data-k]').forEach((r) => r.classList.toggle('on', !!OPT[r.dataset.k]));
   document.querySelectorAll('#s-settings .qrow[data-pk]').forEach((r) => r.classList.toggle('on', !!OPT.pk[r.dataset.pk]));
+  $('set-mictap').classList.toggle('on', window.phMicTap());
   $('set-mm').classList.toggle('on', A.isMusicMuted()); $('set-snd').classList.toggle('on', !app.muted);
   document.querySelectorAll('#set-gfx button').forEach((b) => b.classList.toggle('on', b.dataset.q === 'low' ? !!Q.low : b.dataset.q === 'pretty' ? !!Q.pretty && !Q.low : !Q.low && !Q.pretty));
   document.querySelectorAll('#set-fps button').forEach((b) => b.classList.toggle('on', (parseInt(b.dataset.f, 10) || 0) === (Q.fps | 0)));
@@ -3280,6 +3289,7 @@ function closeSettings() {
   setFrom = '';
 }
 document.querySelectorAll('#s-settings .ps-tab').forEach((b) => { b.onclick = () => { A.sfx.click(); setTab(b.dataset.pg); }; });
+tapBtn($('set-mictap'), () => { A.sfx.click(); try { localStorage.setItem('ph_mictap', window.phMicTap() ? '0' : '1'); } catch (e) { /* ignore */ } if (voice && voice.held) { voice.setHeld(false); } $('set-mictap').classList.toggle('on', window.phMicTap()); try { voiceUI(); } catch (e) { /* ignore */ } });
 tapBtn($('set-mm'), () => { A.initAudio(); A.sfx.click(); A.setMusicMuted(!A.isMusicMuted()); });
 window.addEventListener('ph-musicmute', () => { const r = $('set-mm'); if (r) r.classList.toggle('on', A.isMusicMuted()); });
 tapBtn($('set-snd'), () => { A.initAudio(); toggleSound(); A.sfx.click(); paintSettings(); });

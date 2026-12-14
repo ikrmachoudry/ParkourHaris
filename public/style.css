@@ -2259,3 +2259,10 @@ body:not(.in-race) #c-sqc { display: none !important; }
 #jang-msg.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 body:not(.jang-mode) #jang-msg { display: none !important; }
 #jang-msg.long { font-size: clamp(15px, 1.1vw + 8px, 21px); padding: 6px 14px; max-width: min(820px, calc(100vw - 230px)); letter-spacing: .02em; }
+
+/* v850: tap-to-talk mic option: never greyed out. GREEN = ready (nothing sent), YELLOW = live */
+#vc-mic.pt svg { opacity: 1; }
+#vc-mic.pt::after { display: none; }
+#vc-mic.pt:not(.held) { background: rgba(40,170,90,.75); border-color: #7dff9f; }
+#vc-mic.pt.held { background: rgba(255,190,30,.92); border-color: #ffe08a; box-shadow: 0 0 0 4px rgba(255,210,63,.8); }
+#vc-mic.pt.held svg { filter: drop-shadow(0 0 3px rgba(255,255,255,.7)); }

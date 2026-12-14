@@ -15,7 +15,7 @@ export const ACTIONS = [
   ['s1', 'Weapon slot 1', 'Digit1', 'ITEMS'], ['s2', 'Weapon slot 2', 'Digit2', 'ITEMS'], ['s3', 'Grenade  (smoke if no grenade)', 'Digit3', 'ITEMS'], ['s4', 'Molotov', 'Digit4', 'ITEMS'], ['s5', 'Steel shield', 'Digit5', 'ITEMS'],
   ['i6', 'Use first aid kit', 'Digit6', 'ITEMS'], ['i7', 'Use pain pills', 'Digit7', 'ITEMS'], ['i8', 'Use adrenaline', 'Digit8', 'ITEMS'], ['i9', 'Smoke grenade', 'Digit9', 'ITEMS'], ['i0', 'Use scope item', 'Digit0', 'ITEMS'],
   ['bag', 'Backpack', 'KeyI', 'MENUS'], ['map', 'Map  (Tab also opens the backpack in Jang)', 'Tab', 'MENUS'], ['mapm', 'Map  /  sound on-off', 'KeyM', 'MENUS'], ['pause', 'Pause menu  (Esc always works too)', 'KeyP', 'MENUS'],
-  ['talk', 'Team microphone  (hold)', 'KeyT', 'MENUS'], ['spk', 'Lights  /  team speaker', 'KeyL', 'MENUS'], ['horn', 'Horn', 'KeyH', 'MENUS'],
+  ['talk', 'Team microphone  (hold; or press once if TAP-TO-TALK MIC is on)', 'KeyT', 'MENUS'], ['spk', 'Lights  /  team speaker', 'KeyL', 'MENUS'], ['horn', 'Horn', 'KeyH', 'MENUS'],
 ].map(([id, label, code, group]) => ({ id, label, code, group }));
 const BY = new Map(ACTIONS.map((a) => [a.id, a]));
 const RESERVED = /^(Escape|F\d+|Meta.*|ContextMenu|OSLeft|OSRight|PrintScreen|Pause|NumLock|ScrollLock|Insert)$/;
