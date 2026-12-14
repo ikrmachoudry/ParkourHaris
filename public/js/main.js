@@ -208,7 +208,7 @@ const carFlagBits = (i) => ((i & 15) << 9) | (((i >> 4) & 1) << 24) | (((i >> 5)
 const LOCALCAR = 67108864;   // net flag: driving a car taken from the traffic (it exists only in that player's game; the model id travels in 'vm')
 const WNAME = [null, 'bat', 'pistol', 'ak'];
 const wnameOf = (w) => ((w & 16) && !(w & 3) ? 'grenade' : (w & 3) === 3 && (w & 16) ? 'sniper' : WNAME[w & 3]);   // (bit 16 with no weapon bits = a grenade in the hand)   // the wire code: 2 bits of weapon, bit 16 turns the rifle slot into the sniper
-const RSCOPE = new Set(['ak', 'ak49', 'm4']), ACOG_FOV = 46;   /* v547: red-dot sight: about 1.3x (PUBG), not the 3x ACOG */   // v481: the rifle scope (ACOG): one fixed zoom of about 3x, far less than the Kar98 telescope
+const RSCOPE = new Set(['ak', 'ak49', 'm4']), GL_GUNS = RSCOPE, ACOG_FOV = 46;   /* v547: red-dot sight: about 1.3x (PUBG), not the 3x ACOG */   // v481: the rifle scope (ACOG): one fixed zoom of about 3x, far less than the Kar98 telescope
 const SCOPE_FOV = [40, 26, 16, 10, 6];   // sniper zoom levels (field of view in degrees): wide -> very tight
 const isGun = (w) => !!w && w !== 'bat' && w !== 'grenade' && !!WEAPONS[w] && !WEAPONS[w].melee;
 const PAX = 33554432;   // net flag: riding as a passenger (the vehicle index is in the same bits as for a driver)
@@ -1434,7 +1434,7 @@ class Race {
   toggleAim() { if (this.over || (this.drive && !this.paxMode) || this.downed || (!this.aiming && this.burnT > 0) || !this.weapon || this.weapon === 'bat' || this.weapon === 'grenade' || (!this.aiming && this.mission && this.mission.freeze)) return; this.aiming = !this.aiming; this.aimT = 0; this.syncAct(); }
   get aimOn() { return !!this.weapon && this.weapon !== 'bat' && this.weapon !== 'grenade' && (this.aiming || this.aimT > 0); }
   syncAct() { { const sb = $('a-sight'); if (sb) { const on = !!(this.jang && RSCOPE.has(this.weapon) && !this.over && !this.drive), off = !!(this.scopeOff && this.scopeOff[this.weapon]); sb.classList.toggle('show', on); const t = off ? 'IRON' : 'RED DOT'; if (sb.dataset.t !== t) { sb.dataset.t = t; sb.innerHTML = '<b>' + t.replace(' ', '<br>') + '</b>'; } sb.classList.toggle('on', off); } } { const cb = $('a-crouch'), pr = $('a-prone'); if (cb) cb.classList.toggle('on', !!this.crouch && !this.prone); if (pr) pr.classList.toggle('on', !!this.prone); } { const ab = $('a-aim'); if (ab) { ab.classList.toggle('on', !!this.aiming); ab.classList.toggle('gunned', isGun(this.weapon)); } } const wb = $('a-weapon'); if (wb) wb.innerHTML = wIcon(this.weapon || 'fist');
-    { const pb = $('a-punch'); if (pb) { const gun = this.armedNow(); if (pb.dataset.gun !== (gun ? '1' : '0')) { if (!pb.dataset.fist) pb.dataset.fist = pb.innerHTML; pb.dataset.gun = gun ? '1' : '0'; pb.classList.toggle('gun', gun); pb.innerHTML = gun ? BULLET_ICON + '<i>FIRE</i>' : pb.dataset.fist; pb.title = gun ? 'Fire (click / F)' : 'Punch (F)'; pb.setAttribute('aria-label', gun ? 'Fire' : 'Punch'); } } } const ab = $('a-aim'); if (ab) { ab.classList.toggle('on', !!this.aiming); ab.style.opacity = this.weapon && this.weapon !== 'bat' ? '' : '0.35'; } this.updateAmmoHud(); const c = $('a-crouch'); if (c) c.classList.toggle('on', !!this.crouch); }
+    { const pb = $('a-punch'); if (pb) { const gun = this.armedNow(); if (pb.dataset.gun !== (gun ? '1' : '0')) { if (!pb.dataset.fist) pb.dataset.fist = pb.innerHTML; pb.dataset.gun = gun ? '1' : '0'; pb.classList.toggle('gun', gun); pb.innerHTML = gun ? BULLET_ICON + '<i>FIRE</i>' : pb.dataset.fist; pb.title = gun ? 'Fire (click / F)' : 'Punch (F)'; pb.setAttribute('aria-label', gun ? 'Fire' : 'Punch'); } } } const ab = $('a-aim'); if (ab) { ab.classList.toggle('on', !!this.aiming); ab.style.opacity = this.weapon && this.weapon !== 'bat' ? '' : '0.35'; } this.updateAmmoHud(); this.glSync && this.glSync(); const c = $('a-crouch'); if (c) c.classList.toggle('on', !!this.crouch); }
   pedHitMe(p) {   // a pedestrian who fights back lands a punch on me
     const b = this.me.body; if (this.drive || b.stun > 0 || b.immune > 0) return;
     const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 1;
@@ -1465,6 +1465,7 @@ class Race {
     { const ar = this.armedNow(), pb0 = $('a-punch'); document.body.classList.toggle('armed', ar); if (pb0 && pb0.dataset.gun !== undefined && pb0.dataset.gun !== (ar ? '1' : '0')) this.syncAct(); }
     const el = $('hud-ammo'); if (!el) return; const w = this.weapon, W = w && WEAPONS[w];
     if (this.reloadT > 0 && W) { el.textContent = 'RELOADING'; el.classList.remove('hidden'); }
+    else if (this.glOn && GL_GUNS.has(w)) { el.textContent = 'GRENADE LAUNCHER  x' + this.glNades(); el.classList.remove('hidden'); }
     else if (W && W.grenade) { el.textContent = 'GRENADES  x' + this.wallet.nades; el.classList.remove('hidden'); }
     else if (W && !W.melee) { el.textContent = this.wallet.mag(w) + ' / ' + this.wallet.reserve(w) + (this.jang && CMB_AMMO_OF[w] ? '  \u00b7 ' + CMB_AMMO_CAL[CMB_AMMO_OF[w]] : ''); el.classList.remove('hidden'); } else el.classList.add('hidden');   /* v694: the caliber of the gun in hand */
   }
@@ -1665,7 +1666,7 @@ class Race {
     if (!['x', 'y', 'z', 'vx', 'vy', 'vz'].every((k) => Number.isFinite(+m[k]))) return;
     if (r && r.nadeA && r.nadeHd) { r.nadeHd = false; r.nadeA = performance.now() - (NADE_HOLDF[r.nadeToss | 0] ?? 0.55) * (NADE_DUR[r.nadeToss | 0] || 1.12) * 1000; }   // v615: he let go: the arm carries on from the cocked pose
     else if (r && !r.nadeA) { r.nadeA = performance.now() - 700; r.nadeToss = 0; }
-    { const n = this.spawnNade(+m.x, +m.y, +m.z, +m.vx, +m.vy, +m.vz, false); n.from = m.id; n.aim = !!m.aim; n.smoke = !!m.sm; n.molo = !!m.mo; n.shd = !!m.sh; if (n.smoke || n.molo || n.shd) { n.t = 1.3; this.nadeLook(n); } else if (Number.isFinite(+m.ft) && +m.ft > 0.1 && +m.ft <= WEAPONS.grenade.fuse) n.t = +m.ft; } A.sfx.swing && A.sfx.swing(false);   // v615: the fuse left after he cooked it
+    { const n = this.spawnNade(+m.x, +m.y, +m.z, +m.vx, +m.vy, +m.vz, false); n.from = m.id; n.gl = !!m.gl; if (n.gl) { n.t = 1.5; n.spin = 14; } n.aim = !!m.aim; n.smoke = !!m.sm; n.molo = !!m.mo; n.shd = !!m.sh; if (n.smoke || n.molo || n.shd) { n.t = 1.3; this.nadeLook(n); } else if (!n.gl && Number.isFinite(+m.ft) && +m.ft > 0.1 && +m.ft <= WEAPONS.grenade.fuse) n.t = +m.ft; } A.sfx.swing && A.sfx.swing(false);   // v615: the fuse left after he cooked it
   }
   nadeVisual() {
     if (!this.nadeMats) this.nadeMats = { body: new THREE.MeshStandardMaterial({ color: '#4d6128', roughness: 0.6, metalness: 0.25 }), lever: new THREE.MeshStandardMaterial({ color: '#2b2f2a', roughness: 0.5, metalness: 0.6 }) };
@@ -1851,7 +1852,7 @@ class Race {
       const n = this.nades[i]; n.t -= dt;
       let steps = Math.max(1, Math.ceil(dt / 0.02)), h = dt / steps;
       for (let k = 0; k < steps; k++) {
-        n.py = n.y; n.vy = Math.max(-30, n.vy - 18 * h); const ox = n.x, oz = n.z; n.x += n.vx * h; n.y += n.vy * h; n.z += n.vz * h;
+        n.py = n.y; n.vy = Math.max(-30, n.vy - (n.gl ? 7 : 18) * h); const ox = n.x, oz = n.z; n.x += n.vx * h; n.y += n.vy * h; n.z += n.vz * h;
         if (this.world.resolveHorizontal) { this.world.resolveHorizontal(n); const mx = n.x - ox, mz = n.z - oz, d0 = Math.hypot(n.vx * h, n.vz * h); if (Math.hypot(mx - n.vx * h, mz - n.vz * h) > 0.004 && d0 > 1e-6) { const nx = n.x - (ox + n.vx * h), nz = n.z - (oz + n.vz * h), nl = Math.hypot(nx, nz) || 1, dn = (n.vx * nx + n.vz * nz) / nl; n.vx = (n.vx - 2 * dn * nx / nl) * 0.45; n.vz = (n.vz - 2 * dn * nz / nl) * 0.45; if (Math.abs(dn) > 3) A.sfx.click(); } }
         const g = this.world.findGround(n, n.py, false);
         if (g && n.y <= g.top + 0.06 && n.vy <= 0) { n.y = g.top + 0.06; if (n.aim) { n.aim = false; n.vx *= 0.1; n.vz *= 0.1; n.vy = 0; A.sfx.click(); n.spin *= 0.3; continue; } if (n.vy < -2.5) { A.sfx.click(); n.vx *= 0.65; n.vz *= 0.65; } else { n.vx *= Math.max(0, 1 - 4 * h); n.vz *= Math.max(0, 1 - 4 * h); } n.vy = n.vy < -2.5 ? -n.vy * 0.38 : 0; n.spin *= 0.6; }
@@ -2031,11 +2032,39 @@ class Race {
       let far = 0; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) far = Math.max(far, (x - o.x) * dir.x + (y - o.y) * dir.y + (z - o.z) * dir.z);
       return o.add(dir.multiplyScalar(Math.max(0.2, far))); } catch { return null; }
   }
+  /* v853 GRENADE LAUNCHER (under-barrel, rifles only: AK / AK-49 / M4). Key Y or the GL button switches the rifle between BULLETS and GRENADES; FIRE then shoots a grenade along the crosshair (fast, flat arc), it bounces and blows up 1.5 s after it leaves the barrel. Ammo = the grenades in the bag, one shot every 2.5 s. Same flight / blast / network messages as a thrown grenade. */
+  glCan() { return !!(this.jang && this.weapon && GL_GUNS.has(this.weapon) && !this.drive && !this.over); }
+  glSync() { const ok = this.glCan(); document.body.classList.toggle('gl-ok', ok); const b = $('a-gl'); if (b) b.classList.toggle('on', !!(ok && this.glOn)); }
+  toggleGL() {
+    if (!this.jang || this.over || this.menuOpen) return; if (!this.glCan()) { this.toast && this.toast('GRENADE LAUNCHER: take a rifle (AK / AK-49 / M4) in your hands first'); return; }
+    this.glOn = !this.glOn; A.sfx.click(); this.glSync(); this.updateAmmoHud();
+    this.toast && this.toast(this.glOn ? 'GRENADE LAUNCHER ON - FIRE shoots a grenade  (' + this.glNades() + ' left)' : 'BULLETS - normal rifle fire');
+  }
+  glNades() { const cb = this.wallet && this.wallet.cb; return cb ? cb.nades | 0 : (this.wallet && this.wallet.nades | 0); }
+  fireGL() {
+    const nw = performance.now(); if (nw < (this._glT || 0) || this.reloadT > 0) return false;
+    if (!(this.glNades() > 0)) { this._glT = nw + 600; A.sfx.empty && A.sfx.empty(); this.toast && this.toast('NO GRENADES for the launcher - pick some up, or press Y for bullets'); return false; }
+    if (!this.wallet.useNade()) return false;
+    this._glT = nw + 2500; this.fireCd = 0.5; this.shootT = 0.55; this.aimT = 1.8;
+    const b = this.me.body; if (Number.isFinite(this.camYaw)) b.yaw = this.camYaw + Math.PI;
+    const aimP = this.crosshairPoint(80); if (!aimP) return false;
+    const ang = Math.atan2(aimP.x - b.x, aimP.z - b.z), fx = Math.sin(ang), fz = Math.cos(ang);
+    const sx = b.x + fx * 0.6, sy = b.y + (this.prone ? 0.55 : this.crouch ? 1.05 : 1.5), sz = b.z + fz * 0.6;
+    const SPD = 32, G = 7; let tx = aimP.x, ty = aimP.y, tz = aimP.z; { const D0 = Math.hypot(tx - sx, tz - sz), K = (SPD * 1.2) / Math.max(1, D0); if (K < 1) { tx = sx + (tx - sx) * K; tz = sz + (tz - sz) * K; ty = sy + (ty - sy) * K; } }   /* a far crosshair: the grenade flies along the same line and is in the air for at most 1.2 s */
+    const D = Math.max(1, Math.hypot(tx - sx, tz - sz)), t = Math.max(0.12, D / SPD);
+    let vx = (tx - sx) / t, vz = (tz - sz) / t, vy = (ty - sy + 0.5 * G * t * t) / t; const hv = Math.hypot(vx, vz); if (hv > SPD * 1.05) { vx *= SPD / hv; vz *= SPD / hv; } vy = clamp(vy, -30, 30);
+    const n = this.spawnNade(sx, sy, sz, vx, vy, vz, true); n.gl = true; n.t = 1.5; n.spin = 14;
+    this.particles && this.particles.emit(sx + fx * 0.3, sy, sz + fz * 0.3, 8, { color: '#cfcfcf', speed: 2.5, up: 0.8, life: 0.4, size: 0.25, gravity: 0 });
+    this.camPitch = clamp(this.camPitch - 0.03, -0.8, this.pmax()); A.sfx.shotgunShot ? A.sfx.shotgunShot() : A.sfx.shot(0, 1);
+    if (this.multi || (this.jangTeam && this.jangTeam.net)) app.net.send({ t: 'gr', k: 1, gl: 1, ft: 1.5, x: +sx.toFixed(2), y: +sy.toFixed(2), z: +sz.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) });
+    this.updateAmmoHud(); return true;
+  }
   fire() { if (this.ladR) return;
     if (this.downed) return false;
     const w = this.weapon, W = w && WEAPONS[w]; if (!W || W.melee || (this.drive && !this.paxMode) || this.over || this.finished || this.levelTime < 0 || this.me.body.stun > 0 || this.jack || this.healing()) return false;
     if (this.drive) this.lookT = Math.max(this.lookT, 2.5);   /* v659: a passenger who shoots keeps his own free view (the camera does not swing back to the driver's heading in the middle of a burst) */
     if (OPT.ammo && this.wallet.s && !this.wallet.cb) { const s = this.wallet.s; s.mag[w] = W.mag; if (!(s.ammo[w] > 0)) s.ammo[w] = W.ammoPack || 30; }   // unlimited ammo switch
+    if (this.glOn && GL_GUNS.has(w)) return this.fireGL();   /* v853: GRENADE LAUNCHER mode: the same button fires a grenade instead of a bullet */
     if (this.fireCd > 0 || this.reloadT > 0) return false;
     if (this.wallet.mag(w) <= 0) { if (this.wallet.reserve(w) > 0) { this.reloadT = this.reloadTot = 1.3; A.sfx.empty && A.sfx.empty(); A.sfx.click(); this.updateAmmoHud(); } else { this.fireCd = 0.3; A.sfx.empty && A.sfx.empty(); } return false; }
     this._adsKick = 1; this.wallet.shoot(w); {   /* v538 PUBG-style recoil: the FIRST shots kick little, a long spray climbs (about +55% by the 10th bullet), the sideways sway keeps a direction for ~7 shots then may flip, standing > crouching > lying, aiming down the sights steadies it, and the attachments (grips / muzzle / stock) scale it */
@@ -3244,6 +3273,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') press.grab = true;
   if (race && !race.over && !race.menuOpen && race.meta.city) { if (e.code === 'KeyT') $('b-auto').click(); else if (e.code === 'KeyZ') race.toggleCrouch(); else if ((e.code === 'ControlLeft' || e.code === 'KeyX') && !e.repeat) race.toggleProne(); else if (e.code === 'KeyF') race.punch(); else if (e.code === 'KeyV') race.cycleWeapon(); else if (e.code === 'KeyR') race.reload(); else if (e.code === 'KeyX') race.toggleFireMode(); else if (/^Digit[1-5]$/.test(e.code)) { const L = race.wallet.cycle(), n = +e.code.slice(5) - 1; if (L[n] !== undefined) race.equip(L[n]); } else if (e.code === 'Equal' || e.code === 'NumpadAdd') race.zoomScope(1); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') race.zoomScope(-1); }
   if (e.code === 'KeyL' && race && !race.over && !e.repeat) race.toggleLights();
+  if (e.code === 'KeyY' && !e.repeat && race && !race.menuOpen && race.toggleGL) { race.toggleGL(); keys.delete(e.code); return; }   // v853: grenade launcher on / off
   if (e.code === 'KeyB' && race && !race.menuOpen) { if (race.meta.city && isGun(race.weapon)) race.toggleFireMode(); else race.swing(); }
   if (e.code === 'KeyN' && race && !race.over && !race.menuOpen && !e.repeat) race.toggleRScope();   // v481: N = rifle scope on / off
   if (e.code === 'KeyC' && race && !race.over && !e.repeat) race.toggleCar();
@@ -3335,10 +3365,10 @@ $('p-settings').onclick = () => { A.sfx.click(); $('pause').classList.add('hidde
 $('p-credits').onclick = () => { A.sfx.click(); $('credits-pg').classList.remove('hidden'); };   /* v591: credits have their own button + page */
 $('credits-back').onclick = () => { A.sfx.click(); $('credits-pg').classList.add('hidden'); };
 // ---- v236 button layout: drag + size any on-screen button in Settings, then DONE locks it (saved on this phone, as a fraction of the screen so it survives a rotation)
-const LAY_IDS = ['a-punch', 'a-aim', 'a-jump', 'a-crouch', 'a-prone', 'a-reload', 'a-fmode', 'a-weapon', 'a-leanl', 'a-leanr', 'c-bag', 'c-jetbtn', 'vc', 'c-dive', 'c-pullup', 'joy', 'scope-zoom'];   /* v272: the MOVE pad (joystick) can be moved and resized too */
+const LAY_IDS = ['a-punch', 'a-aim', 'a-jump', 'a-crouch', 'a-prone', 'a-reload', 'a-gl', 'a-fmode', 'a-weapon', 'a-leanl', 'a-leanr', 'c-bag', 'c-jetbtn', 'vc', 'c-dive', 'c-pullup', 'joy', 'scope-zoom'];   /* v272: the MOVE pad (joystick) can be moved and resized too */
 let LAY = {}; try { LAY = JSON.parse(localStorage.getItem('ph_layout') || '{}') || {}; } catch (e) { LAY = {}; }
 // v593 (v663: new numbers) DEFAULT PHONE LAYOUT (Jang, Android + iPhone): centre (fraction of the screen width / height) and diameter (fraction of the screen height) of every movable button, taken from the layout Haris built on his phone. Works out the shift + scale from wherever the CSS puts the button on THIS phone, so it fits every screen; anything he moves himself (saved LAY entry) wins; RESET returns to this layout.
-const LAY_DEF = { 'a-punch': [0.8325, 0.6815, 0.2933], 'a-aim': [0.9419, 0.6897, 0.1306], 'a-jump': [0.9367, 0.5185, 0.1427], 'a-crouch': [0.8273, 0.9123, 0.1316], 'a-prone': [0.9244, 0.8795, 0.1316], 'a-reload': [0.7173, 0.6774, 0.1255], 'a-fmode': [0.8334, 0.4364, 0.1146], 'a-leanl': [0.0789, 0.5990, 0.1000], 'a-leanr': [0.2126, 0.6118, 0.1048], 'c-bag': [0.2455, 0.8805, 0.1228], joy: [0.1461, 0.8120, 0.3282] };   /* v663: re-taken from Haris's new phone screenshot (iPhone, 2532x1170) */
+const LAY_DEF = { 'a-punch': [0.8325, 0.6815, 0.2933], 'a-aim': [0.9419, 0.6897, 0.1306], 'a-jump': [0.9367, 0.5185, 0.1427], 'a-crouch': [0.8273, 0.9123, 0.1316], 'a-prone': [0.9244, 0.8795, 0.1316], 'a-reload': [0.7173, 0.6774, 0.1255], 'a-gl': [0.715, 0.80, 0.11], 'a-fmode': [0.8334, 0.4364, 0.1146], 'a-leanl': [0.0789, 0.5990, 0.1000], 'a-leanr': [0.2126, 0.6118, 0.1048], 'c-bag': [0.2455, 0.8805, 0.1228], joy: [0.1461, 0.8120, 0.3282] };   /* v663: re-taken from Haris's new phone screenshot (iPhone, 2532x1170) */
 const DEFAPP = {};   // what the default layout applied to each button right now ({x, y, s} like a saved entry), so dragging a default button starts from where it is
 const layGet = (id) => LAY[id] || (DEFAPP[id] ? { x: DEFAPP[id].x, y: DEFAPP[id].y, s: DEFAPP[id].s } : { x: 0, y: 0, s: 1 });
 const layApply = () => { const W = innerWidth, H = innerHeight, defOn = document.body.classList.contains('touch') && document.body.classList.contains('jang-mode'); for (const id of LAY_IDS) { const el = document.getElementById(id); if (!el) continue; const v = LAY[id]; el.classList.toggle('lay-off', !!(v && v.hide && id !== 'joy'));   /* v812: a REMOVED button (customise > REMOVE) is hidden in the match and shown dimmed in the editor */ if (!v && defOn && LAY_DEF[id]) { el.style.translate = ''; el.style.scale = ''; const r = el.getBoundingClientRect(); if (r.width > 4) { const t = LAY_DEF[id], s = (t[2] * H) / r.width, dx = t[0] * W - (r.x + r.width / 2), dy = t[1] * H - (r.y + r.height / 2); el.style.translate = dx.toFixed(1) + 'px ' + dy.toFixed(1) + 'px'; el.style.scale = s.toFixed(3); DEFAPP[id] = { x: dx / W, y: dy / H, s }; } continue; } if (v) { el.style.translate = (v.x * W).toFixed(1) + 'px ' + (v.y * H).toFixed(1) + 'px'; el.style.scale = String(v.s || 1); el.style.opacity = v.o != null && v.o < 1 ? String(v.o) : ''; el.classList.toggle('lay-h', !!v.h); 
@@ -3462,7 +3492,7 @@ async function boot() {
   $('b-multi').onclick = () => { A.initAudio(); A.startMusic(99); A.sfx.click(); openProfile('multi'); };
   const JHELP = [['joy', 'MOVE', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the left stick', 'Drag the stick all the way up onto the SPRINT button and let go: you keep sprinting (locked). Touch the stick again to stop. Everything else on the screen turns the camera.', '🕹'], ['look', 'LOOK', 'Mouse, or drag the right side of the screen', '', '👁'], ['fire', 'FIRE', 'Left click, or the big fire button', 'Tap to shoot. Hold for automatic guns.', '🔫'],
     ['a-aim', 'AIM', 'Right mouse', 'Look through the sights: more accurate, slower. Telescope scopes zoom.'], ['a-jump', 'JUMP', '<kbd>SPACE</kbd>', 'Climb over low walls and boxes.'], ['a-crouch', 'CROUCH', '<kbd>Z</kbd>', 'Smaller and harder to hit.'], ['a-prone', 'PRONE', '<kbd>X</kbd> / <kbd>CTRL</kbd>', 'Lie down: the hardest to hit.'],
-    ['a-reload', 'RELOAD', '<kbd>R</kbd>', 'Reloads by itself when the magazine is empty.'], ['a-fmode', 'FIRE MODE', '<kbd>B</kbd> or the chip above each gun slot', 'Phone: tap SINGLE / AUTO above a gun slot to switch that gun (each gun keeps its own mode). Guns without auto stay single.'], ['a-weapon', 'SWAP WEAPON', '<kbd>V</kbd> or the number slots 1 2 3', 'Tap a gun slot to take that gun out.', '🔄'], ['x', 'MEDIC  +', 'The + button (laptop: <kbd>6</kbd> <kbd>7</kbd> <kbd>8</kbd>)', 'TAP = use the right healing item now. HOLD = the page with first aid, energy drink, painkillers and adrenaline. First aid heals up to 75; the others fill the yellow BOOST bar.', '➕'], ['x', 'GRENADES', 'The grenade button right of the guns (laptop: <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd>)', 'TAP = take the chosen throwable in hand, then FIRE to throw. HOLD = pick grenade, smoke, molotov or steel shield.', '💣'], ['a-leanl', 'PEEK LEFT / RIGHT', '<kbd>Q</kbd> <kbd>E</kbd>', 'Look round a corner without stepping out (Q = left, E = right on a keyboard).'],
+    ['a-gl', 'GRENADE LAUNCHER', '<kbd>Y</kbd>', 'Rifles only (AK / AK-49 / M4): switches the rifle between BULLETS and GRENADES. FIRE then shoots a grenade (it uses the grenades in your bag, one every 2.5 s, and blows up 1.5 s after it leaves the barrel). Tap again for bullets.'], ['a-reload', 'RELOAD', '<kbd>R</kbd>', 'Reloads by itself when the magazine is empty.'], ['a-fmode', 'FIRE MODE', '<kbd>B</kbd> or the chip above each gun slot', 'Phone: tap SINGLE / AUTO above a gun slot to switch that gun (each gun keeps its own mode). Guns without auto stay single.'], ['a-weapon', 'SWAP WEAPON', '<kbd>V</kbd> or the number slots 1 2 3', 'Tap a gun slot to take that gun out.', '🔄'], ['x', 'MEDIC  +', 'The + button (laptop: <kbd>6</kbd> <kbd>7</kbd> <kbd>8</kbd>)', 'TAP = use the right healing item now. HOLD = the page with first aid, energy drink, painkillers and adrenaline. First aid heals up to 75; the others fill the yellow BOOST bar.', '➕'], ['x', 'GRENADES', 'The grenade button right of the guns (laptop: <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd>)', 'TAP = take the chosen throwable in hand, then FIRE to throw. HOLD = pick grenade, smoke, molotov or steel shield.', '💣'], ['a-leanl', 'PEEK LEFT / RIGHT', '<kbd>Q</kbd> <kbd>E</kbd>', 'Look round a corner without stepping out (Q = left, E = right on a keyboard).'],
     ['x', 'TELESCOPE (Kar98)', 'Laptop: hold <kbd>RIGHT MOUSE</kbd> &bull; Phone: hold the AIM button', 'Hold the Kar98 and AIM to look through the scope. Zoom with the MOUSE WHEEL (laptop) or the + / &minus; buttons that appear on screen (phone). You need the SNIPER SCOPE item in your backpack: carry it and the Kar98 uses it by itself (no scope item = iron sights only). Let go of AIM to leave the scope.', '🎯'],
     ['x', 'BINOCULARS', 'Laptop: backpack &rarr; BINOCULARS or <kbd>0</kbd> &bull; Phone: backpack &rarr; BINOCULARS', 'Their own item (not the Kar98 scope): look far away through two round lenses. Tap it again (or <kbd>0</kbd>) to put it away. Zoom with the mouse wheel / the + / &minus; buttons. Open the backpack with the bag button (laptop <kbd>I</kbd>).', '🔭'],
     ['c-bag', 'BACKPACK', 'The bag button', 'Pick up loot near you, choose what to take, use medicine, drop things.', '🎒'], ['vc-mic', 'VOICE CHAT', '<kbd>T</kbd> talk · <kbd>L</kbd> speaker', 'In a team room: T switches your mic on / off, L mutes / unmutes the speaker. Works in the team lobby too. On a phone use the mic and speaker buttons.', '🎙'], ['x', 'MAP, MENU', '<kbd>M</kbd> map &bull; <kbd>ESC</kbd> menu', 'Falls hurt: the higher you drop from (roof, tower, ledge), the more damage. Use stairs and ladders.', '🪂']];
@@ -3793,6 +3823,7 @@ window.__ph = { cmbL: cmbLayout, hs: cmbHitsSolid, rw: cmbRayWalls, renderer, po
     el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off); el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off); }
   act('a-prone', () => { if (race && !race.over && !race.menuOpen) race.toggleProne(); });
   act('a-weapon', () => { if (race && !race.over && !race.menuOpen) race.toggleWheel(); });
+  act('a-gl', () => { if (race && !race.over && !race.menuOpen && race.toggleGL) race.toggleGL(); });
   act('a-reload', () => { if (race && !race.over && !race.menuOpen) race.reload(); });
   act('a-fmode', () => { if (race && !race.over && !race.menuOpen) race.toggleFireMode(); });
   act('a-aim', () => { if (race && !race.over && !race.menuOpen) race.toggleAim(); });

@@ -10,7 +10,7 @@ export const ACTIONS = [
   ['crouch', 'Crouch', 'KeyZ', 'MOVE'], ['prone', 'Prone (lie down)', 'KeyX', 'MOVE'], ['peekL', 'Peek left', 'KeyQ', 'MOVE'], ['peekR', 'Peek right', 'KeyE', 'MOVE'],
   ['car', 'Get in / out of a vehicle  /  pull up (skydive)', 'KeyC', 'MOVE'], ['jet', 'Jetpack  (fly on / off)', 'KeyJ', 'MOVE'],
   ['reload', 'Reload', 'KeyR', 'FIGHT'], ['punch', 'Punch  /  pick up  /  use', 'KeyF', 'FIGHT'], ['next', 'Next weapon', 'KeyV', 'FIGHT'], ['fmode', 'Fire mode  /  melee swing', 'KeyB', 'FIGHT'],
-  ['nade', 'Grenade  (press again to change type)', 'KeyG', 'FIGHT'], ['molo', 'Molotov  /  rifle scope on-off', 'KeyN', 'FIGHT'],
+  ['nade', 'Grenade  (press again to change type)', 'KeyG', 'FIGHT'], ['molo', 'Molotov  /  rifle scope on-off', 'KeyN', 'FIGHT'], ['gl', 'Grenade launcher on / off  (rifles)', 'KeyY', 'FIGHT'],
   ['zin', 'Scope zoom in', 'Equal', 'FIGHT'], ['zout', 'Scope zoom out', 'Minus', 'FIGHT'],
   ['s1', 'Weapon slot 1', 'Digit1', 'ITEMS'], ['s2', 'Weapon slot 2', 'Digit2', 'ITEMS'], ['s3', 'Grenade  (smoke if no grenade)', 'Digit3', 'ITEMS'], ['s4', 'Molotov', 'Digit4', 'ITEMS'], ['s5', 'Steel shield', 'Digit5', 'ITEMS'],
   ['i6', 'Use first aid kit', 'Digit6', 'ITEMS'], ['i7', 'Use pain pills', 'Digit7', 'ITEMS'], ['i8', 'Use adrenaline', 'Digit8', 'ITEMS'], ['i9', 'Smoke grenade', 'Digit9', 'ITEMS'], ['i0', 'Use scope item', 'Digit0', 'ITEMS'],

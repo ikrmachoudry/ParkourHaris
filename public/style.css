@@ -2299,3 +2299,12 @@ body:not(.jang-mode) #jang-msg { display: none !important; }
   #s-cmb .dsel:not(.qsel) .dhd { min-height: 28px; padding: 3px 10px; } #s-cmb .dsel:not(.qsel) .dhd em { font-size: 15px; } #s-cmb .dsel:not(.qsel) .dhd .db { font-size: 11px; padding: 2px 10px; }
   #ui#ui#ui #s-cmb .dsel:not(.qsel) button[data-d] { min-height: 28px; } #ui #s-cmb .dsel:not(.qsel) { margin: 3px 0 !important; padding: 4px !important; gap: 4px !important; }
 }
+
+/* v853 GRENADE LAUNCHER button (phone, Jang, a rifle in the hands): green when the launcher is ON */
+#a-gl { display: none; }
+body.touch.jang-mode.jang-fight.gl-ok #act-pad #a-gl { display: grid; right: 0; bottom: 0; left: auto; top: auto; width: clamp(40px, 11vmin, 58px); height: clamp(40px, 11vmin, 58px); }
+body.touch #a-gl i { font: 900 9px system-ui, sans-serif; color: #fff; letter-spacing: .06em; margin-top: -6px; }
+body.touch #act-pad #a-gl svg { width: 52%; height: 52%; }
+body.touch #act-pad #a-gl.on { background: rgba(40,190,90,.9); border-color: #b8ffd0; box-shadow: 0 0 10px rgba(80,255,140,.7); }
+html body.touch.jang-mode #act-pad #a-gl .gl-t { font: 900 clamp(13px, 4vmin, 18px) system-ui, sans-serif; color: #fff; letter-spacing: .02em; text-shadow: 0 1px 2px #000; }
+html body.touch.jang-mode #act-pad #a-gl.on { background: rgba(40,190,90,.92) !important; border-color: #b8ffd0 !important; box-shadow: 0 0 10px rgba(80,255,140,.7) !important; }
