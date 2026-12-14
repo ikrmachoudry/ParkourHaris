@@ -49,7 +49,7 @@ function embank(x, z, h) {
   for (const q of PADS) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) return h;   // v368: a flat building site is never raised by the bridge embankment (the shop beside the bridge had the ground 0.75 m up inside its walls)
   return h + (ramp - h) * (1 - smooth(6, 14, dz)); }
 let FLATH = null;   // v688: the TRAINING HALL stands on a perfectly flat floor: while it is set, the whole map is flat at this height
-export const setFlat = (h) => { FLATH = h; };
+export const setFlat = (h) => { FLATH = h; GH = null; };   /* v847: the remembered ground corners (nodeH, what the player WALKS on) are thrown away when the flat training floor is switched on or off: before, the player walked on the real hill (up to 0.5 m off) under the flat visible floor of the hall */
 export const isFlat = () => FLATH !== null;   // v698: the training hall is on (the village pond is not there)
 export function cmbH(x, z) { return FLATH !== null ? FLATH : embank(x, z, cmbH0(x, z)); }
 // v355 ROAD BED: a road is cut / filled so that its cross-section is LEVEL (the hillside used to slope across it: one edge sank into the ground and the other floated) and its grade follows the smoothed hill along the centre line; it blends into the hillside over 6 m
