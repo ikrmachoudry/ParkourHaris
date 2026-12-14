@@ -2253,3 +2253,9 @@ body:not(.in-race) #c-sqc { display: none !important; }
   body:not(.touch) #ui #s-cmb .panel .dsel#solo-dsel { grid-template-columns: repeat(4, 1fr) !important; }
   body:not(.touch) #s-lobby .lobby-top, body:not(.touch) #s-lobby .lobby-bottom { zoom: var(--lz, 1); }
 }
+
+/* v849: shared message bar for Jang matches (HEALING STOPPED, ALL BOTS ELIMINATED ...): big white text at the top, same on phone and laptop */
+#jang-msg { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 64px); left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 60; max-width: min(760px, calc(100vw - 260px)); box-sizing: border-box; padding: 8px 20px; border-radius: 14px; background: rgba(8, 12, 22, .78); border: 2px solid #fff; color: #fff; font-weight: 900; letter-spacing: .04em; text-align: center; line-height: 1.2; font-size: clamp(20px, 2.4vw + 6px, 34px); text-shadow: 0 2px 0 #000; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s; overflow-wrap: anywhere; }
+#jang-msg.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+body:not(.jang-mode) #jang-msg { display: none !important; }
+#jang-msg.long { font-size: clamp(15px, 1.1vw + 8px, 21px); padding: 6px 14px; max-width: min(820px, calc(100vw - 230px)); letter-spacing: .02em; }

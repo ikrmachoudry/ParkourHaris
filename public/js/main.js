@@ -2569,7 +2569,8 @@ class Race {
 
   // ---- HUD
   count(txt) { const el = $('hud-count'); el.textContent = txt; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-  toast(txt) { if (this.meta.city) return; const el = $('hud-toast'); el.textContent = txt; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+  toast(txt, secs) {   // v849: Jang (city) matches had NO toast at all -> one shared message bar at the top
+    if (this.meta.city) { if (document.body.classList.contains('jang-mode') && window.jangMsg) window.jangMsg(txt, secs); return; } const el = $('hud-toast'); el.textContent = txt; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
   rank() {
     const b = this.me.body; let r = 1;
     const myFin = this.finishedMap.get(this.localId) ?? (this.finished && !this.multi ? 1 : null);
@@ -2660,6 +2661,14 @@ function musicBtn(name) {
 let toastTimer = 0;
 /* v471: dropping a pin shows only a small flag at the top (no sentence in the middle of the screen) */
 function pinFlag(txt) { let el = document.getElementById('pinflag'); if (!el) { el = document.createElement('div'); el.id = 'pinflag'; el.style.cssText = 'position:fixed;left:calc(50% + 72px);top:calc(max(env(safe-area-inset-top),0px) + 74px);z-index:3;pointer-events:none;font:800 13px/1 system-ui,sans-serif;color:#fff;background:rgba(20,24,34,.35);border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:3px 8px;opacity:0;transition:opacity .2s;text-shadow:0 1px 2px #000;white-space:nowrap'; document.body.appendChild(el); } el.textContent = txt; el.style.opacity = '1'; clearTimeout(pinFlag.t); pinFlag.t = setTimeout(() => { el.style.opacity = '0'; }, 2200); }
+// v849: shared in-match message bar (Jang) - big white text at the top, same on phone and laptop
+let jangMsgTimer = 0;
+window.jangMsg = function (msg, secs) {
+  const el = $('jang-msg'); if (!el || !msg) return;
+  el.textContent = String(msg); el.classList.toggle('long', String(msg).length > 38); el.classList.add('show');
+  clearTimeout(jangMsgTimer);
+  jangMsgTimer = setTimeout(() => el.classList.remove('show'), Math.max(1800, Math.min(6000, ((+secs || 2.2) * 1000) + String(msg).length * 20)));
+};
 function gtoast(msg) { const el = $('toast-global'); el.textContent = msg; try { const vb = document.getElementById('ver-bar'); el.style.setProperty('--tg-lift', vb ? (vb.offsetHeight + 8) + 'px' : '0px'); } catch (e) { /* ignore */ } el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), Math.max(3200, Math.min(7000, 1800 + String(msg).length * 55))); }   // v715: longer messages stay up longer; the toast lifts under the NEW VERSION bar
 
 // ---- zombie skin toggle (looks only; the other players see it too)
