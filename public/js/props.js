@@ -9,6 +9,9 @@ const S = {}, DIM = {}, PARTS = {};
 let PP = null;
 export const preloadProps = () => PP || (PP = Promise.all(PROP_NAMES.map((n) => loadGlb('models/props/' + n + '.glb').then((g) => { S[n] = g.scene; g.scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g.scene); DIM[n] = b.getSize(new THREE.Vector3()); }, (e) => console.warn('prop', n, e)))));
 export const hasProp = (n) => !!S[n];
+export const LOOT_PROPS = ['ammo', 'medkit', 'pills', 'syringe', 'grenade', 'molotov', 'scope', 'smgscope', 'vest', 'helmet', 'goldbox'];   /* v842: the models the ground loot needs */
+export const lootPropsReady = () => LOOT_PROPS.every((n) => !!S[n]);
+export const retryProps = () => Promise.all(PROP_NAMES.filter((n) => !S[n]).map((n) => loadGlb('models/props/' + n + '.glb').then((g) => { S[n] = g.scene; g.scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g.scene); DIM[n] = b.getSize(new THREE.Vector3()); }, (e) => console.warn('prop retry', n, e))));   /* v842: load again the models that did not arrive the first time */
 export const propDim = (n) => DIM[n] || null;
 // v644: the street / room kit (models/props/kit.glb): twelve Poly Haven CC0 props shrunk to 250-1000 triangles with their colour baked into vertex colours (no texture, one material). kitGeo(name) = a fresh copy of one piece in metres, origin = bottom centre.
 const KIT = {};

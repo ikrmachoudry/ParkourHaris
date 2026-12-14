@@ -24,7 +24,7 @@ import { buildHall } from './trainhall.js';
 import { Inventory, CAP } from './inventory.js';
 import { Jet, jetModel, JET, RemoteJet } from './jetpack.js';
 import { renderIcons } from './icons.js';
-import { propModel, hasProp, propDim, preloadProps } from './props.js';
+import { propModel, hasProp, propDim, preloadProps, lootPropsReady, retryProps } from './props.js';
 import { makeZone, zoneAt, bombAt, bombSpot, AIR } from './zone.js';
 import { zoneFx, zoneNear } from './zonefx.js';
 import { NetSim } from './netsim.js';
@@ -496,6 +496,8 @@ export class CombatScene {
   }
   syncLoot() {
     const sim = this.sim; if (!sim) return;
+    /* v842 FIRST VISIT / SLOW PHONE: the loot models (medkit, vest, helmet, scope, grenade, gold box ...) are GLB files. Items built before they arrived were plain grey boxes (or had no gold box) and stayed that way for the whole match. Now: the missing files are asked for again every 4 s, and as soon as they are all there every item on the ground is rebuilt with its real model. */
+    { const pr = lootPropsReady(); if (!pr) { this._lootNoProps = true; const nw = performance.now(); if (!this._prAt || nw - this._prAt > 4000) { this._prAt = nw; if (!this._prBusy) { this._prBusy = true; retryProps().then(() => { this._prBusy = false; }, () => { this._prBusy = false; }); } } } else if (this._lootNoProps) { this._lootNoProps = false; for (const [, l] of this.loot) this.group.remove(l.g); this.loot.clear(); } }
     for (const it of sim.loot) { if (!it.alive || this.loot.has(it.id)) continue; const g = new THREE.Group(), col = isArm(it.k) ? ARMOR[armorLv(it)].col : it.gold ? '#ffd23f' : LOOT_COL[it.k];
       const mdl = this.lootModel(it.k, false, isArm(it.k) ? armorLv(it) : 0);
       const glbK = ['ammo', 'am9', 'am762', 'am556', 'am12', 'am300', 'med', 'pills', 'drink', 'inject', 'grenade', 'smoke', 'shield', 'molotov', 'sscope', 'scope', 'vest', 'helmet', 'skin', 'jet', 'jfuel', 'gas', 'oil', 'flare', 'silp', 'silr', 'sils', 'comp', 'extm', 'grip', 'stock', 'sc4'].includes(it.k), gunish = !glbK, lay = new THREE.Group(); lay.add(mdl); if (gunish) lay.rotation.x = Math.PI / 2; const pivot = new THREE.Group(); pivot.add(lay); pivot.rotation.y = (it.id * 2.399) % 6.28; pivot.position.y = gunish ? 0.11 : (it.k === 'med' || it.k === 'vest' || it.k === 'inject' || it.k === 'skin') ? 0.09 : 0.03; g.add(pivot); g.userData.pivot = pivot;

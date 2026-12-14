@@ -19,7 +19,7 @@ const cache = new Map();
 const CAMO_C = new THREE.Color(0.22, 0.36, 0.13);   /* v627: the grass green the soldier blends into while hiding */
 const BAG_TINT = ['#ffffff', '#b9c9a8', '#8e949c', '#d8b98a'], BAG_MAT = new Map(), BAG_Z = 0.12;   /* v258: backpack colour per character (desert camo, green, grey, sand) */
 export function loadGlb(url) {
-  if (!cache.has(url)) cache.set(url, track(new Promise((res, rej) => mkLoader().load(av(url), res, undefined, rej)), 'CHARACTERS'));
+  if (!cache.has(url)) { const pr = track(new Promise((res, rej) => mkLoader().load(av(url), res, undefined, rej)), 'CHARACTERS'); cache.set(url, pr); pr.catch(() => { if (cache.get(url) === pr) cache.delete(url); }); }   /* v842: a download that failed (first visit on a weak connection) used to stay cached as a failure for the whole session, so the model never appeared; now the next request tries again */
   return cache.get(url);
 }
 

@@ -36,6 +36,7 @@ export class NetSim extends CombatSim {
   // ---- the scene calls these every frame / on actions (same names as CombatSim)
   tick(dt) {
     this.t += dt; this.helloT += dt;
+    if (!this.ready && this.helloT > 2.5) this.hello();   /* v809 NO LOOT / NO BOTS ON A SLOW PHONE: the server sends the full bot + loot list (cinit) ONCE, when this phone says hello. A phone that was still loading (an Android) missed it and never asked again: it saw no weapons and no bots for the whole match (the helloT clock was counted but never used). Now it asks again every 2.5 s until the list has arrived. */
     { const f2 = Math.min(1, dt * 9); for (let i = 0; i < this.animals.length; i++) { const a = this.animals[i], g = this.aTgt && this.aTgt[i]; if (!a.alive) { a.dieT += dt; continue; } if (!g) continue; a.x += (g.x - a.x) * f2; a.z += (g.z - a.z) * f2; a.yaw += Math.atan2(Math.sin(g.yaw - a.yaw), Math.cos(g.yaw - a.yaw)) * f2; } }   // v696 if (!this.ready && this.helloT > 2) this.hello();
     const f = Math.min(1, dt * 12);
     for (let i = 0; i < this.bots.length; i++) { const b = this.bots[i], g = this.tgt[i]; if (!b.alive) { b.dieT += dt; } if (b.flash > 0) b.flash -= dt; if (!g) continue; if ((g.vx || g.vz) && g.ex < 0.3) { g.ex += dt; g.x += g.vx * dt; g.z += g.vz * dt; } b.x += (g.x - b.x) * f; b.z += (g.z - b.z) * f; b.yaw += Math.atan2(Math.sin(g.yaw - b.yaw), Math.cos(g.yaw - b.yaw)) * f; }
