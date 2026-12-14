@@ -112,7 +112,7 @@ window.phGuide = {
     const K = 'ph_guide_voice'; if (open || seen(K)) return; const touch = document.body.classList.contains('touch');
     setTimeout(() => { if (open || seen(K) || !document.getElementById('vc')) return; run(null, [
       { t: 'TALK TO YOUR FRIENDS', x: touch ? 'HOLD the mic button while you speak and let go when you finish. Nobody hears you while it is not held.' : 'HOLD the T key while you speak and let go when you finish. Nobody hears you while it is not held.', a: 'tap', ids: ['vc-mic'] },
-      { t: 'WHO HEARS YOU', x: 'In the MAIN LOBBY everybody hears you. When you JOIN A TEAM only your team hears you. Leave the team and you are back in the main lobby.', a: 'none' },
+      { t: 'WHO HEARS YOU', x: 'In the TEAM ROOM everybody hears you. When you JOIN A TEAM only your team hears you. Leave the team and you are back with everybody in the room.', a: 'none' },
     ], K); }, 800);
   },
 };

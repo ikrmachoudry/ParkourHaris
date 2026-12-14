@@ -2235,10 +2235,10 @@ body:not(:has(#s-title.active)) #inst-pill, body.in-race #inst-pill { display: n
 body.in-race #inst-card, body:not(:has(#s-title.active)) #inst-card { display: none !important; }
 
 /* v840: SCIENCEDAAN left/total in the top right corner (next to the settings gear), phone and laptop */
-#c-sqc { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 58px); z-index: 30; pointer-events: none; padding: 5px 10px; border-radius: 10px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.7); color: #fff; font: 900 13px/1 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+#c-sqc { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 58px); z-index: 30; pointer-events: none; padding: 6px 12px; border-radius: 10px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.8); color: #fff; font: 900 clamp(17px,2.5vw,21px)/1 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
 #c-sqc.dead { color: #fff; }
 body:not(.in-race) #c-sqc { display: none !important; }
-@media (max-height: 460px) { #c-sqc { padding: 4px 8px; font-size: 12px; } }
+@media (max-height: 460px) { #c-sqc { padding: 4px 9px; font-size: clamp(16px,2.6vw,19px); top: calc(max(8px, env(safe-area-inset-top)) + 40px); right: max(8px, env(safe-area-inset-right)); } }   /* v845: bigger; on a phone it sits right under the gear so it never touches the BOTS / timer bar */
 #c-sqc.off { visibility: hidden; }
 
 /* v843 STEP BY STEP lobby: before a mode is tapped only the three modes (and the training / how-to-play row) are shown; the map, options and START appear after the mode */
