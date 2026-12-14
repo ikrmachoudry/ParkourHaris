@@ -3593,6 +3593,8 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
   /* v723 HOME LOBBY (PUBG order): the map, the mode and START are all on ONE screen. The three mode buttons only SELECT a mode (remembered); START runs it. The map is changed with the map card (the page reloads once if it is the other map and opens this lobby again). Training and How to play sit in the small row under START. */
   const HLM = ['solo', 'sdroid', 'team'], DIFFN = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', vhard: 'VERY HARD' };
   const HLD = { solo: 'Drop in alone against the bots. Last one standing wins.', sdroid: 'You + a hard AI teammate (the dark maroon soldier). It flies, lands and fights with you.', team: 'Create or join a room with friends (up to 4 per team). The host picks the bot level in the lobby.' };
+  /* v843 STEP BY STEP: the lobby first shows ONLY the three modes (SOLO / SOLO + AI / TEAM UP). The map, the bot / squad options and START appear AFTER the player has tapped a mode (kept for the rest of the visit, also after a map change reloads the page; BACK to the title starts again). */
+  let hlPre = (() => { try { return sessionStorage.getItem('ph_hl_picked') !== '1'; } catch (e) { return false; } })();
   let hlMode = (() => { try { const m = localStorage.getItem('ph_hlmode'); return HLM.includes(m) ? m : 'solo'; } catch (e) { return 'solo'; } })();
   /* v781 SUPER FRIENDLY (iPhone only): one switch on the home lobby gives the iPhone player 6 lives in SOLO, SOLO + INTELLIDROID and TEAM UP (every death = drop in again from the plane). Hidden on every other device, and the flag is never set there. */
   let superF = (() => { try { return IS_IPHONE && localStorage.getItem('ph_superf') === '1'; } catch (e) { return false; } })();
@@ -3603,19 +3605,20 @@ if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { co
     sfPaint();
     try { $('hl-mname').textContent = GOJRA ? 'GOJRA MAP' : 'DEFAULT MAP'; const pic = $('hl-pic'); if (pic.dataset.m !== MAPID) { pic.dataset.m = MAPID; pic.style.display = ''; pic.onerror = () => { pic.style.display = 'none'; }; pic.src = 'img/map-' + MAPID + '.jpg'; }
       $('hl-name').textContent = String(app.name || 'PLAYER').toUpperCase();
-      for (const m of HLM) { const b = $('b-cmb-' + m); b.classList.toggle('on', m === hlMode); b.setAttribute('aria-selected', m === hlMode ? 'true' : 'false'); }
-      $('solo-dsel').classList.toggle('off', hlMode === 'team'); { const sq = $('solo-qsel'); if (sq) sq.style.display = hlMode === 'team' ? 'none' : ''; } $('hl-desc').textContent = HLD[hlMode];
+      for (const m of HLM) { const b = $('b-cmb-' + m); b.classList.toggle('on', !hlPre && m === hlMode); b.setAttribute('aria-selected', !hlPre && m === hlMode ? 'true' : 'false'); }
+      { const hp = $('s-cmb').querySelector('.panel.hl'); if (hp) hp.classList.toggle('pre', hlPre); }
+      $('solo-dsel').classList.toggle('off', hlMode === 'team'); { const sq = $('solo-qsel'); if (sq) sq.style.display = hlMode === 'team' ? 'none' : ''; } $('hl-desc').textContent = hlPre ? 'First choose how you want to play: SOLO, SOLO + AI or TEAM UP. Then you pick the map and press START.' : HLD[hlMode];
       $('hl-start-t').textContent = hlMode === 'team' ? 'TEAM UP' : 'START';
       $('hl-start-s').textContent = hlMode === 'team' ? 'CREATE OR JOIN A ROOM NEXT' : (GOJRA ? 'GOJRA' : 'DEFAULT') + ' MAP \u00b7 ' + DIFFN[OPT.diff || 'medium'] + ' BOTS' + (hlMode === 'sdroid' ? ' \u00b7 + INTELLIDROID' : ''); } catch (e) { /* menu not built yet */ }
   };
-  for (const m of HLM) $('b-cmb-' + m).onclick = () => { A.sfx.click(); hlMode = m; try { localStorage.setItem('ph_hlmode', m); } catch (e) { /* private mode */ } hlPaint(); };
+  for (const m of HLM) $('b-cmb-' + m).onclick = () => { A.sfx.click(); const first = hlPre; hlMode = m; hlPre = false; try { localStorage.setItem('ph_hlmode', m); sessionStorage.setItem('ph_hl_picked', '1'); } catch (e) { /* private mode */ } hlPaint(); if (first) { const hp = $('s-cmb').querySelector('.panel.hl'); if (hp) { hp.classList.add('rev'); setTimeout(() => hp.classList.remove('rev'), 700); } } };
   $('b-cmb-start').onclick = () => { RUN[hlMode](); };
   $('hl-map').onclick = () => { A.sfx.click(); mapAsk(null, '1', 'CHOOSE YOUR MAP'); };
   $('hl-who').onclick = () => { A.sfx.click(); openProfile('combat'); };
   $('solo-dsel').addEventListener('click', () => setTimeout(hlPaint, 0));
   hlPaint();
   for (const m of ['train', 'guide']) $('b-cmb-' + m).onclick = () => { if (!GOJRA) { RUN[m](); return; } A.sfx.click(); setMap('default'); try { sessionStorage.setItem('ph_after_map', m); } catch (e) { /* private mode */ } loadScreen.show('JANG', 'SWITCHING TO THE DEFAULT MAP...'); setTimeout(() => location.reload(), 150); };
-  $('b-cmb-back').onclick = () => { A.sfx.back(); stage.setTitle(); show('title'); };   /* v723: BACK leaves the lobby (the player is chosen once; CHANGE PLAYER is in the lobby) */
+  $('b-cmb-back').onclick = () => { A.sfx.back(); hlPre = true; try { sessionStorage.removeItem('ph_hl_picked'); } catch (e) { /* ok */ } hlPaint(); stage.setTitle(); show('title'); };   /* v723: BACK leaves the lobby (the player is chosen once; CHANGE PLAYER is in the lobby) */
   $('b-profile-next').onclick = () => { if (!$('inp-name').value.trim().replace(/[<>&"']/g, '')) { A.sfx.back && A.sfx.back(); needField($('inp-name'), 'Enter your player name to continue'); return; } readName(); A.sfx.click(); if (app.mode === 'single') { A.sfx.go(); loadScreen.show('PUNJABI GTA', 'LOADING...'); requestAnimationFrame(() => setTimeout(() => startSingle(0), 40)); } else if (app.mode === 'combat') show('cmb'); else openMp(); };
   $('b-levels-back').onclick = () => { A.sfx.back(); openProfile('single'); };
   $('b-mp-back').onclick = () => { A.sfx.back(); stopJoin(); if (app.combat) show('cmb'); else openProfile('multi'); };

@@ -2240,3 +2240,10 @@ body.in-race #inst-card, body:not(:has(#s-title.active)) #inst-card { display: n
 body:not(.in-race) #c-sqc { display: none !important; }
 @media (max-height: 460px) { #c-sqc { padding: 4px 8px; font-size: 12px; } }
 #c-sqc.off { visibility: hidden; }
+
+/* v843 STEP BY STEP lobby: before a mode is tapped only the three modes (and the training / how-to-play row) are shown; the map, options and START appear after the mode */
+#ui #s-cmb .panel.hl.pre :is(.hl-step2, #hl-map, #solo-dsel, #solo-qsel, #hl-sf, #b-cmb-start) { display: none !important; }
+#ui #s-cmb .panel.hl.pre .hl-desc { color: #ffd84f; font-weight: 800; }
+@keyframes hlIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#ui #s-cmb .panel.hl.rev :is(.hl-step2, #hl-map, #solo-dsel, #solo-qsel, #b-cmb-start) { animation: hlIn .4s ease both; }
+#ui #s-cmb .panel.hl.pre .hl-step:not(.hl-step2) { display: block !important; font-size: 11px; color: #ffd84f; margin: 4px 0 2px; }   /* v843: the "1 · CHOOSE MODE" caption stays visible on short phones while no mode is chosen yet */
