@@ -3802,3 +3802,29 @@ try { if ((IS_ANDROID || IS_IOS) && 'serviceWorker' in navigator) window.addEven
   const ask = async () => { try { const r = await fetch('/api/ver', { cache: 'no-store' }), j = await r.json(); if (j && j.v && j.v !== mine) show(j.v); } catch (e) { /* offline */ } };
   setInterval(ask, 45000); document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
 })();
+
+/* v846 LAPTOP / DESKTOP ONLY: scale the Jang home menus (MAIN LOBBY, player page, multiplayer, levels, help, about) and the TEAM ROOM panels up to fit the screen. Phones / tablets (body.touch) and small laptops keep the normal size. zoom = the biggest scale that still fits the screen: min(screen size / 1366x700, panel width room, panel height room), at most 2x. */
+(() => {
+  const SC = { '#s-cmb': [0.56, 700], '#s-profile': [0.6, 840], '#s-mp': [0.9, 0], '#s-levels': [0.96, 0], '#s-help': [0.9, 0], '#s-about': [0.9, 0] };
+  const fit = () => {
+    try {
+      const W = innerWidth, H = innerHeight, lap = !document.body.classList.contains('touch') && H >= 560 && W >= 900, sc = Math.min(W / 1366, H / 700);
+      for (const id in SC) {
+        const p = document.querySelector(id + ' .panel'); if (!p) continue;
+        if (p.style.zoom) p.style.zoom = '';
+        if (!lap || !p.offsetParent) continue;
+        const w = p.offsetWidth, h = Math.max(p.scrollHeight, SC[id][1]), z = Math.min(2, sc, SC[id][0] * W / w, 0.94 * H / h);
+        if (z > 1.04) p.style.zoom = z.toFixed(3);
+      }
+      const lb = document.querySelector('#s-lobby .lobby-bottom'), root = document.documentElement;
+      if (lb) {
+        root.style.removeProperty('--lz');
+        if (lap && lb.offsetParent) { const h = Math.max(lb.scrollHeight, 330), z = Math.min(1.5, sc, 0.5 * H / h); if (z > 1.04) root.style.setProperty('--lz', z.toFixed(3)); }
+      }
+    } catch (e) { /* never break the menus */ }
+  };
+  let q = 0; const later = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; fit(); }); };
+  addEventListener('resize', later);
+  new MutationObserver(later).observe(document.getElementById('ui') || document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+  setInterval(fit, 2000); later();
+})();

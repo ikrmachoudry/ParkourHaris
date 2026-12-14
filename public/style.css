@@ -2247,3 +2247,9 @@ body:not(.in-race) #c-sqc { display: none !important; }
 @keyframes hlIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 #ui #s-cmb .panel.hl.rev :is(.hl-step2, #hl-map, #solo-dsel, #solo-qsel, #b-cmb-start) { animation: hlIn .4s ease both; }
 #ui #s-cmb .panel.hl.pre .hl-step:not(.hl-step2) { display: block !important; font-size: 11px; color: #ffd84f; margin: 4px 0 2px; }   /* v843: the "1 · CHOOSE MODE" caption stays visible on short phones while no mode is chosen yet */
+
+/* v846 LAPTOP / DESKTOP ONLY (body.touch = phones and tablets are not touched): the home Jang menus and the TEAM ROOM are scaled up to fit the screen (the scale is worked out by a small script in main.js: bigger screen = bigger panels, never bigger than the screen). BOT DIFFICULTY is one row of four, so the main lobby is not taller than it needs to be. */
+@media (min-height: 560px) and (min-width: 900px) {
+  body:not(.touch) #ui #s-cmb .panel .dsel#solo-dsel { grid-template-columns: repeat(4, 1fr) !important; }
+  body:not(.touch) #s-lobby .lobby-top, body:not(.touch) #s-lobby .lobby-bottom { zoom: var(--lz, 1); }
+}
