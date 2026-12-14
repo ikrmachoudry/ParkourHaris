@@ -727,7 +727,7 @@ class Race {
 
   // ================= swimming pool fx + cars =================
   // seats in a vehicle (driver included): bike 2, rickshaw 2, truck 2, tractor 1, every car 4
-  seatCap(c) { const ud = c.mesh.userData; if (ud.bike) return ud.cap || 2; const v = cityVeh(c.st.id), m = v && v.model; return m === 'tractor' ? 1 : m === 'civic' ? 5 : m === 'jeep' ? 4 : m ? 2 : 4; }   // v302: the Civic carries 5 like the real car (driver + 4)
+  seatCap(c) { const ud = c.mesh.userData; if (ud.bike) return ud.cap || 2; const v = cityVeh(c.st.id), m = v && v.model; return m === 'tractor' ? 1 : m === 'civic' ? 4 : m === 'jeep' ? 4 : m ? 2 : 4; }   // v302: the Civic carries 5 like the real car (driver + 4)
   rideIn(dt, c) {   /* v617 (Jang): what the bike is doing, for the rider's body: bars angle (right +), bike lean (right +), speeding up (+) / braking (-), speed */
     const st = c.st, u = c.mesh.userData, sp = st.speed || 0, a = this._rsp === undefined ? 0 : (sp - this._rsp) / Math.max(dt, 1e-3); this._rsp = sp;
     this._ra = (this._ra || 0) + (Math.max(-12, Math.min(12, a)) - (this._ra || 0)) * Math.min(1, dt * 6);

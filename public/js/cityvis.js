@@ -80,7 +80,7 @@ function buildGlbBike(spec) {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.1), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   sh.rotation.x = -Math.PI / 2; sh.rotation.z = Math.PI / 2; sh.position.y = 0.03; g.add(sh);
   g.userData = {
-    hero: full, spec, baked: new THREE.Group(), bakedOnly: false, keepFull: true, full: full.group, wheels: [], pivots: [], bike: true, kind: spec.kind, cap: 3,
+    hero: full, spec, baked: new THREE.Group(), bakedOnly: false, keepFull: true, full: full.group, wheels: [], pivots: [], bike: true, kind: spec.kind, cap: 2,
     seat: { z: -0.12, y: DIRT.seatTop }, seatF: -0.1, seatR: 0, seatY: DIRT.seatTop - 0.25, seatS: 1, seatPx: [-0.5, -0.88], lamp: null, grips: [],
     ph: 0, door: 0, doorT: 9, lastDrv: -1, roll: 0, pit: 0, yawP: null, yr: 0,
   };
