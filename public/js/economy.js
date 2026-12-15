@@ -16,6 +16,8 @@ WEAPONS.smg = { name: 'SMG', cls: 'ak', combatOnly: true, mag: 25, ammoPack: 50,
 WEAPONS.m4 = { name: 'M4 RIFLE', cls: 'ak', combatOnly: true, mag: 30, ammoPack: 60, dmg: 1.4, rate: 0.085, range: 85, spread: 0.045, auto: true, recoil: 0.011, reload: 2.1, desc: 'Accurate full auto.' };
 WEAPONS.ak49 = { name: 'AK-49', cls: 'ak', combatOnly: true, mag: 40, ammoPack: 80, dmg: 2.2, rate: 0.08, range: 95, spread: 0.05, auto: true, recoil: 0.014, reload: 2.4, desc: 'Rare. Hits harder than the AK-47.' };
 WEAPONS.shotgun = { name: 'SHOTGUN', cls: 'ak', combatOnly: true, mag: 6, ammoPack: 12, dmg: 3.4, rate: 0.75, range: 50, spread: 0.07, auto: false, recoil: 0.06, reload: 2.8, desc: 'Devastating up close.' };
+/* v858 GTA ONLY: the JETPACK is sold in the GTA weapon store (saved in the GTA wallet, never in the Jang backpack). Jang finds its own jetpacks on roofs and never reads this. */
+export const GTA_JET = { name: 'JETPACK', price: 3500, desc: 'Press J (phone: tap JET) on the ground: lifts you about 12 m and flies you forward for about 6 seconds. Refuels free on the ground in 25 s.' };
 export const wcls = (w) => (WEAPONS[w] && WEAPONS[w].cls) || w;   // the pose / sound family of a weapon: pistol | ak | sniper
 export const WEAPON_ORDER = ['bat', 'pistol', 'revolver', 'smg', 'ak', 'ak49', 'm4', 'shotgun', 'sniper', 'grenade'];
 
@@ -50,6 +52,8 @@ export class Wallet {
   useNade() { if (this.kit) return true; if (this.nades <= 0) return false; this.w.nades--; save(); return true; }
   buy(w) { const W = WEAPONS[w]; if (W && W.grenade) { if (!this.spend(W.price)) return false; this.s.nades = (this.s.nades | 0) + 1; save(); return true; }
     if (!W || this.owns(w) || !this.spend(W.price)) return false; this.s.owned[w] = true; if (!W.melee) { this.s.mag[w] = W.mag; this.s.ammo[w] = (this.s.ammo[w] || 0) + W.ammoPack; } save(); return true; }
+  hasJet() { return !!(this.s.owned && this.s.owned.jetpack); }   // v858 (GTA only: reads the GTA wallet, not the combat backpack)
+  buyJet() { if (this.hasJet() || !this.spend(GTA_JET.price)) return false; this.s.owned.jetpack = true; save(); return true; }
   buyAmmo(w) { const W = WEAPONS[w]; if (!W || W.melee || W.grenade || !this.owns(w) || !this.spend(W.ammoPrice)) return false; this.s.ammo[w] = (this.s.ammo[w] || 0) + W.ammoPack; save(); return true; }
   // an issued weapon (the police pistol in the thief mission): owned, loaded, with spare magazines; a gun you already own just gets topped up
   gift(w) { const W = WEAPONS[w]; if (!W || W.melee || W.grenade) return false; if (!this.owns(w)) { this.w.owned[w] = true; this.w.mag[w] = W.mag; this.w.ammo[w] = (this.w.ammo[w] || 0) + W.ammoPack * 1.5; save(); return true; } if (this.mag(w) + this.reserve(w) < 24) { this.w.ammo[w] = (this.w.ammo[w] || 0) + W.ammoPack; save(); return true; } return false; }

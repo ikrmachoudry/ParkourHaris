@@ -130,11 +130,11 @@ export class Jet {
   }
   ensureHud() {
     if (this.hud) return; const touch = !!this.R.isTouch;
-    const h = document.createElement('div'); h.id = 'c-jetfuel'; h.style.cssText = 'position:fixed;left:10px;top:36vh;z-index:44;display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none;font:800 10px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000';
+    const h = document.createElement('div'); h.id = this.hudId || 'c-jetfuel'; h.style.cssText = 'position:fixed;left:10px;top:36vh;z-index:44;display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none;font:800 10px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000';
     h.innerHTML = '<span>JET</span><div style="position:relative;width:11px;height:96px;border:2px solid #fffd;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden"><i style="position:absolute;left:0;right:0;bottom:0;height:100%;background:#ff9a2e;transition:background .2s"></i></div>' + (touch ? '' : '<span style="font-size:11px">J</span>');
     document.body.appendChild(h); this.hud = h; this.bar = h.querySelector('i');
     if (touch) {
-      const b = document.createElement('button'); b.id = 'c-jetbtn'; b.type = 'button'; b.setAttribute('aria-label', 'Jetpack'); b.innerHTML = '<b>JET</b>';
+      const b = document.createElement('button'); b.id = this.btnId || 'c-jetbtn'; b.type = 'button'; b.setAttribute('aria-label', 'Jetpack'); b.innerHTML = '<b>JET</b>';
       b.style.cssText = 'position:fixed;right:var(--pad-x,max(18px,3vw));top:24%;z-index:46;display:none;align-items:center;justify-content:center;width:var(--pad-size,clamp(62px,16vmin,92px));height:var(--pad-size,clamp(62px,16vmin,92px));border-radius:50%;border:3px solid #ffb347;background:rgba(60,40,20,.78);color:#fff;font:900 14px system-ui,sans-serif;touch-action:none;-webkit-tap-highlight-color:transparent';
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); }); b.addEventListener('contextmenu', (e) => e.preventDefault());
       document.body.appendChild(b); this.btn = b;

@@ -2316,3 +2316,15 @@ html body.touch.jang-mode #act-pad #a-gl.on { background: rgba(40,190,90,.92) !i
   body:not(.touch) .lchat-in input { font-size: 16px; padding: 10px 12px; }
   body:not(.touch) .lchat-in button { font-size: 15px; padding: 0 16px; }
 }
+
+/* v858 BIG AMMO COUNTER (every gun, both games): bullets left in the magazine in large numbers, the spare bullets and the number of magazines */
+#hud-ammo { position: fixed; z-index: 45; text-align: right; background: rgba(10,12,14,.58); border: 1.5px solid rgba(255,255,255,.28); border-right: 4px solid #f5b800; border-radius: 10px 4px 4px 10px; padding: 6px 14px 6px 16px; line-height: 1; opacity: 1; font-size: 20px; }
+#hud-ammo .am-r { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; }
+#hud-ammo .am-n { font: 900 56px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 2px 4px #000; font-variant-numeric: tabular-nums; }
+#hud-ammo .am-n.low { color: #ffb02e; } #hud-ammo .am-n.z { color: #ff4a3d; }
+#hud-ammo .am-s { font: 800 26px/1 system-ui, sans-serif; font-style: normal; color: #e6edf5; opacity: .9; }
+#hud-ammo .am-m { margin-top: 3px; font: 800 14px/1 system-ui, sans-serif; letter-spacing: .12em; color: #ffd54a; text-shadow: 0 1px 2px #000; }
+#hud-ammo .am-m.z { color: #ff4a3d; }
+body:not(.touch) #hud-ammo { top: auto; bottom: 24px; right: 26px; }
+body.touch #hud-ammo { top: calc(52px + env(safe-area-inset-top, 0px)); right: calc(66px + env(safe-area-inset-right, 0px)); padding: 3px 9px 4px 10px; font-size: 14px; }
+body.touch #hud-ammo .am-n { font-size: 30px; } body.touch #hud-ammo .am-s { font-size: 15px; } body.touch #hud-ammo .am-m { font-size: 10px; margin-top: 2px; }

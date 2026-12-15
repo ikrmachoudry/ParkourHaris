@@ -22,6 +22,7 @@ export const vnoise = (x, z, s) => { const xi = Math.floor(x), zi = Math.floor(z
 export const fbm = (x, z, s, o = 4) => { let a = 0.5, f = 1, t = 0, n = 0; for (let i = 0; i < o; i++) { t += a * vnoise(x * f, z * f, s + i * 7); n += a; a *= 0.5; f *= 2; } return t / n; };
 
 // ---------------------------------------------------------------- terrain (map-local metres; x east, z south)
+const VB_BIKE = [[1.0, 0.4], [0, 0.4], [-1.0, 0.4]], VB_JEEP = [[1.75, 0.95], [0, 0.95], [-1.75, 0.95]];
 const SQ_JEEP_SEAT = [[0.45, 0.35], [-0.45, 0.35], [0.45, -0.85], [-0.45, -0.85]], SQ_BIKE_SEAT = [[0, 0.1], [0, -0.55]];   // v854: [right, forward] of each seat from the vehicle centre
 export const SEA_Y = -1.2;   // the sea / river water level of the whole game (gta.js GT.SEA)
 export const riverX = (z) => GOJRA ? -99999 : -90 + 50 * Math.sin(z * 0.011 + 0.6) + 18 * Math.sin(z * 0.037 + 2);
@@ -1058,6 +1059,13 @@ export function shotClearS(L, ax, az, bx, bz, ay, by, sStn, tStn) {
   const e = EYEH[sStn | 0] || 1.3, ts = tStn | 0; if (!ts) return shotClear(L, ax, az, bx, bz, ay, by, e, 1.3);
   const H = STH[ts] || 0.6; return shotClear(L, ax, az, bx, bz, ay, by, e, H * 0.6) || shotClear(L, ax, az, bx, bz, ay, by, e, H * 0.9);
 }
+/* v858: a bot's shot must have a 0.44 m wide corridor, not just a hairline between the two centres: the line is also tested 0.22 m to each side (both ends shifted, so a parallel line). A bullet can no longer graze a corner / door frame / window edge and come out the other side while the bot or the player is half behind it. A side line whose start point lies inside a wall (a bot hugging it) is skipped; the other side still counts. */
+export function shotClearT(L, ax, az, bx, bz, ay, by, sStn, tStn) {
+  if (!shotClearS(L, ax, az, bx, bz, ay, by, sStn, tStn)) return false;
+  const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 2.5) return true; const nx = -dz / d * 0.22, nz = dx / d * 0.22, gy = ay === undefined ? undefined : ay;
+  for (const k of [1, -1]) { const sx = ax + nx * k, sz = az + nz * k; if (hitsSolid(L, sx, sz, 0.02, gy)) continue; if (!shotClearS(L, sx, sz, bx + nx * k, bz + nz * k, ay, by, sStn, tStn)) return false; }
+  return true;
+}
 export function los(L, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 0.01) return true; if (d > 6 && terrainBlocked(ax, az, cmbH(ax, az) + 1.4, bx, bz, cmbH(bx, bz) + 1.4)) return false; return rayWalls(L, ax, az, dx / d, dz / d, d, 1.4) >= d - 0.05; }
 
 
@@ -1342,6 +1350,12 @@ export class CombatSim {
     if (x0 !== x1 || z0 !== z1) { const st = Math.hypot(x1 - x0, z1 - z0); if (Math.abs(h1 - cmbH(x0, z0)) > 0.55 * st + 0.35) return true; }
     return hitsSolid(this.L, x1, z1, R, h1 + 0.5);
   }
+  /* v858: the squad vehicle is blocked by its WHOLE body (nose, middle and tail), not only by one circle at its middle: a bike (2.1 m long) / jeep (3.8 m) used to drive its front wheel or its tail into walls, trees and props ('the bike clips') because only the centre point was tested */
+  vBlockedB(x0, z0, x1, z1, yaw, k) {
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), P = k === 'bike' ? VB_BIKE : VB_JEEP;
+    for (let i = 0; i < P.length; i++) { const d = P[i][0], r = P[i][1]; if (this.vBlocked(x0 + sy * d, z0 + cy * d, x1 + sy * d, z1 + cy * d, r)) return true; }
+    return false;
+  }
   sqSeatPos(v, i) { const o = v.k === 'jeep' ? SQ_JEEP_SEAT[i] || SQ_JEEP_SEAT[0] : SQ_BIKE_SEAT[i] || SQ_BIKE_SEAT[0], sy = Math.sin(v.yaw), cy = Math.cos(v.yaw); return { x: v.x + sy * o[0] + cy * o[1], z: v.z + cy * o[0] - sy * o[1] }; }
   sqDismount(v, why) {
     v.noBoard = this.t + 25; v.why = why;
@@ -1364,19 +1378,19 @@ export class CombatSim {
           const want = Math.atan2(aim.x - v.x, aim.z - v.z), fr = (a, d) => { for (let q = 1.6; q <= d + 0.01; q += 1.6) if (this.vBlocked(v.x, v.z, v.x + Math.sin(a) * q, v.z + Math.cos(a) * q, R)) return false; return true; };   /* plan with a fat margin (R), move with the real body (RM) */
           if (v.rt > 0) {   /* backing out of a corner: reverse with the nose swinging round */
             v.rt -= dt; v.sp += Math.max(-14 * dt, Math.min(14 * dt, -5 - v.sp)); v.yaw += (v.rs || 1) * 1.2 * dt;
-            const bx = v.x + Math.sin(v.yaw) * v.sp * dt, bz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlocked(v.x, v.z, bx, bz, RM)) { v.x = bx; v.z = bz; } else v.sp = 0;
+            const bx = v.x + Math.sin(v.yaw) * v.sp * dt, bz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlockedB(v.x, v.z, bx, bz, v.yaw, v.k)) { v.x = bx; v.z = bz; } else v.sp = 0;
           } else {
             const LA = bike ? 11 : 13; let best = want; if (!fr(want, LA)) { best = null; const sg = v.sd || (v.sd = this.R() < 0.5 ? 1 : -1); v.sdT = this.t + 2; for (const da of [0.45, 0.9, 1.4, 2.0, 2.8]) { if (fr(want + sg * da, LA)) { best = want + sg * da; break; } if (fr(want - sg * da, LA)) { best = want - sg * da; break; } } if (best === null) best = want + sg * 1.8; } else if (v.sdT && this.t > v.sdT) v.sd = 0;
             let da = best - v.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); const tr = (bike ? 2.6 : 2.0) / (1 + Math.abs(v.sp) * 0.05); v.yaw += Math.max(-tr * dt, Math.min(tr * dt, da));
             const tv = VM * (Math.abs(da) > 1.1 ? 0.3 : Math.abs(da) > 0.5 ? 0.65 : 1); v.sp += Math.max(-14 * dt, Math.min(7 * dt, tv - v.sp));
             const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt;
-            if (this.vBlocked(v.x, v.z, nx, nz, RM)) { v.sp = 0; v.stuck += dt; if (v.stuck > 0.7 && !(v.rt > 0)) { v.rt = 1.4; v.rs = this.R() < 0.5 ? -1 : 1; v.stuck += 0.35; } } else { v.x = nx; v.z = nz; v.stuck = Math.max(0, v.stuck - dt * 0.8); }
+            if (this.vBlockedB(v.x, v.z, nx, nz, v.yaw, v.k)) { v.sp = 0; v.stuck += dt; if (v.stuck > 0.7 && !(v.rt > 0)) { v.rt = 1.4; v.rs = this.R() < 0.5 ? -1 : 1; v.stuck += 0.35; } } else { v.x = nx; v.z = nz; v.stuck = Math.max(0, v.stuck - dt * 0.8); }
           }
           v.y = cmbH(v.x, v.z);
           if (v.sp > 5 && v.ramT <= 0) for (const p of PL) { if (!p || !p.alive) continue; if (Math.hypot(p.x - v.x, p.z - v.z) < (bike ? 1.5 : 2.3) && !(p.y !== undefined && Math.abs(p.y - v.y) > 2.5)) { v.ramT = 1; this.events.push({ k: 'vram', x: p.x, z: p.z, tp: p.id, dmg: Math.round(Math.min(90, (v.sp - 3) * 6)), vk: v.k }); } }
         }
       } else {
-        v.sp = Math.max(0, v.sp - 12 * dt); if (v.sp > 0.2) { const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlocked(v.x, v.z, nx, nz, v.k === 'bike' ? 0.9 : 1.6)) { v.x = nx; v.z = nz; v.y = cmbH(v.x, v.z); } else v.sp = 0; }
+        v.sp = Math.max(0, v.sp - 12 * dt); if (v.sp > 0.2) { const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlockedB(v.x, v.z, nx, nz, v.yaw, v.k)) { v.x = nx; v.z = nz; v.y = cmbH(v.x, v.z); } else v.sp = 0; }
         if (this.t >= v.noBoard && (!tp || td > 140)) { const mem = (this.sqs || []).filter((b) => b.alive && (b.sqg | 0) === v.g && !b.vid); if (mem.length && mem.length <= v.seats.length && mem.every((b) => Math.hypot(b.x - v.x, b.z - v.z) < 14 && b.y == null && !b.cl)) { mem.forEach((b, i) => { v.seats[i] = b; b.vid = v.id; b.seat = i; b.vHp = b.hp; b.path = null; }); v.stuck = 0; v.pgD = undefined; } }
       }
       v.seats.forEach((b, i) => { if (!b) return; const q = this.sqSeatPos(v, i); b.x = q.x; b.z = q.z; b.y = null; b.yaw = v.yaw; b.speed = 0; b.walk = false; b.stn = 0; b.seen = false; b.thr = 0; });
@@ -1566,7 +1580,7 @@ export class CombatSim {
         if (!b.droid && (b.hurtT > 0 || b.hp < 50) && b.coolHide <= 0 && b.y == null && b.peek <= 0 && this.R() < dt * 3) this.startHide(b, P);
         if (b.peek > 0) { b.peek -= dt; mx = mz = 0; sp = 0; b.stn = 1; if (b.peek <= 0 && !b.droid && (b.hurtT > 0 || this.R() < 0.4)) this.startHide(b, P); }
         else { if (b.droid && b.hurtT > 0 && b.stn === 0) b.stT = 0; b.stT -= dt; if (b.stT <= 0) { b.stT = 1.5 + this.R() * 2.5; const rr = this.R(); b.stn = b.droid && (b.hurtT > 0 || b.hp < 130) ? (b.hp < 70 || (d > 28 && rr < 0.5) ? 2 : 1) : d > 28 && rr < 0.3 ? 2 : rr < 0.6 ? 1 : 0; /* v781: a hurt INTELLIDROID ducks (crouch, prone when badly hurt or far from the shooter) */ } if (b.stn === 1) sp = 1.8; else if (b.stn === 2) { sp = 0; mx = mz = 0; } }
-        if (b.react > 0) b.react -= dt * ((b.sqd || this.diff) === 'vhard' ? 1.5 : 1); else {   /* v766: VERY HARD bots react 50 % sooner */ b.cool -= dt; if (b.cool <= 0) { const W = BOT[b.weapon]; const dfk = b.sqd || this.diff; b.cool = W.cd * (BOT_CD[dfk] || 1) * (0.85 + this.R() * 0.5); let acc = W.acc - d / (b.weapon === 'sniper' ? 900 : 160); acc *= (b.stn === 2 ? 1.3 : b.stn === 1 ? 1.15 : 1) * (sp > 0.5 ? 0.75 : 1) * ((P.mv || 0) > 4.5 ? 0.55 : (P.mv || 0) > 2 ? 0.75 : 1) * (P.stn === 2 ? 0.7 : P.stn === 1 ? 0.85 : 1); acc = Math.max(0.05, Math.min(0.8, acc)); if (!shotClearS(L, b.x, b.z, P.x, P.z, b.y == null ? undefined : b.y, P.y, b.stn, P.stn)) { b.cool = 0.25; b.seen = false; b.alert = Math.max(b.alert, 8); b.blockT = 6; b.path = null; b.think = 0; continue; } if (b.droid) acc = Math.min(0.9, acc * 1.3 + 0.05); else if (b.sq) acc = Math.min(0.85, acc * (b.sqd === 'vhard' ? 1.3 : b.sqd === 'hard' ? 1.12 : 0.95)); let hit = this.R() < acc; if (hit && P.ex !== undefined && (P.ex !== P.x || P.ez !== P.z) && !shotClearS(L, b.x, b.z, P.ex, P.ez, b.y == null ? undefined : b.y, P.y, b.stn, P.stn)) hit = false; const G = GUNS[BOT[b.weapon] ? b.weapon : 'pistol'], zr = hit ? this.R() : 1, zn = zr < (dfk === 'hard' ? 0.1 : dfk === 'easy' ? 0.04 : 0.07) ? 1 : zr < 0.3 ? 2 : 0, dT = hit ? G.base * (BOTK[dfk] || BOTK.medium) * gunFo(G, d) * (0.9 + ((zr * 97) % 1) * 0.2) * (b.droid ? 1.15 : 1) : 0, dm = dT * (zn === 1 ? G.head : zn === 2 ? G.limb : 1); /* v563: PUBG AKM 48 / P92 35 x AI difficulty x distance x zone (head 2.35, limb 0.54): armour is applied on the player's side */ if (P.bt) { if (hit) { P.bt.lastHead = zn === 1; this.hurt(P.bt, dm * (P.bt.droid ? 1.3 : 2.3) * 0.8, b.x, b.z, -3, b.weapon, b.id); }   /* v579: the teammate droid's HEAD shot now does the head multiplier on a bot too (it used the plain body number) */ this.events.push({ k: 'shot', id: b.id, x: b.x, z: b.z, tx: P.x, tz: P.z, tp: -1, hit: false, dmg: 0, w: b.weapon }); } else this.events.push({ k: 'shot', id: b.id, x: b.x, z: b.z, tx: P.x, tz: P.z, tp: P.id, hit, dmg: dm, zn, w: b.weapon }); } }
+        if (b.react > 0) b.react -= dt * ((b.sqd || this.diff) === 'vhard' ? 1.5 : 1); else {   /* v766: VERY HARD bots react 50 % sooner */ b.cool -= dt; if (b.cool <= 0) { const W = BOT[b.weapon]; const dfk = b.sqd || this.diff; b.cool = W.cd * (BOT_CD[dfk] || 1) * (0.85 + this.R() * 0.5); let acc = W.acc - d / (b.weapon === 'sniper' ? 900 : 160); acc *= (b.stn === 2 ? 1.3 : b.stn === 1 ? 1.15 : 1) * (sp > 0.5 ? 0.75 : 1) * ((P.mv || 0) > 4.5 ? 0.55 : (P.mv || 0) > 2 ? 0.75 : 1) * (P.stn === 2 ? 0.7 : P.stn === 1 ? 0.85 : 1); acc = Math.max(0.05, Math.min(0.8, acc)); if (!shotClearT(L, b.x, b.z, P.x, P.z, b.y == null ? undefined : b.y, P.y, b.stn, P.stn)) { b.cool = 0.25; b.seen = false; b.alert = Math.max(b.alert, 8); b.blockT = 6; b.path = null; b.think = 0; continue; } if (b.droid) acc = Math.min(0.9, acc * 1.3 + 0.05); else if (b.sq) acc = Math.min(0.85, acc * (b.sqd === 'vhard' ? 1.3 : b.sqd === 'hard' ? 1.12 : 0.95)); let hit = this.R() < acc; if (hit && P.ex !== undefined && (P.ex !== P.x || P.ez !== P.z) && !shotClearT(L, b.x, b.z, P.ex, P.ez, b.y == null ? undefined : b.y, P.y, b.stn, P.stn)) hit = false; const G = GUNS[BOT[b.weapon] ? b.weapon : 'pistol'], zr = hit ? this.R() : 1, zn = zr < (dfk === 'hard' ? 0.1 : dfk === 'easy' ? 0.04 : 0.07) ? 1 : zr < 0.3 ? 2 : 0, dT = hit ? G.base * (BOTK[dfk] || BOTK.medium) * gunFo(G, d) * (0.9 + ((zr * 97) % 1) * 0.2) * (b.droid ? 1.15 : 1) : 0, dm = dT * (zn === 1 ? G.head : zn === 2 ? G.limb : 1); /* v563: PUBG AKM 48 / P92 35 x AI difficulty x distance x zone (head 2.35, limb 0.54): armour is applied on the player's side */ if (P.bt) { if (hit) { P.bt.lastHead = zn === 1; this.hurt(P.bt, dm * (P.bt.droid ? 1.3 : 2.3) * 0.8, b.x, b.z, -3, b.weapon, b.id); }   /* v579: the teammate droid's HEAD shot now does the head multiplier on a bot too (it used the plain body number) */ this.events.push({ k: 'shot', id: b.id, x: b.x, z: b.z, tx: P.x, tz: P.z, tp: -1, hit: false, dmg: 0, w: b.weapon }); } else this.events.push({ k: 'shot', id: b.id, x: b.x, z: b.z, tx: P.x, tz: P.z, tp: P.id, hit, dmg: dm, zn, w: b.weapon }); } }
       } else {   // roam: follow a path to somewhere far, or (when alerted) go to where the player is
         b.stn = b.droid ? this.droidStn(b) : 0;   /* v781 */
         b.think -= dt;
