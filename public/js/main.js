@@ -751,7 +751,17 @@ class Race {
     for (const [lat, fw, h] of [[-hw, hl, hFL], [hw, hl, hFR], [-hw, -hl, hBL], [hw, -hl, hBR]]) { v.set(lat, 0, fw).applyEuler(m.rotation); lift = Math.max(lift, h - (m.position.y + v.y)); }
     st.vlift = Math.max(lift, (st.vlift || 0) - dt * 1.5); st.vlift = Math.min(st.vlift, 1.2); m.position.y += st.vlift;
   }
-  squadVehMesh(id) { try { const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); mesh.rotation.order = 'YXZ'; this.scene.add(mesh); return { mesh, st: newCar(id, 0, 0, 0) }; } catch (e) { return null; } }   // v854: a squad jeep / bike drawn by the combat scene
+  squadVehMesh(id) { try { const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); mesh.rotation.order = 'YXZ'; this.scene.add(mesh); const bh = bodyHalf(mesh), st = newCar(id, 0, 0, 0); if (bh) { st.hl = Math.max(st.hl || 0, bh.hl - 0.03); st.hw = Math.max(st.hw || 0, bh.hw - 0.03); } st.driver = -1; st.heavy = true; return { mesh, st }; } catch (e) { return null; } }   // v859: the squad vehicle has a real solid size and is solid for the vehicle YOU drive; v854: a squad jeep / bike drawn by the combat scene
+  squadVehNear(b) {   // v859: an EMPTY squad jeep / bike close to me (nobody sits on it; solo and solo+AI matches only, online matches are run by the server)
+    const cs = this.mission && this.mission.cs; if (!this.jang || !cs || cs.shared || !cs.sim || !cs.sim.sv || !cs.sim.sqTake || b.stun > 0 || b.swim > 0.3) return null;
+    let best = null, bd = 4.6; for (const v of cs.sim.sv) { if (v.seats.some(Boolean)) continue; const d = Math.hypot(CMB.x + v.x - b.x, CMB.z + v.z - b.z); if (d < bd && Math.abs(b.y - v.y) < 3.5) { bd = d; best = v; } } return best; }
+  takeSquadVeh(b) {   // v859: climb onto an empty squad vehicle: it becomes a normal vehicle of mine (same model, same top speed as the map ones)
+    const v = this.squadVehNear(b); if (!v) return null; const cs = this.mission.cs, t = cs.sim.sqTake(v.id); if (!t) return null;
+    const id = t.k === 'jeep' ? 33 : 36, x = CMB.x + t.x, z = CMB.z + t.z, y = t.y, o = cs.svm && cs.svm.get(v.id); if (o) o.mesh.visible = false;
+    const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); const bh = bodyHalf(mesh); mesh.rotation.order = 'YXZ'; mesh.position.set(x, y, z); mesh.rotation.y = t.yaw; this.scene.add(mesh);
+    const st = newCar(id, x, z, t.yaw); if (bh) { st.hl = Math.max(st.hl || 0, bh.hl - 0.03); st.hw = Math.max(st.hw || 0, bh.hw - 0.03); } st.jang = true; st.topCap = ({ 33: 26.5, 36: 29.5 })[id]; st.y = y;
+    const car = { st, mesh }; this.cars.push(car); return car; }
+  svStates() { const cs = this.mission && this.mission.cs, m = cs && cs.svm, r = []; if (m) for (const o of m.values()) if (o.mesh.visible) r.push(o.st); return r; }   // v859: the AI squad jeeps / bikes as solid obstacles for the vehicle you drive (you used to drive straight through them)
   squadVehAnim(o, dt) { animateCar(o.mesh, o.st, dt); }
   seatModel(g, car, pax, pseat = 0) { this._seatModel(g, car, pax, pseat); if (car.st.vlift) g.position.y += car.st.vlift; }
   _seatModel(g, car, pax, pseat = 0) {
@@ -822,7 +832,7 @@ class Race {
     const [m1, m2] = cb.shM, H0 = cb.shH || 2.8, h = H0 * Math.max(0.001, 1 - cb.shT); m1.scale.y = Math.max(0.001, 1 - cb.shT); m1.position.y = cb.shFy + H0 - h / 2; m1.visible = cb.shT < 0.995; m2.visible = cb.shT < 0.05; }
   toggleCar(force) {
     if (this.downed && !force) return;
-    if (!force && (this.over || this.finished || this.levelTime < 0 || this.menuOpen || !this.cars.length)) return;
+    if (!force && (this.over || this.finished || this.levelTime < 0 || this.menuOpen || (!this.cars.length && !this.squadVehNear(this.me.body)))) return;
     if (force && !this.drive) return;
     const b = this.me.body;
     if (this.drive) { // get out
@@ -859,7 +869,7 @@ class Race {
       if ((this.multi || this.jangTeam) && !force && !pax && !c.local) app.net.send({ t: 'carpark', c: this.cars.indexOf(c), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), r: +st.yaw.toFixed(3) });
       this.camYaw = st.yaw + Math.PI; this.camInit = false; if (NO_TEXT) this.camPitch = 0.17;
     } else {
-      const c = this.nearestFreeCar(b);
+      const c = this.nearestFreeCar(b) || this.takeSquadVeh(b);
       if (!c) { if (this.shutterToggle(b)) return; const cc = this.wanted && this.wanted.nearestCop(b); if (cc && this.stealCop(cc)) return; const tj = this.nearestJack(b); if (tj) this.startJack(tj); return; }
       { const ci = this.cars.indexOf(c);   // somebody else is driving this vehicle and a seat is free: ride along instead of stealing it
         const cap = this.seatCap(c), pp = c.st.paxs || [], free = [], mc = this.mateCars && this.mateCars.has(ci), used = mc && this.mission && this.mission.cs ? this.mission.cs.paxSeats(ci) : []; for (let k = 0; k < cap - 1; k++) if ((pp[k] === undefined || pp[k] === -1) && !used.includes(k)) free.push(k);
@@ -1033,7 +1043,7 @@ class Race {
       const st = c.st;
       if (c === this.drive) { this.rolling.splice(this.rolling.indexOf(c), 1); continue; }
       if (this.jang) this.jangBoxes(st);
-    const others = this.cars.filter((q) => q !== c).map((q) => q.st); if (this.info.trafficList) for (const q of this.info.trafficList) others.push(q); others.push(...this.extraCars());
+    const others = this.cars.filter((q) => q !== c).map((q) => q.st); if (this.info.trafficList) for (const q of this.info.trafficList) others.push(q); others.push(...this.extraCars()); others.push(...this.svStates());
       for (let i = 0; i < 2; i++) { const e = stepCar(st, dt / 2, { gas: -0.35, steer: 0 }, this.info.track, others, Math.max(0, this.levelTime)); if (e && i === 0) { A.crashSfx(st.crash || 5); this.particles.emit(st.x, st.y + 0.8, st.z, 12, { color: '#ffd9a0', speed: 5, up: 3, life: 0.4, size: 0.2 }); st.crash = 0; } }
       const hero = c.mesh.userData.hero; if (hero && st.dmgQ && st.dmgQ.length) { for (const q of st.dmgQ) hero.dent(q.lx, q.lz, Math.min(0.3, 0.07 + q.d * 0.012)); st.dmgQ.length = 0; hero.hurtLook(st.hp); }
       if (Math.abs(st.speed) < 0.4 && !st.air && Math.abs(st.vy || 0) < 0.5 && !((st.wet || 0) > 0 && !st.sunk)) { st.yr = 0; st.vx = st.vz = st.speed = 0; st.parked = true; st.driver = -1; this.rolling.splice(this.rolling.indexOf(c), 1); if (this.multi || this.jangTeam) app.net.send({ t: 'carpark', c: this.cars.indexOf(c), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), r: +st.yaw.toFixed(3) }); }
@@ -1064,7 +1074,7 @@ class Race {
         gas += ty; steer += Math.sign(touch.x) * sv;
       }
     }
-    const others = this.cars.filter((q) => q !== c).map((q) => q.st); if (this.info.trafficList) for (const q of this.info.trafficList) others.push(q); others.push(...this.extraCars());
+    const others = this.cars.filter((q) => q !== c).map((q) => q.st); if (this.info.trafficList) for (const q of this.info.trafficList) others.push(q); others.push(...this.extraCars()); others.push(...this.svStates());
     st.pubg = !!this.jang;   /* v704: PUBG-style sharp steering in Jang (see cityveh.js) */
     let ev = ''; const inp = { gas: clamp(gas, -1, 1), steer: clamp(steer, -1, 1) }; if (touch.hb || (canMove && keys.has('Space'))) inp.hb = true; if (this.mission && (this.mission.hold || this.mission.spectating)) { inp.gas = 0; inp.steer = 0; inp.hb = true; }   // mission countdown: held on the start line
     if (this.jang) this.jangBoxes(st);   // v223: the jeep YOU drive bumps into the island's walls, trees and props (this was only done for a jeep rolling after you got out)
@@ -1091,7 +1101,7 @@ class Race {
         this.shake = Math.max(this.shake || 0, Math.min(1, 0.12 + (st.crash || 0) * 0.04));
         { const bike = !!c.mesh.userData.bike, cr = st.crash || 0;   // GTA V: no health bar - a crash only tints the screen red for a moment (a rider is more exposed than a driver in a car)
           if (cr > 4) this.hurtFx(Math.min(1, (cr - 3) / (bike ? 14 : 24)) * (bike ? 1 : 0.6));
-          if (bike && cr > 13 && !this.paxMode) { this.toggleCar(true); const rb = this.me.body; rb.hitCd = 0; rb.immune = 0; if (knock(rb, Math.sin(st.yaw), Math.cos(st.yaw), Math.min(14, 5 + cr * 0.5))) { rb.vy = 3.5 + Math.min(3, cr * 0.15); rb.stun = 2.4; this.hurtFx(1); } } }   // a hard hit throws the biker over the handlebars
+          if (bike && cr > 13 && !this.paxMode) { this.toggleCar(true); st.driver = -1; st.parked = false; if (!this.rolling.includes(c)) this.rolling.push(c);   /* v859: thrown over the handlebars - the bike used to stay marked as DRIVEN by you (driver = your id) and was never ridable again; now it is free and rolls to a stop like any other bike you leave */ const rb = this.me.body; rb.hitCd = 0; rb.immune = 0; if (knock(rb, Math.sin(st.yaw), Math.cos(st.yaw), Math.min(14, 5 + cr * 0.5))) { rb.vy = 3.5 + Math.min(3, cr * 0.15); rb.stun = 2.4; this.hurtFx(1); } } }   // a hard hit throws the biker over the handlebars
         st.crash = 0; }
     } else {
     if (ev === 'bump') { A.sfx.land(18); this.particles.emit(st.x, 0.8, st.z, 12, { color: '#ffd23f', speed: 4, up: 3, life: 0.4, size: 0.25 }); this.shake = Math.max(this.shake || 0, 0.25); }
@@ -1201,8 +1211,8 @@ class Race {
       if (driverSeen || (!this.multi && !this.jangTeam) || (!this.jangTeam && this.mission && this.mission.phase && this.mission.phase !== 'idle')) this.paxOrphan = 0; else if ((this.paxOrphan = (this.paxOrphan || 0) + dt) > 1.5) { this.paxOrphan = 0; this.toggleCar(true); }
     }
     this.shutterAnim(dt);
-    const nsh = !this.drive && canMove && !this.menuOpen && !this.nearestFreeCar(b) && this.nearShutter(b);
-    const near = !this.drive && canMove && !this.menuOpen && (this.nearestFreeCar(b) || nsh || this.nearestJack(b) || (this.wanted && this.wanted.nearestCop(b)));
+    const nsh = !this.drive && canMove && !this.menuOpen && !this.nearestFreeCar(b) && !this.squadVehNear(b) && this.nearShutter(b);
+    const near = !this.drive && canMove && !this.menuOpen && (this.nearestFreeCar(b) || this.squadVehNear(b) || nsh || this.nearestJack(b) || (this.wanted && this.wanted.nearestCop(b)));
     { const em = document.querySelector('#b-car em'); if (em) { const t = nsh ? (nsh.shutter.open ? 'CLOSE GARAGE' : 'OPEN GARAGE') : 'GET IN'; if (em.textContent !== t) em.textContent = t; } }
     if (!!near !== document.body.classList.contains('near-car')) document.body.classList.toggle('near-car', !!near);
     if (this.drive) { const sp = $('car-speed'); if (sp) { const n = Math.round(Math.abs(this.drive.st.speed) * 3.6); if (sp.firstElementChild.textContent !== String(n)) sp.firstElementChild.textContent = n; } }

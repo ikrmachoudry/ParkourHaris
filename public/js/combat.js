@@ -1344,6 +1344,8 @@ export class CombatSim {
       this.sv.push(v);
     }
   }
+  /* v859: a player takes an EMPTY squad vehicle (nobody sits on it): it leaves the sim and the client turns it into a normal drivable vehicle (solo / solo+AI only: online matches are run by the server) */
+  sqTake(id) { const i = (this.sv || []).findIndex((v) => v.id === id); if (i < 0) return null; const v = this.sv[i]; if (v.seats.some(Boolean)) return null; this.sv.splice(i, 1); for (const b of this.sqs || []) if (b.vid === v.id) b.vid = 0; return { k: v.k, x: v.x, z: v.z, y: v.y, yaw: v.yaw }; }
   vBlocked(x0, z0, x1, z1, R) {
     if (Math.abs(x1) > 380 || Math.abs(z1) > 380) return true;
     const h1 = cmbH(x1, z1); if (h1 < SEA_Y + 0.55 || onDeck(x1, z1)) return true;

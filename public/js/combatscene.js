@@ -942,7 +942,8 @@ export class CombatScene {
   // v269: VEHICLE HITS: any car / jeep / Civic that moves faster than ~14 km/h hurts whoever it runs into: bots, enemy players (PvP), and ME when somebody else's car hits me. Damage grows with the speed (about 22 m/s kills).
   /* v854 SQUAD VEHICLES: the sim's jeeps / bikes (sim.sv: solo = the local sim, online = the server's snapshot) drawn as real vehicle models; squad bots with s.vid sit in them */
   svDraw(dt) {
-    const list = this.sim.sv, R = this.R; if (!list || !list.length || !R.squadVehMesh) return; const m = this.svm || (this.svm = new Map()), cp = R.camera.position;
+    const list = this.sim.sv, R = this.R; if (this.svm && list) for (const [id, o] of this.svm) if (!list.some((v) => v.id === id)) { o.mesh.visible = false; if (o.mesh.parent) o.mesh.parent.remove(o.mesh); this.svm.delete(id); }   /* v859: a vehicle a player took is gone from the squad list */
+    if (!list || !list.length || !R.squadVehMesh) return; const m = this.svm || (this.svm = new Map()), cp = R.camera.position;
     for (const v of list) {
       let o = m.get(v.id); if (!o) { o = R.squadVehMesh(v.k === 'jeep' ? 33 : 36); if (!o) continue; m.set(v.id, o); }
       const wx = CMB.x + v.x, wz = CMB.z + v.z, d2 = (wx - cp.x) ** 2 + (wz - cp.z) ** 2, vis = d2 < 450 * 450; if (o.mesh.visible !== vis) o.mesh.visible = vis; if (!vis) continue;
