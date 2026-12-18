@@ -22,12 +22,13 @@ function chips(o, who) {
   return e.length ? e.map(([w, n]) => '<b>' + esc(w) + '</b> ' + n + who).join(' &nbsp; ') : '<i>-</i>';
 }
 function statsTable(rows, winTm) {
-  let h = '<table class="vt"><thead><tr><th>#</th><th>PLAYER</th><th>KILLS</th><th>DEATHS</th><th>LIVES LEFT</th><th>KILLED WITH (bots / players)</th><th>DIED TO</th></tr></thead><tbody>';
+  const SD = Math.max(0, ...rows.map((r) => r.sdt | 0)), sdSum = rows.reduce((a, r) => a + (r.sd | 0), 0);   /* v862: SCIENCEDAAN (AI squad) kills per player: a column + a line on top, only when the match had a squad */
+  let h = (SD ? '<div style="font:800 13px system-ui;letter-spacing:1px;margin:0 0 8px;color:#fff">\u{1F52C} SCIENCEDAAN KILLED: <span style="color:#ffd23f">' + sdSum + ' of ' + SD + '</span> &nbsp;\u2022&nbsp; ' + (rows.filter((r) => r.sd).sort((a, b) => b.sd - a.sd).map((r) => '<span style="color:' + TCOL[r.tm & 3] + '">' + esc(r.name) + '</span> <b>' + r.sd + '</b>').join(' &nbsp; ') || '<i>nobody</i>') + (sdSum < SD ? ' &nbsp;\u2022&nbsp; <small>' + (SD - sdSum) + ' not killed by a player (zone, other bots or still alive)</small>' : '') + '</div>' : '') + '<table class="vt"><thead><tr><th>#</th><th>PLAYER</th><th>KILLS</th>' + (SD ? '<th>SCIENCEDAAN</th>' : '') + '<th>DEATHS</th><th>LIVES LEFT</th><th>KILLED WITH (bots / players)</th><th>DIED TO</th></tr></thead><tbody>';
   rows.forEach((r, i) => {
     const bots = Object.values(r.bots || {}).reduce((a, b) => a + b, 0), ply = Object.values(r.ply || {}).reduce((a, b) => a + b, 0);
     const ws = new Set([...Object.keys(r.bots || {}), ...Object.keys(r.ply || {})]);
     const wl = [...ws].sort((a, b) => ((r.bots[b] || 0) + (r.ply[b] || 0)) - ((r.bots[a] || 0) + (r.ply[a] || 0))).map((w) => '<b>' + esc(w) + '</b> ' + (r.bots[w] ? r.bots[w] + ' bots' : '') + (r.bots[w] && r.ply[w] ? ' + ' : '') + (r.ply[w] ? r.ply[w] + ' players' : '')).join('<br>') || '<i>-</i>';
-    h += '<tr' + (r.tm === winTm ? ' class="w"' : '') + (r.me ? ' style="outline:1px solid #fff"' : '') + '><td>' + (r.rk || i + 1) + '</td><td><span style="color:' + TCOL[r.tm & 3] + '">●</span> ' + esc(r.name) + '</td><td><b>' + r.k + '</b><br><small>' + bots + ' bots • ' + ply + ' players</small></td><td>' + r.d + '</td><td>' + (r.lf === undefined ? '-' : r.lf | 0) + '</td><td>' + wl + '</td><td>' + chips(r.dby, '×') + '</td></tr>';
+    h += '<tr' + (r.tm === winTm ? ' class="w"' : '') + (r.me ? ' style="outline:1px solid #fff"' : '') + '><td>' + (r.rk || i + 1) + '</td><td><span style="color:' + TCOL[r.tm & 3] + '">●</span> ' + esc(r.name) + '</td><td><b>' + r.k + '</b><br><small>' + bots + ' bots • ' + ply + ' players</small></td>' + (SD ? '<td><b>' + (r.sd | 0) + '</b></td>' : '') + '<td>' + r.d + '</td><td>' + (r.lf === undefined ? '-' : r.lf | 0) + '</td><td>' + wl + '</td><td>' + chips(r.dby, '×') + '</td></tr>';
   });
   return h + '</tbody></table>';
 }

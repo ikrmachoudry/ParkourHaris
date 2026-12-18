@@ -762,14 +762,6 @@ class Race {
     const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); const bh = bodyHalf(mesh); mesh.rotation.order = 'YXZ'; mesh.position.set(x, y, z); mesh.rotation.y = t.yaw; this.scene.add(mesh);
     const st = newCar(id, x, z, t.yaw); if (bh) { st.hl = Math.max(st.hl || 0, bh.hl - 0.03); st.hw = Math.max(st.hw || 0, bh.hw - 0.03); } st.jang = true; st.topCap = ({ 33: 26.5, 36: 29.5 })[id]; st.y = y;
     const car = { st, mesh }; this.cars.push(car); return car; }
-  rideSignUpdate(nfc, isBike) {   // v860: floating RIDE / GET IN sign over the vehicle you are standing next to (Jang only; one small sprite, no cost when nothing is near)
-    let sp = this._rideSign;
-    if (!nfc) { if (sp && sp.visible) sp.visible = false; return; }
-    if (!sp) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; this._rideCv = cv; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; sp = this._rideSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, depthWrite: false, transparent: true })); sp.renderOrder = 999; sp.scale.set(1.25, 0.47, 1); this.scene.add(sp); this._rideTxt = ''; }
-    const key = (isBike ? 'RIDE' : 'GET IN') + (document.body.classList.contains('touch') ? '' : ' (C)');
-    if (this._rideTxt !== key) { this._rideTxt = key; const cv = this._rideCv, g = cv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.fillStyle = 'rgba(10,14,20,.82)'; g.beginPath(); g.roundRect ? g.roundRect(4, 8, 248, 80, 18) : g.rect(4, 8, 248, 80); g.fill(); g.lineWidth = 4; g.strokeStyle = '#ff9a3c'; g.stroke(); g.fillStyle = '#fff'; g.font = '800 40px system-ui,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(key, 128, 50); sp.material.map.needsUpdate = true; }
-    const st = nfc.st, m = nfc.mesh; sp.position.set(m ? m.position.x : st.x, (m ? m.position.y : st.y) + (isBike ? 1.9 : 2.6), m ? m.position.z : st.z); sp.visible = true;
-  }
   svStates() { const cs = this.mission && this.mission.cs, m = cs && cs.svm, r = []; if (m) for (const o of m.values()) if (o.mesh.visible) r.push(o.st); return r; }   // v859: the AI squad jeeps / bikes as solid obstacles for the vehicle you drive (you used to drive straight through them)
   squadVehAnim(o, dt) { animateCar(o.mesh, o.st, dt); }
   seatModel(g, car, pax, pseat = 0) { this._seatModel(g, car, pax, pseat); if (car.st.vlift) g.position.y += car.st.vlift; }
@@ -1223,9 +1215,7 @@ class Race {
     const nfc = !this.drive && canMove && !this.menuOpen ? (this.nearestFreeCar(b) || (this.jang ? this.squadVehPick(b) : null)) : null;   /* v860: the vehicle in reach (map vehicle, or an empty squad one) */
     const nsh = !this.drive && canMove && !this.menuOpen && !nfc && this.nearShutter(b);
     const near = !this.drive && canMove && !this.menuOpen && (nfc || nsh || this.nearestJack(b) || (this.wanted && this.wanted.nearestCop(b)));
-    const nfBike = !!(nfc && ((nfc.mesh && nfc.mesh.userData && nfc.mesh.userData.bike) || nfc.k === 'bike'));
-    { const em = document.querySelector('#b-car em'); if (em) { const t = nsh ? (nsh.shutter.open ? 'CLOSE GARAGE' : 'OPEN GARAGE') : (this.jang && nfBike ? 'RIDE' : 'GET IN'); if (em.textContent !== t) em.textContent = t; } }
-    if (this.jang) { const ex = document.querySelector('#b-exit em'); if (ex) { const t = this.drive && this.drive.mesh.userData.bike ? 'GET OFF' : 'GET OUT'; if (ex.textContent !== t) ex.textContent = t; } this.rideSignUpdate(nfc, nfBike); }   /* v860: a RIDE sign over the bike when you are close and a GET OFF button while you ride (Jang only) */
+    { const em = document.querySelector('#b-car em'); if (em) { const t = nsh ? (nsh.shutter.open ? 'CLOSE GARAGE' : 'OPEN GARAGE') : 'GET IN'; if (em.textContent !== t) em.textContent = t; } }
     if (!!near !== document.body.classList.contains('near-car')) document.body.classList.toggle('near-car', !!near);
     if (this.drive) { const sp = $('car-speed'); if (sp) { const n = Math.round(Math.abs(this.drive.st.speed) * 3.6); if (sp.firstElementChild.textContent !== String(n)) sp.firstElementChild.textContent = n; } }
   }
