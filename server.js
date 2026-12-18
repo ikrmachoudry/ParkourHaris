@@ -65,8 +65,10 @@ app.use(['/models', '/models-lite', '/audio', '/anim'], (q, r, next) => { if (q.
 // v473: list of every Android-lite model / sound / animation (with the versioned URL the game asks for) so the phone can download them all once ("Download Jang")
 app.get('/api/pack', (q, r) => {   // v476: ?lite=1 (Android) = the light models; otherwise (iPhone) the full models. Everything else is the same: all sounds, animations and pictures.
   const lite = q.query.lite === '1', v = assetVersion(), m = assetMap(), files = [], re = lite ? /^(models-lite|audio|anim)\// : /^(models|audio|anim)\//;
-  for (const p of Object.keys(m)) if (re.test(p)) { let s = 0; try { s = fs.statSync(path.join(pubDir, p)).size; } catch { /* gone */ } files.push({ u: p + '?v=' + m[p], s }); }
-  try { for (const f of fs.readdirSync(path.join(pubDir, 'img'))) files.push({ u: 'img/' + f, s: fs.statSync(path.join(pubDir, 'img', f)).size }); } catch { /* no pictures */ }
+  const GTA_ONLY = /^audio\/(city_loop|eng_boat|sea_loop|lap_loop|rain_loop|cash|w_bat|u_zbite|u_zdie|u_zg\d|bouncepad)\./;   // v860: Jang and GTA are never mixed: the Jang download leaves the GTA-only files out
+  for (const p of Object.keys(m)) if (re.test(p) && !GTA_ONLY.test(p)) { let s = 0; try { s = fs.statSync(path.join(pubDir, p)).size; } catch { /* gone */ } files.push({ u: p + '?v=' + m[p], s }); }
+  try { for (const f of fs.readdirSync(path.join(pubDir, 'img'))) if (!/^home-gta\./.test(f)) files.push({ u: 'img/' + f, s: fs.statSync(path.join(pubDir, 'img', f)).size }); } catch { /* no pictures */ }
+  try { const gv = Math.max(fs.statSync(path.join(pubDir, 'game.js')).mtimeMs, fs.statSync(path.join(pubDir, 'style.css')).mtimeMs) | 0; for (const n of ['game.js', 'style.css']) files.push({ u: n + '?v=' + gv, s: fs.statSync(path.join(pubDir, n)).size }); } catch { /* no bundle */ }   // v860: the game code itself is saved on the device too (the same ?v= the page asks for)
   r.set('Cache-Control', 'no-store').json({ v, files, bytes: files.reduce((a, f) => a + f.s, 0) });
 });
 app.get('/api/ver', (_q, r) => { let v = ''; try { v = (/VERSION (v\d+)/.exec(fs.readFileSync(path.join(pubDir, 'index.html'), 'utf8')) || [])[1] || ''; } catch { /* none */ } r.set('Cache-Control', 'no-store').json({ v }); });   // v560: the page asks which version is live and offers an update

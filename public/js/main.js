@@ -755,12 +755,21 @@ class Race {
   squadVehNear(b) {   // v859: an EMPTY squad jeep / bike close to me (nobody sits on it; solo and solo+AI matches only, online matches are run by the server)
     const cs = this.mission && this.mission.cs; if (!this.jang || !cs || cs.shared || !cs.sim || !cs.sim.sv || !cs.sim.sqTake || b.stun > 0 || b.swim > 0.3) return null;
     let best = null, bd = 4.6; for (const v of cs.sim.sv) { if (v.seats.some(Boolean)) continue; const d = Math.hypot(CMB.x + v.x - b.x, CMB.z + v.z - b.z); if (d < bd && Math.abs(b.y - v.y) < 3.5) { bd = d; best = v; } } return best; }
+  squadVehPick(b) { const v = this.squadVehNear(b); if (!v) return null; const o = this.mission.cs.svm && this.mission.cs.svm.get(v.id); return { k: v.k, mesh: o && o.mesh, st: o && o.st ? o.st : { x: CMB.x + v.x, y: v.y, z: CMB.z + v.z } }; }   // v860: what the RIDE sign needs (kind, mesh, position) - the sim's own vehicle object is left untouched
   takeSquadVeh(b) {   // v859: climb onto an empty squad vehicle: it becomes a normal vehicle of mine (same model, same top speed as the map ones)
     const v = this.squadVehNear(b); if (!v) return null; const cs = this.mission.cs, t = cs.sim.sqTake(v.id); if (!t) return null;
     const id = t.k === 'jeep' ? 33 : 36, x = CMB.x + t.x, z = CMB.z + t.z, y = t.y, o = cs.svm && cs.svm.get(v.id); if (o) o.mesh.visible = false;
     const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); const bh = bodyHalf(mesh); mesh.rotation.order = 'YXZ'; mesh.position.set(x, y, z); mesh.rotation.y = t.yaw; this.scene.add(mesh);
     const st = newCar(id, x, z, t.yaw); if (bh) { st.hl = Math.max(st.hl || 0, bh.hl - 0.03); st.hw = Math.max(st.hw || 0, bh.hw - 0.03); } st.jang = true; st.topCap = ({ 33: 26.5, 36: 29.5 })[id]; st.y = y;
     const car = { st, mesh }; this.cars.push(car); return car; }
+  rideSignUpdate(nfc, isBike) {   // v860: floating RIDE / GET IN sign over the vehicle you are standing next to (Jang only; one small sprite, no cost when nothing is near)
+    let sp = this._rideSign;
+    if (!nfc) { if (sp && sp.visible) sp.visible = false; return; }
+    if (!sp) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; this._rideCv = cv; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; sp = this._rideSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, depthWrite: false, transparent: true })); sp.renderOrder = 999; sp.scale.set(1.25, 0.47, 1); this.scene.add(sp); this._rideTxt = ''; }
+    const key = (isBike ? 'RIDE' : 'GET IN') + (document.body.classList.contains('touch') ? '' : ' (C)');
+    if (this._rideTxt !== key) { this._rideTxt = key; const cv = this._rideCv, g = cv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.fillStyle = 'rgba(10,14,20,.82)'; g.beginPath(); g.roundRect ? g.roundRect(4, 8, 248, 80, 18) : g.rect(4, 8, 248, 80); g.fill(); g.lineWidth = 4; g.strokeStyle = '#ff9a3c'; g.stroke(); g.fillStyle = '#fff'; g.font = '800 40px system-ui,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(key, 128, 50); sp.material.map.needsUpdate = true; }
+    const st = nfc.st, m = nfc.mesh; sp.position.set(m ? m.position.x : st.x, (m ? m.position.y : st.y) + (isBike ? 1.9 : 2.6), m ? m.position.z : st.z); sp.visible = true;
+  }
   svStates() { const cs = this.mission && this.mission.cs, m = cs && cs.svm, r = []; if (m) for (const o of m.values()) if (o.mesh.visible) r.push(o.st); return r; }   // v859: the AI squad jeeps / bikes as solid obstacles for the vehicle you drive (you used to drive straight through them)
   squadVehAnim(o, dt) { animateCar(o.mesh, o.st, dt); }
   seatModel(g, car, pax, pseat = 0) { this._seatModel(g, car, pax, pseat); if (car.st.vlift) g.position.y += car.st.vlift; }
@@ -1139,7 +1148,7 @@ class Race {
   // pedestrians vs cars: parked cars are solid, fast cars bonk you away
   softCars(b, canMove) {
     if (!canMove || this.finished) return;
-    const list = this.cars.filter((c) => c !== this.drive).map((c) => c.st); if (this.info.trafficList) for (const q of this.info.trafficList) list.push(q); list.push(...this.extraCars());
+    const list = this.cars.filter((c) => c !== this.drive).map((c) => c.st); if (this.info.trafficList) for (const q of this.info.trafficList) list.push(q); list.push(...this.extraCars()); if (this.jang) for (const q of this.svStates()) if (Math.hypot(q.vx || 0, q.vz || 0) < 1) list.push(q);   /* v860: a standing AI squad jeep / bike is solid for you on foot too (you walked through it) */
     for (const st of list) {
       const spec = CAR_SPECS[st.id], dx = b.x - st.x, dz = b.z - st.z;
       if (dx * dx + dz * dz > 40 || Math.abs(b.y - st.y) > 2.5) continue;
@@ -1211,9 +1220,12 @@ class Race {
       if (driverSeen || (!this.multi && !this.jangTeam) || (!this.jangTeam && this.mission && this.mission.phase && this.mission.phase !== 'idle')) this.paxOrphan = 0; else if ((this.paxOrphan = (this.paxOrphan || 0) + dt) > 1.5) { this.paxOrphan = 0; this.toggleCar(true); }
     }
     this.shutterAnim(dt);
-    const nsh = !this.drive && canMove && !this.menuOpen && !this.nearestFreeCar(b) && !this.squadVehNear(b) && this.nearShutter(b);
-    const near = !this.drive && canMove && !this.menuOpen && (this.nearestFreeCar(b) || this.squadVehNear(b) || nsh || this.nearestJack(b) || (this.wanted && this.wanted.nearestCop(b)));
-    { const em = document.querySelector('#b-car em'); if (em) { const t = nsh ? (nsh.shutter.open ? 'CLOSE GARAGE' : 'OPEN GARAGE') : 'GET IN'; if (em.textContent !== t) em.textContent = t; } }
+    const nfc = !this.drive && canMove && !this.menuOpen ? (this.nearestFreeCar(b) || (this.jang ? this.squadVehPick(b) : null)) : null;   /* v860: the vehicle in reach (map vehicle, or an empty squad one) */
+    const nsh = !this.drive && canMove && !this.menuOpen && !nfc && this.nearShutter(b);
+    const near = !this.drive && canMove && !this.menuOpen && (nfc || nsh || this.nearestJack(b) || (this.wanted && this.wanted.nearestCop(b)));
+    const nfBike = !!(nfc && ((nfc.mesh && nfc.mesh.userData && nfc.mesh.userData.bike) || nfc.k === 'bike'));
+    { const em = document.querySelector('#b-car em'); if (em) { const t = nsh ? (nsh.shutter.open ? 'CLOSE GARAGE' : 'OPEN GARAGE') : (this.jang && nfBike ? 'RIDE' : 'GET IN'); if (em.textContent !== t) em.textContent = t; } }
+    if (this.jang) { const ex = document.querySelector('#b-exit em'); if (ex) { const t = this.drive && this.drive.mesh.userData.bike ? 'GET OFF' : 'GET OUT'; if (ex.textContent !== t) ex.textContent = t; } this.rideSignUpdate(nfc, nfBike); }   /* v860: a RIDE sign over the bike when you are close and a GET OFF button while you ride (Jang only) */
     if (!!near !== document.body.classList.contains('near-car')) document.body.classList.toggle('near-car', !!near);
     if (this.drive) { const sp = $('car-speed'); if (sp) { const n = Math.round(Math.abs(this.drive.st.speed) * 3.6); if (sp.firstElementChild.textContent !== String(n)) sp.firstElementChild.textContent = n; } }
   }
@@ -3680,8 +3692,9 @@ const instRender = () => { try {
   const c = document.getElementById('inst-card'); if (!c) return;
   const x = '<button id="inst-no" type="button">Not now</button>', ua = navigator.userAgent || '', sf = IS_IOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
   if (installEv) c.innerHTML = '<b>INSTALL HARIS GAMES</b>Get the app on your device: it opens fullscreen like a real app and keeps its downloaded data.<div class="ib"><button id="inst-go" type="button">INSTALL APP</button>' + x + '</div>';
+  else if (/FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|MicroMessenger|Line\/|Twitter|; wv\)|GSA\//i.test(ua)) c.innerHTML = '<b>OPEN IN YOUR BROWSER FIRST</b>You opened this link inside another app (WhatsApp, Facebook, Instagram...). Tap its <i>&#8942;</i> or <i>...</i> menu and choose <i>Open in Chrome</i> (Android) or <i>Open in Safari</i> (iPhone). Then come back to this card to install.<div class="ib">' + x + '</div>';   /* v860: in-app browsers cannot install */
   else if (IS_IOS) c.innerHTML = '<b>GET THE HARIS GAMES APP</b>1. Tap the <i>Share</i> button <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg> ' + (sf ? 'at the bottom of Safari' : 'of your browser (or open this page in Safari)') + '<br>2. Choose <i>Add to Home Screen</i><br>3. Open it from your home screen: fullscreen, like an app.<div class="ib">' + x + '</div>';
-  else c.innerHTML = '<b>GET THE HARIS GAMES APP</b>Tap the <i>&#8942; menu</i> of your browser, then <i>Install app</i> (or <i>Add to Home screen</i>). It opens fullscreen like a real app.<div class="ib">' + x + '</div>';
+  else c.innerHTML = '<b>GET THE HARIS GAMES APP</b>Tap the <i>&#8942; menu</i> of your browser (Chrome: top right; Samsung Internet: bottom right <i>&#9776;</i>), then <i>Install app</i> or <i>Add to Home screen</i>. If you cannot find it, open this page in Chrome. It opens fullscreen like a real app and keeps its saved game data.<div class="ib">' + x + '</div>';
   const no = c.querySelector('#inst-no'); if (no) no.onclick = () => { try { sessionStorage.setItem('ph_inst_no', '1'); } catch (e) { /* ok */ } c.remove(); };
   const go = c.querySelector('#inst-go'); if (go) go.onclick = async () => { try { installEv.prompt(); await installEv.userChoice; } catch (e2) { /* cancelled */ } installEv = null; c.remove(); instRender(); };
 } catch (e) { /* never break the menu */ } };
@@ -3695,19 +3708,22 @@ try {
   instRender(); setTimeout(() => { if (!instNo()) instShow(); instRender(); }, 1500);
 } catch (e) { /* no install events */ }
 const openJangMenu = () => { $('b-combat').onclick(); };
-const packAsk = () => {
-  const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,8,14,.94);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;color:#fff;text-align:center;padding:16px';
-  o.innerHTML = '<div style="max-width:420px"><div style="font-size:26px;font-weight:900;letter-spacing:1px;color:#ff9a3c">DOWNLOAD GAME DATA</div><div id="pk-t" style="margin:10px 0 14px;font-size:14px;opacity:.9">Saves EVERYTHING on your phone <b>once</b>: soldiers, guns, plane, buildings, animations, sounds and pictures. After that Jang only needs internet for the match itself. Use Wi-Fi if you can. You can start playing as soon as the models are in; the sounds and animations finish by themselves in the menu.</div><div id="pk-b" style="height:14px;border-radius:7px;background:#222;overflow:hidden;display:none"><div id="pk-f" style="height:100%;width:0;background:#ff9a3c"></div></div><button id="pk-go" style="margin-top:14px;padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:10px;background:#ff9a3c;color:#111">DOWNLOAD</button> <button id="pk-skip" style="margin-top:14px;padding:12px 18px;font-size:14px;border:0;border-radius:10px;background:#333;color:#ddd">Skip</button></div>';
+const packAsk = () => {   /* v860: the FIRST time on any device the game data downloads by itself (no tap, no Skip) with a progress bar, everything (soldiers, guns, items, buildings, animations, sounds, pictures) and is kept on the device; only after a failed download a PLAY ANYWAY button appears. Jang files only (the list from the server leaves the GTA files out). */
+  const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,8,14,.96);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;color:#fff;text-align:center;padding:16px';
+  o.innerHTML = '<div style="max-width:440px;width:100%"><div style="font-size:26px;font-weight:900;letter-spacing:1px;color:#ff9a3c">DOWNLOADING JANG GAME DATA</div><div id="pk-t" style="margin:10px 0 14px;font-size:14px;opacity:.92">First time on this device: all soldiers, guns, items, buildings, animations, sounds and pictures are saved on your device <b>once</b>. After that Jang opens fast and only needs the internet for the match. Keep this page open (Wi-Fi is best).</div><div id="pk-b" style="height:16px;border-radius:8px;background:#222;overflow:hidden"><div id="pk-f" style="height:100%;width:0;background:#ff9a3c;transition:width .3s"></div></div><div id="pk-n" style="margin-top:6px;font-size:13px;font-weight:700">Starting...</div><button id="pk-go" style="display:none;margin-top:14px;padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:10px;background:#ff9a3c;color:#111">TRY AGAIN</button> <button id="pk-skip" style="display:none;margin-top:14px;padding:12px 18px;font-size:14px;border:0;border-radius:10px;background:#333;color:#ddd">PLAY ANYWAY</button></div>';
   document.body.appendChild(o); const g = (id) => o.querySelector('#' + id); let busy = false;
-  packInfo().then((inf) => { if (!busy) g('pk-go').textContent = 'DOWNLOAD (' + Math.round(inf.bytes / 1048576) + ' MB)'; }).catch(() => { /* size unknown: the button just says DOWNLOAD */ });   /* v623: the size is shown before the tap */
   g('pk-skip').onclick = () => { if (busy) return; o.remove(); openJangMenu(); };
-  g('pk-go').onclick = async () => {
-    if (busy) return; busy = true; g('pk-go').style.opacity = .5; g('pk-skip').style.opacity = .5; g('pk-b').style.display = 'block'; g('pk-t').textContent = 'Downloading... keep this page open.';
-    try { const info = await packInfo(); g('pk-t').textContent = 'Downloading ' + Math.round(info.bytes / 1048576) + ' MB... keep this page open.'; await downloadPack(info, (p) => { g('pk-f').style.width = Math.round(p * 100) + '%'; g('pk-t').textContent = 'Downloading ' + Math.round(p * 100) + '% ... keep this page open.'; }, { coreOnly: true }); g('pk-t').textContent = 'Ready! Sounds and animations finish in the background.'; setTimeout(() => { o.remove(); openJangMenu(); setTimeout(() => packQuietUpdate(() => !!race), 4000); }, 700); }
-    catch (e) { busy = false; g('pk-go').style.opacity = 1; g('pk-skip').style.opacity = 1; g('pk-go').textContent = 'TRY AGAIN'; g('pk-t').textContent = 'Download stopped (network). Tap TRY AGAIN - it continues where it stopped.'; }
+  const run = async () => {
+    if (busy) return; busy = true; g('pk-go').style.display = 'none'; g('pk-skip').style.display = 'none'; g('pk-t').style.color = '';
+    try {
+      const info = await packInfo(), mb = Math.round(info.bytes / 1048576); g('pk-n').textContent = '0% of ' + mb + ' MB';
+      await downloadPack(info, (p, bad) => { g('pk-f').style.width = Math.round(p * 100) + '%'; g('pk-n').textContent = Math.round(p * 100) + '% of ' + mb + ' MB' + (bad ? ' (retrying ' + bad + ' file' + (bad > 1 ? 's' : '') + ')' : ''); }, { workers: 5 });
+      g('pk-f').style.width = '100%'; g('pk-n').textContent = '100% - READY'; g('pk-t').textContent = 'All game data is saved on your device. Starting Jang...'; setTimeout(() => { o.remove(); openJangMenu(); }, 900);
+    } catch (e) { busy = false; g('pk-go').style.display = ''; g('pk-skip').style.display = ''; g('pk-n').textContent = 'Stopped'; g('pk-t').textContent = 'The download stopped (network). TRY AGAIN continues where it stopped, or PLAY ANYWAY (the missing files load while you play).'; g('pk-t').style.color = '#ffd23f'; }
   };
+  g('pk-go').onclick = run; run();
 };
-const jangNext = () => { if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas() && !/[?&]nopack=1/.test(location.search)) packAsk(); else openJangMenu(); };
+const jangNext = () => { if (packSupported() && !packDone() && !/[?&]nopack=1/.test(location.search)) packAsk(); else openJangMenu(); };   /* v860: every new device (phone, tablet, laptop); a device with only part of the pack finishes it here too */
 /* v633 CHOOSE YOUR MAP: tapping JANG shows two big cards, DEFAULT MAP and GOJRA MAP. The whole map is built when the page loads, so a different choice is saved and the page reloads once, then the Jang menu opens by itself. v638: team up works on Gojra too (the server runs a Gojra room in its own worker thread; a room plays the map its creator picked). */
 const mapAsk = (then, mode, label) => {
   if (document.getElementById('map-ask')) return;
@@ -3741,8 +3757,8 @@ const mapAsk = (then, mode, label) => {
 };
 $('b-go-jang').onclick = jangNext;   /* v640: PUBG order - pick the MODE first (solo / team up ...), the map is asked after it */
 try { const am = sessionStorage.getItem('ph_after_map'); if (am) { sessionStorage.removeItem('ph_after_map'); setTimeout(() => { try { if (am !== '1' && window.__runMode) { openJangMenu(); window.__runMode(am); } else jangNext(); } catch (e) { /* stay on the title screen */ } }, 500); } } catch (e) { /* no storage */ }
-if (IS_ANDROID || IS_IOS) setTimeout(() => packQuietUpdate(() => !!race), 6000);
-if ((IS_ANDROID || IS_IOS) && packSupported() && !packDone() && !packHas()) { const sm = $('b-go-jang').querySelector('small'); if (sm) sm.textContent = 'Tap to DOWNLOAD (once)'; }
+if (packSupported()) setTimeout(() => packQuietUpdate(() => !!race), 6000);   /* v860: after an update only the changed files are fetched, quietly (packQuietUpdate itself skips a phone that never started the pack) */
+if (packSupported() && !packDone()) { const sm = $('b-go-jang').querySelector('small'); if (sm) sm.textContent = 'Tap to DOWNLOAD (once)'; }
   $('b-combat').onclick = () => { A.initAudio(); A.startMusic(99); A.sfx.click(); if (String(app.name || '').trim()) { app.mode = 'combat'; if (app.skin < 4) { app.skin = app.skin === 2 ? 8 : 4 + (app.skin % 4); app.char = app.skin % 4; } try { $('inp-name').value = app.name; } catch (e) { /* noop */ } show('cmb'); } else openProfile('combat'); };   /* v723: a player who already chose a name + soldier goes straight to the home lobby (first time: choose player) */
   /* v640: each mode runs through RUN[mode]. SOLO / SOLO+DROID / TEAM UP ask for the map first; training + guide are default-map only (a Gojra page switches itself back to the default map and then starts). */
   const RUN = {
