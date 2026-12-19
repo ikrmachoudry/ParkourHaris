@@ -613,10 +613,9 @@ class Race {
       if (V) { V.t += dt; const k = Math.min(1, V.t / V.dur), e = k * k * (3 - 2 * k); b.x = V.x0 + (V.tx - V.x0) * e; b.z = V.z0 + (V.tz - V.z0) * e; b.y = V.y0 + (V.y1 - V.y0) * e + 4 * V.h * k * (1 - k); b.vx = b.vz = b.vy = 0; b.grounded = true; b.yaw = V.yaw; this.fireHeld = false; if (k >= 1) { b.y = V.y1; if (V.drop) b.grounded = false; this.vlt = null; b.vx = V.dx * 0.5; b.vz = V.dz * 0.5; } }
       else if (canMove && b.grounded && !this.over && b.stun <= 0 && !(this.mission && this.mission.cs && (this.mission.cs.down || this.mission.cs.dropping))) {
         const ml = Math.hypot(inp.mx, inp.mz), dx = ml > 0.2 ? inp.mx : Math.sin(b.yaw), dz = ml > 0.2 ? inp.mz : Math.cos(b.yaw), ox = b.x - CMB.x, oz = b.z - CMB.z, hgt = b.y;
-        if (inp.jumpPressed || (OPT.tips !== false && (this._vt = (this._vt || 0) - dt) < 0)) { const sp = vaultSpot(cmbLayout(), ox, oz, dx, dz, hgt);
+        if (inp.jumpPressed) { const sp = vaultSpot(cmbLayout(), ox, oz, dx, dz, hgt);
           if (sp && inp.jumpPressed) { const y1 = sp.drop ? b.y : (sp.climb ? sp.top : cmbHt(sp.tx, sp.tz)) + 0.02; this.vlt = { drop: sp.drop, t: 0, dur: 1.25, x0: b.x, z0: b.z, y0: b.y, tx: CMB.x + sp.tx, tz: CMB.z + sp.tz, y1, h: Math.max(0.1, sp.top + 0.3 - (b.y + y1) / 2), yaw: Math.atan2(sp.dx || dx, sp.dz || dz), dx: sp.dx, dz: sp.dz }; this.crouch = false; inp.jumpPressed = false; }
-          else if (sp && !inp.jumpPressed) { this._vt = 6; this.toast && this.toast(sp.climb ? 'Press JUMP to climb onto the bridge' : 'Press JUMP to vault over the wall'); }
-          else if (!inp.jumpPressed) this._vt = 0.3; }
+        }   /* v871: no 'Press JUMP to vault over the wall / climb onto the bridge' hint any more - JUMP still vaults */
       }
     } else this.vlt = null;
     let J9 = this.jang && this.mission && this.mission.cs ? this.mission.cs.jet : null; if (!this.jang && this.wallet && this.wallet.hasJet && this.wallet.hasJet() && this.meta && this.meta.city) { if (!this.gjet) this.gjet = new GtaJet(this); J9 = this.gjet; }   /* v858: GTA city only: the jetpack bought in the store (separate object, never the Jang one) */
