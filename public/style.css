@@ -2351,3 +2351,7 @@ body.touch #hud-ammo .am-n { font-size: 30px; } body.touch #hud-ammo .am-s { fon
 }
 #lobby-scroll.more { box-shadow: inset 0 -16px 10px -12px rgba(255,210,63,.95); }   /* v861: more teams below: a yellow glow at the bottom edge tells you to swipe */
 @media (max-height: 460px) and (max-width: 760px) { #lobby-teams .fbar small { display: none; } #lobby-teams .fbar { white-space: nowrap; } }
+/* v872 laptop cursor mode (hold ALT): a small pill at the top says the mouse is free; the HUD buttons light up so you can see what is clickable */
+#cursor-tip { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 90; display: none; pointer-events: none; padding: 6px 14px; border-radius: 16px; background: rgba(12, 14, 18, .82); color: #ffd23f; border: 1px solid rgba(255, 210, 63, .7); font: 800 12px/1.2 system-ui, Arial, sans-serif; letter-spacing: .6px; white-space: nowrap; }
+#cursor-tip.show { display: block; }
+body.cursor-mode #c-follow, body.cursor-mode #c-rev, body.cursor-mode #c-fdroid, body.cursor-mode #c-getin, body.cursor-mode #c-spnext, body.cursor-mode .c-btn { box-shadow: 0 0 0 2px rgba(255, 210, 63, .9), 0 0 14px rgba(255, 210, 63, .55); }

@@ -2736,7 +2736,7 @@ class Race {
     const set = (id, z) => { const d = this.dots.get(id); if (d) d.style.left = (clamp(-z / total, 0, 1) * 100) + '%'; };
     set(this.localId, this.me.body.z);
     for (const r of this.remotes.values()) set(r.id, r.has ? r.z : 0);
-    const hint = $('click-hint'), want = !this.over && !this.menuOpen && document.pointerLockElement !== canvas;
+    const hint = $('click-hint'), want = !this.over && !this.menuOpen && !document.body.classList.contains('cursor-mode') && document.pointerLockElement !== canvas;
     if (want !== hint.classList.contains('show')) hint.classList.toggle('show', want);
     { const tb2 = $('t-bat'); if (tb2) tb2.classList.toggle('cd', this.batCd > 0); }
     if (this.multi) $('hud-net').textContent = `ping ${Math.round(app.net.rtt)} ms`;
@@ -2972,7 +2972,7 @@ function backToRoom() {
 const startLater = (fn) => { const g = (app.loadGen = (app.loadGen | 0) + 1); requestAnimationFrame(() => setTimeout(() => { if (g === app.loadGen) fn(); }, 40)); };   // v445: a cancelled loading screen must not start the match afterwards
 loadScreen.cancelFn = () => { app.loadGen = (app.loadGen | 0) + 1; leaveToTitle(); };   // v445: CANCEL on the loading screen: back to the title (leaves a team room if you were in one)
 function leaveToTitle() {
-  voiceStop();
+  voiceStop(); cursorModeOff(false);
   if (race) { race.destroy(); race = null; }
   if (app.net && app.room) { app.net.send({ t: 'leave' }); }
   app.room = null; app.combat = false; exitLock();
@@ -3359,15 +3359,24 @@ function exitLock() { if (document.pointerLockElement) document.exitPointerLock(
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   if (locked) hadLock = true;
-  else if (hadLock && race && !race.over && !race.menuOpen && !IS_TOUCH && !race.bigMapOpen && !document.body.classList.contains('m-open') && !invOpen() && !(race.mission && race.mission.cs && race.mission.cs.spec) && !(window.phGuide && window.phGuide.isOpen())) openPause(); /* v692: the pointer is released on purpose when you start spectating - no menu pops up over the teammate's screen */ // Esc releases the mouse -> show the menu
+  else if (hadLock && !cursorMode && race && !race.over && !race.menuOpen && !IS_TOUCH && !race.bigMapOpen && !document.body.classList.contains('m-open') && !invOpen() && !(race.mission && race.mission.cs && race.mission.cs.spec) && !(window.phGuide && window.phGuide.isOpen())) openPause(); /* v692: the pointer is released on purpose when you start spectating - no menu pops up over the teammate's screen */ // Esc releases the mouse -> show the menu
   if (!locked) hadLock = false;
-  $('click-hint').classList.toggle('show', !(window.phGuide && window.phGuide.isOpen()) && !!race && !race.over && !race.menuOpen && !race.bigMapOpen && !invOpen() && !locked && !document.body.classList.contains('m-open'));
+  if (locked && race && race.jang && !IS_TOUCH) cmTip();
+  $('click-hint').classList.toggle('show', !cursorMode && !(window.phGuide && window.phGuide.isOpen()) && !!race && !race.over && !race.menuOpen && !race.bigMapOpen && !invOpen() && !locked && !document.body.classList.contains('m-open'));
 });
 let hadLock = false;
+/* v872 LAPTOP CURSOR MODE (the PC-shooter way, PUBG / Fortnite style): the mouse is locked to the camera, so a button (FOLLOW, GET IN, REVIVE, NEXT, bag ...) could only be reached by pressing Esc - which opens the pause menu and then needs Esc + a click to get back (the 'it keeps coming back' loop).
+   Now: HOLD ALT = the cursor is free (no pause menu, the match keeps going, WASD still moves you), click what you need, release ALT = back to aiming. A quick TAP of ALT keeps the cursor free until the next tap, a click on the game, or Esc. */
+let cursorMode = false, cmDownAt = 0;
+function cmTipEl() { let t = document.getElementById('cursor-tip'); if (!t) { t = document.createElement('div'); t.id = 'cursor-tip'; t.textContent = 'MOUSE FREE \u2022 click a button \u2022 release ALT (or click the game) to aim'; document.body.appendChild(t); } return t; }
+function cursorModeOn() { if (cursorMode || IS_TOUCH || !race || race.over || race.menuOpen || !race.jang) return; cursorMode = true; hadLock = false; race.fireHeld = false; document.body.classList.add('cursor-mode'); cmTipEl().classList.add('show'); exitLock(); const h = $('click-hint'); if (h) h.classList.remove('show'); }
+function cursorModeOff(relock) { if (!cursorMode) return; cursorMode = false; document.body.classList.remove('cursor-mode'); const t = document.getElementById('cursor-tip'); if (t) t.classList.remove('show'); if (relock && race && !race.over && !race.menuOpen && !race.bigMapOpen && !invOpen() && !document.body.classList.contains('m-open') && !(window.phGuide && window.phGuide.isOpen())) tryLock(); }
+function cmTip() { try { const n = +(localStorage.getItem('ph_cmtip') || 0); if (n >= 3 || window.__cmTipShown) return; window.__cmTipShown = 1; localStorage.setItem('ph_cmtip', String(n + 1)); setTimeout(() => { const cs = race && race.mission && race.mission.cs; if (cs && cs.on && cs.banner && !cs.over) cs.banner('TIP: HOLD ALT to use the mouse on buttons - release to aim.  P = menu', 7); }, 4000); } catch (e) { /* noop */ } }
+document.addEventListener('pointerlockerror', () => { if (!IS_TOUCH && race && !race.over && !race.menuOpen && !cursorMode) { const h = $('click-hint'); if (h) h.classList.add('show'); } });   // the browser refused the relock (it wants a click): say so
 const invOpen = () => { const cs = race && race.mission && race.mission.cs; return !!(cs && ((cs.inv && cs.inv.isOpen()) || (cs.followPanel && cs.followPanel.style.display !== 'none'))); };   /* v864: the FOLLOW list (parachute) frees the mouse like the bag does */
 document.addEventListener('inv-closed', () => { if (!IS_TOUCH) tryLock(); });
 let dragging = false;
-canvas.addEventListener('mousedown', (e) => { dragging = true; if (race && !race.over) {
+canvas.addEventListener('mousedown', (e) => { dragging = true; if (cursorMode) cursorModeOff(false); if (race && !race.over) {
   if (race.meta.city && !race.hunt && document.pointerLockElement === canvas && !race.menuOpen) { if (e.button === 0) { race.fireHeld = true; race.punch(); } else if (e.button === 2) { if (race.weapon === 'sniper' && race.aiming) { race.aimHold(false); race._rcSkip = true; } else { race.aimHold(true); race._rcT = performance.now(); race._rcSkip = false; } } return; }   // laptop: LEFT click fires (or punches), hold RIGHT click to aim
   if (e.button === 0 && race.hunt && document.pointerLockElement === canvas && !race.menuOpen) race.fireHeld = true; else if (e.button === 0 && race.multi && document.pointerLockElement === canvas && !race.menuOpen) race.swing(); else tryLock(); } });
 window.addEventListener('mouseup', (e) => { dragging = false; if (race) { if (e.button === 2) { if (race.weapon === 'sniper' && race.aiming && !race._rcSkip && performance.now() - (race._rcT || 0) < 350) { /* v298: a quick right click leaves the scope ON (click again to lower it); holding it still works as hold-to-aim */ } else race.aimHold(false); race._rcSkip = false; } else race.fireHeld = false; } });
@@ -3379,6 +3388,7 @@ $('click-hint').addEventListener('click', tryLock);
 for (const ev of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(ev, (e) => { if (!(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) e.preventDefault(); });   // v237: no copy / look-up / search popup on long press (iPhone)
 window.addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter') { if (app.screen === 'profile') $('b-profile-next').click(); else if (app.screen === 'mp') $('b-join').click(); } return; }
+  if (e.code === 'AltLeft' || e.code === 'AltRight') { if (!IS_TOUCH && race && race.jang && !race.over) { e.preventDefault(); if (!e.repeat && !race.menuOpen) { if (cursorMode) cursorModeOff(true); else { cursorModeOn(); cmDownAt = e.timeStamp; } } return; } }   /* v872 */
   if (race && !race.over) { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault(); }
   if (e.repeat) return;
   keys.add(e.code);
@@ -3405,8 +3415,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && race && !race.menuOpen) race.honkOn();
   if (e.code === 'Escape' || e.code === 'KeyP') { if (race && !race.over) (race.menuOpen ? closePause() : openPause()); }
 });
-window.addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyT' && voice && voice.held && !window.phMicTap()) { voice.setHeld(false); voiceUI(); } if (e.code === 'KeyH') A.hornStop(); });
-window.addEventListener('blur', () => { keys.clear(); dragging = false; });
+window.addEventListener('keyup', (e) => { if ((e.code === 'AltLeft' || e.code === 'AltRight') && race && race.jang) { e.preventDefault(); if (cursorMode && e.timeStamp - cmDownAt >= 350) cursorModeOff(true); return; }   /* v872: ALT held = free mouse, released = aim again (a quick tap keeps it free) */
+  keys.delete(e.code); if (e.code === 'KeyT' && voice && voice.held && !window.phMicTap()) { voice.setHeld(false); voiceUI(); } if (e.code === 'KeyH') A.hornStop(); });
+window.addEventListener('blur', () => { keys.clear(); dragging = false; cursorModeOff(false); });
 window.addEventListener('resize', resize);
 // v480: phones sometimes report the OLD screen size when they fire 'resize' (rotation, address bar, keyboard) - the picture then stayed stretched. Re-check the real size a few times a second and after a rotation.
 try { setInterval(() => { if (stage && (resize.w !== window.innerWidth || resize.h !== window.innerHeight)) resize(); }, 400); addEventListener('orientationchange', () => { setTimeout(resize, 250); setTimeout(resize, 900); }); if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(resize, 60)); } catch (e) { /* old browser */ }
@@ -3466,7 +3477,7 @@ function openPause() {
   race.menuOpen = true;
   const live = race.multi || !!(race.jangTeam && race.jangTeam.shared && race.jangTeam.net);   /* v692: a team match with real teammates never pauses (the Esc menu used to freeze your bleed-out clock and your position for the others) */
   if (!live && !race.paused) { race.paused = true; race.pauseAt = performance.now(); }
-  exitLock(); keys.clear(); setSprintLock(false); touch.x = touch.y = 0; touch.jump = false; touch.sl = touch.sr = touch.gas = touch.brk = touch.hb = 0; touch.bs = 0;
+  cursorModeOff(false); exitLock(); keys.clear(); setSprintLock(false); touch.x = touch.y = 0; touch.jump = false; touch.sl = touch.sr = touch.gas = touch.brk = touch.hb = 0; touch.bs = 0;
   $('p-title').textContent = live ? 'Menu' : 'Paused';
   $('p-info').textContent = (race.jang ? 'JANG \u2022 ' + (GOJRA ? 'GOJRA MAP' : 'DEFAULT MAP') : race.meta.name) + (live ? '  \u2022  the match goes on!' : '');   /* v831: a Jang match is no 'Punjabi GTA' level */
   syncGfx();
