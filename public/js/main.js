@@ -3365,7 +3365,7 @@ document.addEventListener('pointerlockchange', () => {
   $('click-hint').classList.toggle('show', !(window.phGuide && window.phGuide.isOpen()) && !!race && !race.over && !race.menuOpen && !race.bigMapOpen && !invOpen() && !locked && !document.body.classList.contains('m-open'));
 });
 let hadLock = false;
-const invOpen = () => { const cs = race && race.mission && race.mission.cs; return !!(cs && cs.inv && cs.inv.isOpen()); };
+const invOpen = () => { const cs = race && race.mission && race.mission.cs; return !!(cs && ((cs.inv && cs.inv.isOpen()) || (cs.followPanel && cs.followPanel.style.display !== 'none'))); };   /* v864: the FOLLOW list (parachute) frees the mouse like the bag does */
 document.addEventListener('inv-closed', () => { if (!IS_TOUCH) tryLock(); });
 let dragging = false;
 canvas.addEventListener('mousedown', (e) => { dragging = true; if (race && !race.over) {
@@ -3491,7 +3491,7 @@ $('p-settings').onclick = () => { A.sfx.click(); $('pause').classList.add('hidde
 $('p-credits').onclick = () => { A.sfx.click(); $('credits-pg').classList.remove('hidden'); };   /* v591: credits have their own button + page */
 $('credits-back').onclick = () => { A.sfx.click(); $('credits-pg').classList.add('hidden'); };
 // ---- v236 button layout: drag + size any on-screen button in Settings, then DONE locks it (saved on this phone, as a fraction of the screen so it survives a rotation)
-const LAY_IDS = ['a-punch', 'a-aim', 'a-jump', 'a-crouch', 'a-prone', 'a-reload', 'a-gl', 'a-fmode', 'a-weapon', 'a-leanl', 'a-leanr', 'c-bag', 'c-jetbtn', 'vc', 'c-dive', 'c-pullup', 'joy', 'scope-zoom'];   /* v272: the MOVE pad (joystick) can be moved and resized too */
+const LAY_IDS = ['a-punch', 'a-aim', 'a-jump', 'a-crouch', 'a-prone', 'a-reload', 'a-gl', 'a-fmode', 'a-weapon', 'a-leanl', 'a-leanr', 'c-bag', 'c-jetbtn', 'vc', 'c-dive', 'c-pullup', 'c-follow', 'joy', 'scope-zoom'];   /* v272: the MOVE pad (joystick) can be moved and resized too */
 let LAY = {}; try { LAY = JSON.parse(localStorage.getItem('ph_layout') || '{}') || {}; } catch (e) { LAY = {}; }
 // v593 (v663: new numbers) DEFAULT PHONE LAYOUT (Jang, Android + iPhone): centre (fraction of the screen width / height) and diameter (fraction of the screen height) of every movable button, taken from the layout Haris built on his phone. Works out the shift + scale from wherever the CSS puts the button on THIS phone, so it fits every screen; anything he moves himself (saved LAY entry) wins; RESET returns to this layout.
 const LAY_DEF = { 'a-punch': [0.8325, 0.6815, 0.2933], 'a-aim': [0.9419, 0.6897, 0.1306], 'a-jump': [0.9367, 0.5185, 0.1427], 'a-crouch': [0.8273, 0.9123, 0.1316], 'a-prone': [0.9244, 0.8795, 0.1316], 'a-reload': [0.7173, 0.6774, 0.1255], 'a-gl': [0.715, 0.80, 0.11], 'a-fmode': [0.8334, 0.4364, 0.1146], 'a-leanl': [0.0789, 0.5990, 0.1000], 'a-leanr': [0.2126, 0.6118, 0.1048], 'c-bag': [0.2455, 0.8805, 0.1228], joy: [0.1461, 0.8120, 0.3282] };   /* v663: re-taken from Haris's new phone screenshot (iPhone, 2532x1170) */

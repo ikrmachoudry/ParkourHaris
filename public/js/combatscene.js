@@ -179,7 +179,7 @@ export class CombatScene {
     if (this.train) this.startTrain(); else if (this.spectator) this.startSpectate(); else this.startDrop();
   }
   /* v716 SPECTATOR (a late joiner to a running team-up match, or a player whose team is out and who came back from the lobby): the same scene with no body in the match. Nothing is sent about me (no position, no stats), I am dead for ever and the camera rides on any player (NEXT = the next one). */
-  startSpectate() { this.spectator = true; this.specAll = true; this._snapSent = true; this.dropping = false; this.drop = null; this.hp = 0; this.deadT = 1e9; this.down = false; this.spec = { id: null }; const b = this.R.me.body; b.stun = 9; this.R.toast && this.R.toast('SPECTATING - you cannot play in this match', 5); setTimeout(() => { try { if (this.spec && this.spectator) this.specShow(); } catch (e) { /* noop */ } }, 600); }
+  startSpectate() { this.spectator = true; this.followEnd(false); this.specAll = true; this._snapSent = true; this.dropping = false; this.drop = null; this.hp = 0; this.deadT = 1e9; this.down = false; this.spec = { id: null }; const b = this.R.me.body; b.stun = 9; this.R.toast && this.R.toast('SPECTATING - you cannot play in this match', 5); setTimeout(() => { try { if (this.spec && this.spectator) this.specShow(); } catch (e) { /* noop */ } }, 600); }
   // ---------------------------------------------------------------- v442 TRAINING ROOM (level 1). v688: it is a small closed HALL now (trainhall.js), not a spot on the island: the island is hidden. A table of guns along one wall, a table of every other item along the other, and round target signs on the far wall. A text bar at the bottom says what the item near you is and how to use it.
   startTrain() {
     const R = this.R, b = R.me.body, L = layout(), sim = this.sim; this.time = 1e7; this.lives = 99; sim.noRespawn = true;
@@ -322,6 +322,7 @@ export class CombatScene {
     const d = this.drop; if (!d) { this.dropping = false; return; }
     if (this.gate) { dt = 0; if (inp) inp.jumpPressed = false; this.jumpReq = false; }   // v296: held while loading
     const R = this.R, g = R.me.model && R.me.model.group; d.t += dt;
+    this.followStep(dt, inp, b, d);   /* v864: FOLLOW a teammate through the drop */
     if (this.plane && this.planeProps) for (const pv of this.planeProps) { pv.rotation.z += dt * 38; pv.visible = d.ph !== 'plane'; }   // v211: the propeller blades are not drawn while you stand inside the cabin
     if (d.ph === 'plane') {
       this.placeDrop(d.t); if (g) g.visible = true; const w = this.plane && this.plane.children[0]; if (w && w.userData.scan) { w.userData.scan.visible = false; w.userData.cabin.visible = true; }
@@ -340,7 +341,7 @@ export class CombatScene {
       const dist = d.v * d.t, atDoor = d.stand && d.lu < -8.0 && rampOpen >= 1;
       { const jb = document.getElementById('a-jump'); if (jb) jb.classList.toggle('ready', !!atDoor); } if (this.jumpReq) { inp.jumpPressed = true; this.jumpReq = false; } if (this.jumpBtn) { this.jumpBtn.style.display = 'flex'; this.jumpBtn.style.borderColor = atDoor ? '#6dff8a' : '#fffd'; this.jumpBtn.style.background = atDoor ? 'rgba(30,140,60,.75)' : 'rgba(20,24,20,.62)'; }
       if (inp.jumpPressed && dist > 40 && !atDoor) { d.hint = (d.hint || 0) + 1; R.toast && R.toast(d.stand ? 'Go to the back door and dive' : 'Walk to the back door, then DIVE', 2.5); }
-      if ((inp.jumpPressed && dist > 40 && atDoor) || dist > d.L - 20) {   // out of the plane
+      if (((inp.jumpPressed || this.fJump) && dist > 40 && atDoor) || dist > d.L - 20) {   // out of the plane
         d.ph = 'fall'; this.dropPose = 1; if (this.doorEl) this.doorEl.style.display = 'none'; { const jb = document.getElementById('a-jump'); if (jb) jb.classList.remove('ready'); } if (this.jumpBtn) this.jumpBtn.style.display = 'none'; if (w && w.userData.scan) { w.userData.scan.visible = true; w.userData.cabin.visible = false; } b.y += 0.6; d.vx = d.hd[0] * d.v * 0.7; d.vz = d.hd[1] * d.v * 0.7; b.vy = 0; R.camInit = false; }
       return;
     }
@@ -348,7 +349,7 @@ export class CombatScene {
     if (d.tw) { this.stepGlide(dt, inp, b); return; }
     const gy = cmbH(b.x - CMB.x, b.z - CMB.z), h = b.y - gy;
     if (d.ph === 'fall' && (inp.jumpPressed && d.t > (d.mt || 1.2) || h < (d.oh || 110))) { const sp0 = Math.hypot(d.vx, d.vz); d.ph = 'chute'; d.ch = 0; d.tw = true; d.air = true; d.gh = sp0 > 3 ? Math.atan2(d.vx, d.vz) : b.yaw; d.sp = Math.max(9, Math.min(20, sp0)); d.bank = 0; this.R.toast && this.R.toast(this.R.isTouch ? 'PARAFOIL OPEN - steer with the stick, DIVE = faster, PULL UP = brakes' : 'PARAFOIL OPEN - steer with A / D, Shift = DIVE (faster), C = brakes', 3.5); this.stepGlide(dt, inp, b); return; }   // v630: the parafoil (a ram-air wing) opens by hand or automatically at 110 m: from here on the same flight as the tower paraglider (air-tuned)
-    this.diveUI(d.ph === 'fall' || d.ph === 'chute'); const dv = (this.diveHold.dive || inp.sprint ? 1 : 0) - (this.diveHold.up ? 1 : 0); d.dvv = dv; d.tilt = (d.tilt || 0) + ((d.ph === 'fall' ? (dv > 0 ? 1.05 : dv < 0 ? 0 : 0.2) : 0) - (d.tilt || 0)) * Math.min(1, dt * 5);   /* v630: Shift OR sprint = DIVE */   // v234: PUBG-style: DIVE (Shift) = head down, faster; PULL UP (C) = flare, slower and floating
+    this.diveUI(d.ph === 'fall' || d.ph === 'chute'); const dv = this.fdv !== undefined ? this.fdv : (this.diveHold.dive || inp.sprint ? 1 : 0) - (this.diveHold.up ? 1 : 0); d.dvv = dv; d.tilt = (d.tilt || 0) + ((d.ph === 'fall' ? (dv > 0 ? 1.05 : dv < 0 ? 0 : 0.2) : 0) - (d.tilt || 0)) * Math.min(1, dt * 5);   /* v630: Shift OR sprint = DIVE */   // v234: PUBG-style: DIVE (Shift) = head down, faster; PULL UP (C) = flare, slower and floating
     const free = d.ph === 'fall'; const maxH = (free ? 26 : 12) * (dv > 0 ? (free ? 1.45 : 1.8) : dv < 0 ? 0.55 : 1), ml = Math.hypot(inp.mx, inp.mz);
     const tx = inp.mx * maxH, tz = inp.mz * maxH, k = Math.min(1, dt * (free ? 1.6 : 1.1)); d.vx += (tx - d.vx) * k; d.vz += (tz - d.vz) * k;
     const vyT = free ? (dv > 0 ? -78 : dv < 0 ? -34 : -52) : (dv > 0 ? -15 : dv < 0 ? -3.6 : -6.5); b.vy += (vyT - b.vy) * Math.min(1, dt * (free ? 1.1 : 1.7)); if (free && dv >= 0) b.vy -= 9 * dt * (b.vy > -40 ? 1 : 0);
@@ -390,7 +391,7 @@ export class CombatScene {
   }
   /* v257: the TOWER PARAGLIDER (a ram-air wing): it opens at once, flies forward all the time, the stick turns it, DIVE = speed bar (fast, steep), PULL UP = brakes (slow, shallow). Trim 13 m/s forward at 2 m/s down = glide ratio 6.5: a 43 m tower reaches ~280 m */
   stepGlide(dt, inp, b) {
-    const d = this.drop, Lm = layout(), dv = (this.diveHold && (this.diveHold.dive || inp.sprint) ? 1 : 0) - (this.diveHold && this.diveHold.up ? 1 : 0), ml = Math.hypot(inp.mx, inp.mz);
+    const d = this.drop, Lm = layout(), dv = this.fdv !== undefined ? this.fdv : (this.diveHold && (this.diveHold.dive || inp.sprint) ? 1 : 0) - (this.diveHold && this.diveHold.up ? 1 : 0), ml = Math.hypot(inp.mx, inp.mz);
     this.diveUI(true); d.dvv = dv; d.tilt = (d.tilt || 0) * (1 - Math.min(1, dt * 5));
     let turn = 0; if (ml > 0.15) { let df = Math.atan2(inp.mx, inp.mz) - d.gh; df = Math.atan2(Math.sin(df), Math.cos(df)); turn = Math.max(-1, Math.min(1, df * 1.6)); d.gh += turn * 1.25 * dt; }
     d.bank += (turn - d.bank) * Math.min(1, dt * 3);
@@ -437,6 +438,76 @@ export class CombatScene {
     const hm = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: 0.8 }); for (const sx of [-1, 1]) { const sb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.3), hm); sb.position.set(sx * 0.21, 1.4, 0); g.add(sb); }
     return g;
   }
+  /* ---------------------------------------------------------------- v864 FOLLOW A TEAMMATE THROUGH THE DROP
+     A FOLLOW button (phone: round button beside DIVE / PULL UP, laptop: the same button or key F) opens a list of your living teammates. Pick one and the game steers you after him: in the plane you jump when he has jumped, in free fall you fly to him and match his height (dive / pull up), the wing opens when his opens, under the wing you steer to him and pick DIVE / normal / BRAKES so that you arrive over him and land next to him. Stop with the button (STOP FOLLOWING) - he dying, going down or leaving stops it too. */
+  followList() { const T = this.R.jangTeam || this.soloT; if (!T) return []; const now = performance.now(), l = []; for (const [id, g] of this.mates) { if (id === T.myId || (g.tm !== T.tm && id !== -777) || g.dd || g.al === 0 || g.ph === 7 || !g.at || now - g.at > 6000) continue; l.push({ id, nm: g.nm || 'TEAMMATE', g }); } return l.sort((p, q) => p.nm < q.nm ? -1 : 1); }
+  followTarget() { if (this.follow === null || this.follow === undefined) return null; const g = this.mates.get(this.follow); const now = performance.now(); if (!g || g.dd || g.al === 0 || g.ph === 7 || !g.at || now - g.at > 8000) return null; return g; }
+  followStep(dt, inp, b, d) {
+    this.fdv = undefined; this.fJump = false; this.followUI(true);
+    if (this.follow !== null && this.follow !== undefined) {
+      const g = this.followTarget();
+      if (!g) { const nm = (this.mates.get(this.follow) || {}).nm || 'TEAMMATE'; this.follow = null; this.banner(nm + ' IS GONE OR DOWN - FOLLOW OFF', 3); this.followUI(true); return; }
+      this.fTgtAir = g.ph >= 2;
+      if (d.ph === 'plane') { if (this.fTgtAir) { this.fJump = true; if (!this._fHint || performance.now() - this._fHint > 4000) { this._fHint = performance.now(); if (!(d.stand && d.lu < -8.0)) this.banner((g.nm || 'TEAMMATE') + ' HAS JUMPED - GO TO THE BACK DOOR, YOU JUMP AT ONCE', 3); } } }
+      else if (d.ph === 'fall' || d.tw) {
+        const dx = g.tx - b.x, dz = g.tz - b.z, D = Math.hypot(dx, dz), gy = cmbH(b.x - CMB.x, b.z - CMB.z), h = Math.max(1, b.y - gy), landed = g.ph >= 4, hd = b.y - g.ty;
+        const sc = d.tw ? 1 : Math.min(1, D / 25); if (D > 0.8) { inp.mx = dx / D * sc; inp.mz = dz / D * sc; } else { inp.mx = inp.mz = 0; }
+        if (d.ph === 'fall') {   // free fall: fly to him and keep his height; open the wing when his is open (or he is down already)
+          this.fdv = landed ? (D < 150 ? 1 : 0) : hd > 8 ? 1 : hd < -8 ? -1 : 0;
+          if ((g.ph === 3 || landed) && d.t > (d.mt || 1.2)) inp.jumpPressed = true;
+        } else {   // under the wing: pick the glide that brings me over him
+          const need = D / h;
+          if (landed || D > 25) this.fdv = need > 2.8 ? -1 : need < 1.5 ? 1 : 0; else this.fdv = hd > 6 ? 1 : hd < -6 ? -1 : 0;
+        }
+        this._fD = D;
+      }
+    }
+    const e = this.followEl; if (e) { const g = this.followTarget(); const t = g ? 'FOLLOWING ' + String(g.nm || 'TEAMMATE').toUpperCase() + (this._fD !== undefined && d.ph !== 'plane' ? '  -  ' + Math.round(this._fD) + ' m' : '') : ''; if (e.textContent !== t) e.textContent = t; e.style.display = t ? 'block' : 'none'; }
+    if (this.followPanel && this.followPanel.style.display !== 'none') { const nw = performance.now(); if (nw - (this._fPan || 0) > 600) this.followRender(); }
+  }
+  followEnd(landed) {
+    const g = landed ? this.followTarget() : null; if (g && this.drop) { const b = this.R.me.body, D = Math.hypot(g.tx - b.x, g.tz - b.z); if (D < 400) this.banner('LANDED ' + Math.round(D) + ' m FROM ' + String(g.nm || 'TEAMMATE').toUpperCase(), 3.5); }
+    this.follow = null; this.fdv = undefined; this.fJump = false; this._fD = undefined; this.followUI(false); this.followPick(false);
+  }
+  followPick(open) {
+    const p = this.followPanel; if (!open) { if (p && p.style.display !== 'none') { p.style.display = 'none'; if (!this.R.isTouch) { try { document.dispatchEvent(new Event('inv-closed')); } catch (e) { /* noop */ } } } return; }
+    if (!this.dropping) return; const l = this.followList();
+    if (!l.length && (this.follow === null || this.follow === undefined)) { this.banner('NO TEAMMATE TO FOLLOW (they must be alive and in the match)', 3); return; }
+    if (!this.R.isTouch) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* noop */ } }
+    this.followRender(true);
+  }
+  followRender(show) {
+    let p = this.followPanel; if (!p) { p = document.createElement('div'); p.id = 'c-follow-panel'; p.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;min-width:min(300px,86vw);max-width:92vw;max-height:80vh;overflow:auto;padding:12px;border-radius:14px;background:rgba(10,14,20,.94);border:2px solid #6dff8a;color:#fff;font:800 14px system-ui,sans-serif;display:none';
+      p.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); const bt = ev.target.closest('button[data-f]'); if (!bt) return; ev.preventDefault(); const f = bt.dataset.f; if (f === 'x') { this.followPick(false); return; } if (f === 'stop') { this.follow = null; this.fdv = undefined; this._fD = undefined; this.followPick(false); this.banner('FOLLOW OFF - you steer yourself', 2.5); this.followUI(true); return; } this.followSet(f); });
+      document.body.appendChild(p); this.followPanel = p; }
+    if (show) p.style.display = 'block'; if (p.style.display === 'none') return; this._fPan = performance.now(); const b = this.R.me.body;
+    const l = this.followList(), row = (q) => { const g = q.g, D = Math.round(Math.hypot((g.tx || 0) - b.x, (g.tz || 0) - b.z)), st = g.ph <= 1 ? 'in the plane' : g.ph === 2 ? 'free fall' : g.ph === 3 ? 'parachute' : 'landed'; return '<button data-f="' + q.id + '" style="display:flex;justify-content:space-between;gap:14px;width:100%;margin:5px 0;padding:11px 12px;border-radius:10px;border:2px solid ' + (this.follow === q.id ? '#6dff8a' : '#fff6') + ';background:' + (this.follow === q.id ? 'rgba(30,140,60,.6)' : 'rgba(255,255,255,.08)') + ';color:#fff;font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:manipulation"><span>' + (l.indexOf(q) < 9 && !this.R.isTouch ? '<i style="font-style:normal;background:#ffd23f;color:#111;border-radius:4px;padding:0 6px;margin-right:8px">' + (l.indexOf(q) + 1) + '</i>' : '') + String(q.nm).toUpperCase().replace(/[<>&]/g, '') + '</span><span style="opacity:.8;font-weight:700">' + st + (g.ph <= 1 ? '' : '  ' + D + ' m') + '</span></button>'; };
+    p.innerHTML = '<div style="text-align:center;margin-bottom:6px;letter-spacing:.06em">FOLLOW WHO?</div>' + (l.length ? l.map(row).join('') : '<div style="opacity:.8;padding:8px">nobody to follow right now</div>') + (this.follow !== null && this.follow !== undefined ? '<button data-f="stop" style="width:100%;margin:8px 0 2px;padding:11px;border-radius:10px;border:2px solid #ff6b6b;background:rgba(160,30,30,.6);color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer">STOP FOLLOWING</button>' : '') + '<button data-f="x" style="width:100%;margin-top:6px;padding:9px;border-radius:10px;border:2px solid #fff6;background:transparent;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer">CLOSE' + (this.R.isTouch ? '' : '  (F / Esc)') + '</button>';
+  }
+  followSet(id) {
+    const l = this.followList(), q = l.find((x) => String(x.id) === String(id)); if (!q) { this.followPick(false); return; }
+    this.follow = q.id; this._fD = undefined; this.followPick(false); this.followUI(true);
+    const g = q.g; this.banner('FOLLOWING ' + String(q.nm).toUpperCase() + (this.drop && this.drop.ph === 'plane' ? ' - you jump as soon as he does and fly to him' : ' - the game steers you to him; you land together'), 4);
+  }
+  followUI(on) {
+    if (!this.followBtn) {
+      const touch = !!this.R.isTouch, e = document.createElement('button'); e.id = 'c-follow';
+      const kc = touch ? '' : '<i style="font-style:normal;font:800 10px system-ui,sans-serif;background:#ffd23f;color:#111;border-radius:4px;padding:0 5px;margin-top:2px">F</i>';
+      e.innerHTML = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13C4 6 10 3 16 3s12 3 13 10c-2-2-4-2-6-1-2-2-5-2-7-2s-5 0-7 2c-2-1-4-1-6 1z" fill="#fff"/><path d="M4 14 15 26M12 13l3 13M20 13l-3 13M28 14 17 26"/><circle cx="16" cy="28" r="1.8" fill="#fff"/></svg><b>FOLLOW</b>' + kc;
+      e.style.cssText = 'position:fixed;right:calc(27vw + 96px);bottom:calc(16vh + 44px);z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:78px;height:78px;border-radius:50%;border:3px solid #6dff8a;background:rgba(20,70,35,.78);color:#fff;font:800 11px system-ui,sans-serif;touch-action:none;cursor:pointer';
+      e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (this.followPanel && this.followPanel.style.display !== 'none') this.followPick(false); else this.followPick(true); }); e.addEventListener('contextmenu', (ev) => ev.preventDefault());
+      document.body.appendChild(e); this.followBtn = e;
+      const lb = document.createElement('div'); lb.style.cssText = 'position:fixed;left:50%;top:max(116px,calc(env(safe-area-inset-top) + 110px));transform:translateX(-50%);z-index:31;pointer-events:none;font:800 13px/1.2 system-ui,sans-serif;color:#b9ffc9;background:rgba(0,0,0,.5);border:1px solid #6dff8a;border-radius:10px;padding:4px 12px;text-shadow:0 1px 2px #000;white-space:nowrap;display:none'; document.body.appendChild(lb); this.followEl = lb;
+      addEventListener('keydown', (ev) => { if (!this.dropping || !this.drop || ev.repeat) return; const open = this.followPanel && this.followPanel.style.display !== 'none';
+        if (open && ev.code === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); this.followPick(false); return; }
+        if (open && /^Digit[1-9]$/.test(ev.code)) { ev.preventDefault(); ev.stopImmediatePropagation(); const q = this.followList()[+ev.code.slice(5) - 1]; if (q) this.followSet(q.id); return; }
+        if (ev.code === 'KeyF') { ev.preventDefault(); ev.stopImmediatePropagation(); if (open) this.followPick(false); else if (this.followBtn && this.followBtn.style.display !== 'none') this.followPick(true); } }, true);
+      if (window.phApplyLayout) setTimeout(window.phApplyLayout, 0);
+    }
+    const some = !!on && this.dropping && this.followList().length > 0, act = this.follow !== null && this.follow !== undefined, sh = (some || (on && act)) ? 'flex' : 'none';
+    if (this.followBtn.style.display !== sh) this.followBtn.style.display = sh; this.followBtn.style.background = act ? 'rgba(30,140,60,.92)' : 'rgba(20,70,35,.78)';
+    if (!on && this.followEl) this.followEl.style.display = 'none';
+  }
   diveUI(on) {
     if (!this.diveHold) { this.diveHold = { dive: false, up: false };
       const mk = (id, txt, svg, bot, key) => { const e = document.createElement('button'); e.id = id; const kc = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? '' : '<i style="font-style:normal;font:800 10px system-ui,sans-serif;background:#ffd23f;color:#111;border-radius:4px;padding:0 5px;margin-top:2px">' + (key === 'dive' ? 'SHIFT' : 'C') + '</i>'; e.innerHTML = svg + '<b>' + txt + '</b>' + kc;   /* v311: laptop players see which key does it (not shown on phones) */ e.style.cssText = 'position:fixed;right:27vw;bottom:' + bot + ';z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:78px;height:78px;border-radius:50%;border:3px solid #fffd;background:rgba(20,24,20,.62);color:#fff;font:800 11px system-ui,sans-serif;touch-action:none;cursor:pointer';
@@ -462,7 +533,7 @@ export class CombatScene {
       /* see-through canopy: when the camera is above the wing (the PUBG look-down view) the wing fades so the soldier and the ground stay visible */
       const cam = this.R.camera.position, hz = Math.hypot(cam.x - b.x, cam.z - b.z), above = cam.y > b.y + 3.2 && hz < 9, mat = o.userData.wingMat; if (mat) { const to = above ? 0.5 : 1; d.wo = (d.wo === undefined ? 1 : d.wo) + (to - (d.wo === undefined ? 1 : d.wo)) * Math.min(1, dt * 6); const tr = d.wo < 0.99; if (mat.transparent !== tr) { mat.transparent = tr; mat.needsUpdate = true; } mat.opacity = d.wo; mat.depthWrite = !tr; } }
   }
-  endDrop(landed) { if (landed && this.practice && !this._pracPlaced && this.sim && !this.shared) this.placePracticeBots(); if (landed && window.phGuide && !this.train && this.practice) window.phGuide.maybeStart(this);   /* v443: the animated guide only from the HOW TO PLAY button, never in a normal solo / team match */ this.diveHint = false; if (window.phVoiceUI) window.phVoiceUI(); if (this.glideEl) this.glideEl.style.display = 'none'; if (this.diveBtn) { this.diveBtn.style.display = this.upBtn.style.display = 'none'; this.diveHold.dive = this.diveHold.up = false; } if (this.doorEl) this.doorEl.style.display = 'none'; { const jb = document.getElementById('a-jump'); if (jb) jb.classList.remove('ready'); } if (this.jumpBtn) this.jumpBtn.style.display = "none"; this.hasChute = !!this.ownChute; if (this.glider) this.glider.visible = false; if (this.plane && !landed) this.plane.visible = false; { const d0 = this.drop; if (landed && d0 && d0.v > 0 && this.plane && this.plane.visible) this._pf = { hd: d0.hd, v: d0.v, t: d0.t }; } this.dropping = false; this.dropPose = 0; const g = this.R.me && this.R.me.model && this.R.me.model.group; if (g) g.visible = true; this.drop = null; if (landed) { this.R.camInit = false; this.askSupply(); if (landed) setTimeout(() => this.squadToast(), 8000); } }
+  endDrop(landed) { this.followEnd(landed); if (landed && this.practice && !this._pracPlaced && this.sim && !this.shared) this.placePracticeBots(); if (landed && window.phGuide && !this.train && this.practice) window.phGuide.maybeStart(this);   /* v443: the animated guide only from the HOW TO PLAY button, never in a normal solo / team match */ this.diveHint = false; if (window.phVoiceUI) window.phVoiceUI(); if (this.glideEl) this.glideEl.style.display = 'none'; if (this.diveBtn) { this.diveBtn.style.display = this.upBtn.style.display = 'none'; this.diveHold.dive = this.diveHold.up = false; } if (this.doorEl) this.doorEl.style.display = 'none'; { const jb = document.getElementById('a-jump'); if (jb) jb.classList.remove('ready'); } if (this.jumpBtn) this.jumpBtn.style.display = "none"; this.hasChute = !!this.ownChute; if (this.glider) this.glider.visible = false; if (this.plane && !landed) this.plane.visible = false; { const d0 = this.drop; if (landed && d0 && d0.v > 0 && this.plane && this.plane.visible) this._pf = { hd: d0.hd, v: d0.v, t: d0.t }; } this.dropping = false; this.dropPose = 0; const g = this.R.me && this.R.me.model && this.R.me.model.group; if (g) g.visible = true; this.drop = null; if (landed) { this.R.camInit = false; this.askSupply(); if (landed) setTimeout(() => this.squadToast(), 8000); } }
   /* v828 EMPTY-AREA SUPPLY DROP: 2 s after the landing, a player with no gun in his hands asks the sim for a care package (the sim / server only gives one if no weapon lies within 50 m) */
   banner(txt, secs) { try { if (window.jangMsg) { window.jangMsg(txt, secs); return; } let e = this._bnEl; if (!e) { e = this._bnEl = document.createElement('div'); e.style.cssText = 'position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 58px));transform:translateX(-50%);z-index:60;pointer-events:none;max-width:min(560px,92vw);padding:8px 14px;border-radius:10px;background:rgba(8,12,16,.86);border:2px solid #2fd35c;color:#fff;font:800 clamp(11px,1.9vh,14px)/1.25 system-ui,sans-serif;letter-spacing:.04em;text-align:center;text-shadow:0 1px 0 #000;transition:opacity .4s;opacity:0;display:none'; document.body.appendChild(e); } e.textContent = txt; e.style.display = 'block'; void e.offsetWidth; e.style.opacity = '1'; clearTimeout(this._bnT); this._bnT = setTimeout(() => { e.style.opacity = '0'; setTimeout(() => { if (e.style.opacity === '0') e.style.display = 'none'; }, 450); }, (secs || 5) * 1000); } catch (err) { /* noop */ } }   /* v834: a message that really shows in Jang (R.toast does nothing there: the Jang race uses the city level meta) */
   squadToast() { try { const n = this.sim && this.sim.bots ? this.sim.bots.filter((q) => q.sq && q.alive).length : 0; if (n) this.banner('AI SQUAD: ' + n + ' SCIENCE-DAAN ' + (n > 1 ? 'BOTS ARE' : 'BOT IS') + ' ON THE MAP - THEY HUNT YOU AND THE BOTS', 6); } catch (e) { /* noop */ } }   /* v834: you know the squad is in the match */
