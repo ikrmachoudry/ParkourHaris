@@ -1365,10 +1365,19 @@ export class CombatSim {
     return hitsSolid(this.L, x1, z1, R, h1 + 0.5);
   }
   /* v858: the squad vehicle is blocked by its WHOLE body (nose, middle and tail), not only by one circle at its middle: a bike (2.1 m long) / jeep (3.8 m) used to drive its front wheel or its tail into walls, trees and props ('the bike clips') because only the centre point was tested */
-  vBlockedB(x0, z0, x1, z1, yaw, k) {
+  vBlockedB(x0, z0, x1, z1, yaw, k, self) {
     const sy = Math.sin(yaw), cy = Math.cos(yaw), P = k === 'bike' ? VB_BIKE : VB_JEEP;
     for (let i = 0; i < P.length; i++) { const d = P[i][0], r = P[i][1]; if (this.vBlocked(x0 + sy * d, z0 + cy * d, x1 + sy * d, z1 + cy * d, r)) return true; }
+    if (self !== undefined) { const s1 = this.vSep(x1, z1, yaw, k, self); if (s1 < 0 && s1 < this.vSep(x0, z0, yaw, k, self) - 0.001) return true; }   /* v869: another jeep / bike (squad or map vehicle) is SOLID: never drive INTO it (a vehicle that already overlaps may still drive out) */
     return false;
+  }
+  /* v869: the gap (metres, negative = overlapping) between a squad vehicle body at (x, z, yaw) and every OTHER vehicle: the other squad jeeps / bikes and the map vehicles the scene feeds in (sim.extCars, sim coordinates); each body is a row of circles along its length */
+  vSep(x, z, yaw, k, self) {
+    let m = 1e9; const sy = Math.sin(yaw), cy = Math.cos(yaw), P = k === 'bike' ? VB_BIKE : VB_JEEP;
+    const one = (ox, oz, oyaw, rows) => { if ((ox - x) ** 2 + (oz - z) ** 2 > 100) return; const osy = Math.sin(oyaw), ocy = Math.cos(oyaw); for (let i = 0; i < P.length; i++) { const px = x + sy * P[i][0], pz = z + cy * P[i][0]; for (let j = 0; j < rows.length; j++) { const qx = ox + osy * rows[j][0], qz = oz + ocy * rows[j][0], g = Math.hypot(px - qx, pz - qz) - P[i][1] - rows[j][1]; if (g < m) m = g; } } };
+    for (const o of this.sv || []) { if (o === self || o.id === (self && self.id)) continue; one(o.x, o.z, o.yaw, o.k === 'bike' ? VB_BIKE : VB_JEEP); }
+    for (const o of this.extCars || []) { const hw = Math.max(0.3, o.hw * 0.92), e = Math.max(0, o.hl - hw); one(o.x, o.z, o.yaw, e > 0.2 ? [[-e, hw], [0, hw], [e, hw]] : [[0, hw]]); }
+    return m;
   }
   sqSeatPos(v, i) { const o = v.k === 'jeep' ? SQ_JEEP_SEAT[i] || SQ_JEEP_SEAT[0] : SQ_BIKE_SEAT[i] || SQ_BIKE_SEAT[0], sy = Math.sin(v.yaw), cy = Math.cos(v.yaw); return { x: v.x + sy * o[0] + cy * o[1], z: v.z + cy * o[0] - sy * o[1] }; }
   sqDismount(v, why) {
@@ -1392,19 +1401,19 @@ export class CombatSim {
           const want = Math.atan2(aim.x - v.x, aim.z - v.z), fr = (a, d) => { for (let q = 1.6; q <= d + 0.01; q += 1.6) if (this.vBlocked(v.x, v.z, v.x + Math.sin(a) * q, v.z + Math.cos(a) * q, R)) return false; return true; };   /* plan with a fat margin (R), move with the real body (RM) */
           if (v.rt > 0) {   /* backing out of a corner: reverse with the nose swinging round */
             v.rt -= dt; v.sp += Math.max(-14 * dt, Math.min(14 * dt, -5 - v.sp)); v.yaw += (v.rs || 1) * 1.2 * dt;
-            const bx = v.x + Math.sin(v.yaw) * v.sp * dt, bz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlockedB(v.x, v.z, bx, bz, v.yaw, v.k)) { v.x = bx; v.z = bz; } else v.sp = 0;
+            const bx = v.x + Math.sin(v.yaw) * v.sp * dt, bz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlockedB(v.x, v.z, bx, bz, v.yaw, v.k, v)) { v.x = bx; v.z = bz; } else v.sp = 0;
           } else {
             const LA = bike ? 11 : 13; let best = want; if (!fr(want, LA)) { best = null; const sg = v.sd || (v.sd = this.R() < 0.5 ? 1 : -1); v.sdT = this.t + 2; for (const da of [0.45, 0.9, 1.4, 2.0, 2.8]) { if (fr(want + sg * da, LA)) { best = want + sg * da; break; } if (fr(want - sg * da, LA)) { best = want - sg * da; break; } } if (best === null) best = want + sg * 1.8; } else if (v.sdT && this.t > v.sdT) v.sd = 0;
             let da = best - v.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); const tr = (bike ? 2.6 : 2.0) / (1 + Math.abs(v.sp) * 0.05); v.yaw += Math.max(-tr * dt, Math.min(tr * dt, da));
             const tv = VM * (Math.abs(da) > 1.1 ? 0.3 : Math.abs(da) > 0.5 ? 0.65 : 1); v.sp += Math.max(-14 * dt, Math.min(7 * dt, tv - v.sp));
             const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt;
-            if (this.vBlockedB(v.x, v.z, nx, nz, v.yaw, v.k)) { v.sp = 0; v.stuck += dt; if (v.stuck > 0.7 && !(v.rt > 0)) { v.rt = 1.4; v.rs = this.R() < 0.5 ? -1 : 1; v.stuck += 0.35; } } else { v.x = nx; v.z = nz; v.stuck = Math.max(0, v.stuck - dt * 0.8); }
+            if (this.vBlockedB(v.x, v.z, nx, nz, v.yaw, v.k, v)) { v.sp = 0; v.stuck += dt; if (v.stuck > 0.7 && !(v.rt > 0)) { v.rt = 1.4; v.rs = this.R() < 0.5 ? -1 : 1; v.stuck += 0.35; } } else { v.x = nx; v.z = nz; v.stuck = Math.max(0, v.stuck - dt * 0.8); }
           }
           v.y = cmbH(v.x, v.z);
           if (v.sp > 5 && v.ramT <= 0) for (const p of PL) { if (!p || !p.alive) continue; if (Math.hypot(p.x - v.x, p.z - v.z) < (bike ? 1.5 : 2.3) && !(p.y !== undefined && Math.abs(p.y - v.y) > 2.5)) { v.ramT = 1; this.events.push({ k: 'vram', x: p.x, z: p.z, tp: p.id, dmg: Math.round(Math.min(90, (v.sp - 3) * 6)), vk: v.k }); } }
         }
       } else {
-        v.sp = Math.max(0, v.sp - 12 * dt); if (v.sp > 0.2) { const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlockedB(v.x, v.z, nx, nz, v.yaw, v.k)) { v.x = nx; v.z = nz; v.y = cmbH(v.x, v.z); } else v.sp = 0; }
+        v.sp = Math.max(0, v.sp - 12 * dt); if (v.sp > 0.2) { const nx = v.x + Math.sin(v.yaw) * v.sp * dt, nz = v.z + Math.cos(v.yaw) * v.sp * dt; if (!this.vBlockedB(v.x, v.z, nx, nz, v.yaw, v.k, v)) { v.x = nx; v.z = nz; v.y = cmbH(v.x, v.z); } else v.sp = 0; }
         if (this.t >= v.noBoard && (!tp || td > 140)) { const mem = (this.sqs || []).filter((b) => b.alive && (b.sqg | 0) === v.g && !b.vid); if (mem.length && mem.length <= v.seats.length && mem.every((b) => Math.hypot(b.x - v.x, b.z - v.z) < 14 && b.y == null && !b.cl)) { mem.forEach((b, i) => { v.seats[i] = b; b.vid = v.id; b.seat = i; b.vHp = b.hp; b.path = null; }); v.stuck = 0; v.pgD = undefined; } }
       }
       v.seats.forEach((b, i) => { if (!b) return; const q = this.sqSeatPos(v, i); b.x = q.x; b.z = q.z; b.y = null; b.yaw = v.yaw; b.speed = 0; b.walk = false; b.stn = 0; b.seen = false; b.thr = 0; });
