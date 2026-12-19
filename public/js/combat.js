@@ -1139,7 +1139,7 @@ const silByPos = (x, z) => { const h = posH(x, z, 0x2b6e1a53) % 100; return h < 
 /* v713 LOOT TIERS BY AREA (Gojra with the village only): the two risky places, the town in the MIDDLE and the VILLAGE (north-west corner), hold better loot (about 7 in 10 ordinary items become a strong one, armor leans to Lv2 / Lv3) and more bots start there. Everything is picked from positions (no random number is drawn), so the rest of the map is unchanged. */
 export const HOT = (GOJRA && VILLAGE_ON) ? [{ x: 0, z: 0, r: 95 }, { x: -286, z: -263, r: 85 }] : [];
 export const hotAt = (x, z) => { for (const h of HOT) if ((x - h.x) * (x - h.x) + (z - h.z) * (z - h.z) < h.r * h.r) return true; return false; };
-const HOT_UP = ['m4', 'ak49', 'sniper', 'vest', 'helmet', 'helmet', 'vest', 'sscope', 'sc4', 'extm', 'comp', 'grip', 'stock', 'ak', 'smg', 'm4'];
+const HOT_UP = ['m4', 'ak49', 'sniper', 'vest', 'helmet', 'helmet', 'vest', 'sscope', 'sc4', 'sc2', 'extm', 'comp', 'grip', 'stock', 'ak', 'smg', 'm4'];
 const HOT_COMMON = new Set(['am9', 'am762', 'am556', 'am12', 'am300', 'ammo', 'med', 'pills', 'drink', 'inject', 'grenade', 'smoke', 'shield', 'pistol', 'revolver']);
 export const LOOT_COUNT = 220, LOOT_RESPAWN = 22;   /* v629: twice the items (was 110) and every building gets some: see seedLoot() */
 const LOOT_FAR = { vest: 45, helmet: 45, sniper: 70, ak49: 45, sscope: 35, scope: 35, molotov: 35 };   /* v629: the same RARE item is never closer than this (m) to another one of its kind; everything else keeps at least 12 m from its own kind */
@@ -1227,6 +1227,7 @@ export class CombatSim {
     if (hh(0x3d7e6b19) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'grip' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'grip'; }   /* v712: VERTICAL GRIP (position hash) */
     if (hh(0x62a9d4f3) % 100 < 7) { let close = false; for (const o of near) if (o.alive && o.k === 'stock' && Math.hypot(o.x - s.x, o.z - s.z) < 40) { close = true; break; } if (!close) return 'stock'; }   /* v712: TACTICAL STOCK (position hash) */
     if (hh(0x1b58c7a1) % 100 < 5) { let close = false; for (const o of near) if (o.alive && o.k === 'sc4' && Math.hypot(o.x - s.x, o.z - s.z) < 55) { close = true; break; } if (!close) return 'sc4'; }   /* v712: 4X SCOPE (rarer, 55 m apart) */
+    if (hh(0x3a91f6c5) % 100 < 6) { let close = false; for (const o of near) if (o.alive && o.k === 'sc2' && Math.hypot(o.x - s.x, o.z - s.z) < 50) { close = true; break; } if (!close) return 'sc2'; }   /* v866: 2X SCOPE (a little more common than the 4x, 50 m apart) */
     if (HOT.length && hotAt(s.x, s.z) && HOT_COMMON.has(k) && hh(0x4e1f09d3) % 100 < 70) return HOT_UP[hh(0x2d6a91c7) % HOT_UP.length];   /* v713: a strong item in the risky places */
     return k;
   }
@@ -1275,6 +1276,17 @@ export class CombatSim {
   // v251: put an item on the ground anywhere (a dead bot's gold box, an airdrop): it vanishes after `life` seconds (0 = stays)
   /* v727 FLARE GUN (PUBG): a flare fired inside the blue circle calls a plane with a care package to that spot. At most 2 per match (the whole match, every player together), never two on top of each other. Returns { ok, why }. */
   /* v828 EMPTY-AREA SUPPLY DROP (Dr. Ikrma): a player who comes down from the plane with NO gun, on ground where no weapon lies within 50 m (an open field that later becomes the last circle), gets a care package right next to him: a rifle, 2 boxes of its ammo, 2 medkits, a grenade. At most 2 per player per match; the client asks after landing (combatscene.js), the server decides. Returns 1 if a package was dropped. */
+  /* v866 CARE PACKAGES (plane drops and flare crates) always hold a SNIPER (Kar98 + its telescope + .300 ammo) AND a rifle (rotating M4 / AK / AK-49) with its ammo, plus a 4X and a 2X rifle scope and medicine / throwables; the flare crate is richer (silencers, vest, helmet). Items lie in rings round the landing spot. */
+  crateKit(n, rich) {
+    const rifle = ['m4', 'ak', 'ak49'][(n | 0) % 3], ar = AMMO_OF[rifle], ks = ['sniper', 'sscope', 'am300', 'am300', rifle, ar, ar, 'sc4', 'sc2', 'med', 'med', 'inject', 'grenade'];
+    if (rich) ks.push('sils', 'silr', 'vest', 'helmet', 'pills', 'smoke', 'ammo'); else ks.push('vest', 'smoke');
+    return ks;
+  }
+  crate(x, z, ks, life) {
+    const sizes = [7, 10, 12], rs = [1.5, 3.0, 4.5]; let ring = 0, idx = 0;
+    ks.forEach((k) => { if (idx >= sizes[ring] && ring < 2) { ring++; idx = 0; } const a = idx * (6.2832 / sizes[ring]) + ring * 0.45, ox = Math.cos(a) * rs[ring], oz = Math.sin(a) * rs[ring], ok = !hitsSolid(this.L, x + ox, z + oz, 0.2); idx++;
+      this.addLootAt(k, x + (ok ? ox : 0), z + (ok ? oz : 0), { gold: 2, life, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 120 } : k === 'ak49' ? { mag: 40, res: 160 } : k === 'sniper' ? { mag: 5, res: 30 } : 0 }); });
+  }
   landSupply(x, z, by = 0) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !this.L) return 0;
     const S = this._sup || (this._sup = {}); if ((S[by] | 0) >= 2) return 0;
@@ -1512,16 +1524,14 @@ export class CombatSim {
     if (this.Z && this.airN < this.Z.AD.length) {   // v251: the airdrop: the plane appears, later the crate lands and its loot lies there for everybody
       const n = this.airN, q = this.Z.AD[n];
       if (!this.airSent && this.t >= q.t0) { this.airSent = true; const pt = airPoint(this.Z, n); this.events.push({ k: 'airplane', n, x: pt.x, z: pt.z, hd: pt.hd }); }
-      if (this.airSent && this.t >= airLand(q)) { const pt = airPoint(this.Z, n); this.airSent = false; this.airN++; const gun = ['m4', 'ak', 'sniper', 'ak49'][n % 4], ks = [gun, gun === 'sniper' ? 'sscope' : AMMO_OF[gun], AMMO_OF[gun], 'ammo', 'med', 'med', 'inject', 'grenade'];
-        ks.forEach((k, i) => { const a = i * 0.785, ox = Math.cos(a) * 1.5, oz = Math.sin(a) * 1.5, ok = !hitsSolid(this.L, pt.x + ox, pt.z + oz, 0.2); this.addLootAt(k, pt.x + (ok ? ox : 0), pt.z + (ok ? oz : 0), { gold: 2, life: 400, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 90 } : k === 'ak49' ? { mag: 40, res: 120 } : k === 'sniper' ? { mag: 5, res: 20 } : 0 }); });
+      if (this.airSent && this.t >= airLand(q)) { const pt = airPoint(this.Z, n); this.airSent = false; this.airN++; this.crate(pt.x, pt.z, this.crateKit(n, false), 400);
         this.events.push({ k: 'airland', n, x: pt.x, z: pt.z }); }
     }
     if (this.flares && this.flares.length) for (let i = this.flares.length - 1; i >= 0; i--) {   /* v727 FLARE GUN: a flare calls its own plane (n 100, 101): the plane comes 4 s after the shot, crosses the spot and the crate lands about 31 s after the shot; richer than the map's airdrops */
       const f = this.flares[i];
       if (!f.sent && this.t >= f.t0) { f.sent = true; this.events.push({ k: 'airplane', n: f.n, x: f.x, z: f.z, hd: f.hd, fl: 1 }); }
       if (f.sent && this.t >= f.t0 + AIR.back / AIR.v + AIR.alt / AIR.fall) {
-        this.flares.splice(i, 1); const gun = ['sniper', 'm4', 'ak49', 'ak'][f.n % 4], am = AMMO_OF[gun], sil = gun === 'sniper' ? 'sils' : 'silr', ks = [gun, gun === 'sniper' ? 'sscope' : 'sc4', am, am, sil, 'vest', 'helmet', 'med', 'med', 'inject', 'pills', 'grenade', 'smoke', 'ammo'];
-        ks.forEach((k, j) => { const ring = j < 7 ? 0 : 1, m = ring ? 7 : 7, a = (ring ? j - 7 : j) * (6.2832 / m) + ring * 0.45, r = ring ? 2.9 : 1.4, ox = Math.cos(a) * r, oz = Math.sin(a) * r, ok = !hitsSolid(this.L, f.x + ox, f.z + oz, 0.2); this.addLootAt(k, f.x + (ok ? ox : 0), f.z + (ok ? oz : 0), { gold: 2, life: 420, am: k === 'm4' || k === 'ak' ? { mag: 30, res: 120 } : k === 'ak49' ? { mag: 40, res: 160 } : k === 'sniper' ? { mag: 5, res: 30 } : 0 }); });
+        this.flares.splice(i, 1); this.crate(f.x, f.z, this.crateKit(f.n, true), 420);
         this.events.push({ k: 'airland', n: f.n, x: f.x, z: f.z });
       }
     }

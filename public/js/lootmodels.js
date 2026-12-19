@@ -175,3 +175,10 @@ export function drinkModel(icon) {
   g.scale.setScalar(icon ? 7 : 3.2); if (icon) { g.position.y = -0.45; g.rotation.set(0.12, -0.5, 0.18); }
   return g;
 }
+
+/* v866: 2X SCOPE: the same ACOG-style body as the 4x, a little shorter, with an ORANGE identification ring */
+export function sc2Model(icon) {
+  const g = sc4Model(icon);
+  g.traverse((o) => { if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === 'ff3b3b') { o.material = o.material.clone(); o.material.color.set('#ffa11f'); } });
+  g.scale.multiplyScalar(0.82); return g;
+}
