@@ -752,9 +752,9 @@ class Race {
     st.vlift = Math.max(lift, (st.vlift || 0) - dt * 1.5); st.vlift = Math.min(st.vlift, 1.2); m.position.y += st.vlift;
   }
   squadVehMesh(id) { try { const mesh = buildCarMesh(id, IS_TOUCH); if (id === 33) addJangJeepPhoto(mesh); mesh.rotation.order = 'YXZ'; this.scene.add(mesh); const bh = bodyHalf(mesh), st = newCar(id, 0, 0, 0); if (bh) { st.hl = Math.max(st.hl || 0, bh.hl - 0.03); st.hw = Math.max(st.hw || 0, bh.hw - 0.03); } st.driver = -1; st.heavy = true; return { mesh, st }; } catch (e) { return null; } }   // v859: the squad vehicle has a real solid size and is solid for the vehicle YOU drive; v854: a squad jeep / bike drawn by the combat scene
-  squadVehNear(b) {   // v859: an EMPTY squad jeep / bike close to me (nobody sits on it; solo and solo+AI matches only, online matches are run by the server)
-    const cs = this.mission && this.mission.cs; if (!this.jang || !cs || cs.shared || !cs.sim || !cs.sim.sv || !cs.sim.sqTake || b.stun > 0 || b.swim > 0.3) return null;
-    let best = null, bd = 4.6; for (const v of cs.sim.sv) { if (v.seats.some(Boolean)) continue; const d = Math.hypot(CMB.x + v.x - b.x, CMB.z + v.z - b.z); if (d < bd && Math.abs(b.y - v.y) < 3.5) { bd = d; best = v; } } return best; }
+  squadVehNear(b) {   // v859: an EMPTY squad jeep / bike close to me (nobody sits on it; solo, solo+AI and online team matches: online the server is told with csvt)
+    const cs = this.mission && this.mission.cs; if (!this.jang || !cs || !cs.sim || !cs.sim.sv || !cs.sim.sqTake || b.stun > 0 || b.swim > 0.3) return null;
+    let best = null, bd = 4.6; for (const v of cs.sim.sv) { if (v.seats ? v.seats.some(Boolean) : v.occ) continue; const d = Math.hypot(CMB.x + v.x - b.x, CMB.z + v.z - b.z); if (d < bd && Math.abs(b.y - v.y) < 3.5) { bd = d; best = v; } } return best; }
   squadVehPick(b) { const v = this.squadVehNear(b); if (!v) return null; const o = this.mission.cs.svm && this.mission.cs.svm.get(v.id); return { k: v.k, mesh: o && o.mesh, st: o && o.st ? o.st : { x: CMB.x + v.x, y: v.y, z: CMB.z + v.z } }; }   // v860: what the RIDE sign needs (kind, mesh, position) - the sim's own vehicle object is left untouched
   takeSquadVeh(b) {   // v859: climb onto an empty squad vehicle: it becomes a normal vehicle of mine (same model, same top speed as the map ones)
     const v = this.squadVehNear(b); if (!v) return null; const cs = this.mission.cs, t = cs.sim.sqTake(v.id); if (!t) return null;

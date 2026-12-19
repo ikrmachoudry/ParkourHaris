@@ -15,7 +15,7 @@ parentPort.on('message', (m) => {
       case 'squad': host.addSquad(m.n, m.sd, m.ally); break;
       case 'dd': host.dropDroid(m.tm); break;
       case 'tick': host.tick(m.dt, m.pl); post({ c: 'bots', a: host.sim.bots.map((b) => (b.alive ? 1 : 0) | (b.droid ? 2 : 0)) }); break;
-      case 'call': if (typeof host[m.f] === 'function' && ['shoot', 'melee', 'ram', 'blast', 'take', 'drop', 'smoke', 'shield', 'fire', 'drev', 'flare', 'fdrv', 'sup'].includes(m.f)) host[m.f](m.p, m.m); break;
+      case 'call': if (typeof host[m.f] === 'function' && ['shoot', 'melee', 'ram', 'blast', 'take', 'drop', 'smoke', 'shield', 'fire', 'drev', 'flare', 'fdrv', 'sup', 'svt'].includes(m.f)) host[m.f](m.p, m.m); break;
       default: break;
     }
   } catch (e) { console.error('gojra combat worker', e); }

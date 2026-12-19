@@ -13,6 +13,7 @@ export class RemoteHost {
   addDroid(tm) { this.post({ c: 'droid', tm }); }
   addSquad(n, sd, ally) { this.post({ c: 'squad', n, sd, ally: !!ally }); }   // v829
   sup(p, m) { this.call('sup', p, m); }   // v829: (v828 forgot the worker path: a Gojra room had no sup())
+  svt(p, m) { this.call('svt', p, m); }   // v863: online squad bike / jeep taken
   dropDroid(tm) { this.post({ c: 'dd', tm }); }
   tick(dt, players) { this.post({ c: 'tick', dt, pl: players }); }
   call(f, p, m) { this.post({ c: 'call', f, p: { id: p.id, jx: p.jx, jz: p.jz, jtm: p.jtm, jal: p.jal, jdn: p.jdn }, m }); }

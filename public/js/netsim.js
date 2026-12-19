@@ -22,9 +22,11 @@ export class NetSim extends CombatSim {
   /* v854 SQUAD VEHICLES from the server: [id, 0 jeep / 1 bike, x, z, yaw, y, speed]; they glide to the last snapshot */
   applySv(arr, snap) {
     if (!arr) { if (this.sv && this.sv.length && snap) this.sv = []; return; } const old = new Map((this.sv || []).map((v) => [v.id, v])), out = [];
-    for (const q of arr) { let v = old.get(q[0]); if (!v) { v = { id: q[0], k: q[1] ? 'bike' : 'jeep', x: q[2], z: q[3], yaw: q[4], y: q[5], sp: q[6] }; } v.tx = q[2]; v.tz = q[3]; v.tyaw = q[4]; v.ty = q[5]; v.sp = q[6]; if (snap || Math.hypot(q[2] - v.x, q[3] - v.z) > 12) { v.x = q[2]; v.z = q[3]; v.yaw = q[4]; v.y = q[5]; } out.push(v); }
+    for (const q of arr) { let v = old.get(q[0]); if (!v) { v = { id: q[0], k: q[1] ? 'bike' : 'jeep', x: q[2], z: q[3], yaw: q[4], y: q[5], sp: q[6] }; } v.tx = q[2]; v.tz = q[3]; v.tyaw = q[4]; v.ty = q[5]; v.sp = q[6]; v.occ = q[7] | 0; if (snap || Math.hypot(q[2] - v.x, q[3] - v.z) > 12) { v.x = q[2]; v.z = q[3]; v.yaw = q[4]; v.y = q[5]; } out.push(v); }
     this.sv = out;
   }
+  /* v863: climb onto an EMPTY squad vehicle in an online match: it goes out of my list at once and the server is told to take it out of the world for everybody */
+  sqTake(id) { const i = (this.sv || []).findIndex((v) => v.id === id); if (i < 0) return null; const v = this.sv[i]; if (v.occ) return null; this.sv.splice(i, 1); try { this.net.send({ t: 'csvt', sid: this.sid, id }); } catch (e) { /* noop */ } return { k: v.k, x: v.x, z: v.z, y: v.y, yaw: v.yaw }; }
   /* v696 the village animals: the server runs them (fires, bullets, wandering); here they only glide to the last snapshot */
   applyAnimals(arr, snap) {
     if (!arr) return; this.aTgt = this.aTgt || [];

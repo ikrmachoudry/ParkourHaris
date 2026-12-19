@@ -1431,6 +1431,7 @@ export class CombatScene {
   dropY(it, b) { if (b.y > cmbH(it.x, it.z) + 0.35) it.y = b.y; }   // v301: an item dropped on a floor / roof / stairs lies THERE for everybody (the server and the other phones used to put it on the ground under the building)
   dropGun(w, silent) {
     const R = this.R, cb = R.wallet && R.wallet.cb, b = R.me.body; if (!cb || !cb.owned[w]) return false;
+    R.fireHeld = false; if (R.nadeT > 0 && !R.nadeRel && R.nadeAbort) R.nadeAbort();   /* v863: dropping never starts or continues a throw */
     const am = { mag: cb.mag[w] | 0, res: cb.ammo[w] | 0 }, dp = this.dropSpot(b, !silent), x = dp.x, z = dp.z;
     const it = this.sim.dropLoot(w, x, z); this.dropY(it, b); it.am = am; cb.owned[w] = false; delete cb.mag[w]; delete cb.ammo[w];
     if (R.weapon === w) { const left = this.guns()[0]; R.equip(left || (cb.owned.bat ? 'bat' : 'fist')); }
@@ -1439,6 +1440,7 @@ export class CombatScene {
   }
   dropItem(k) {   // v281: drop ONE of anything from the backpack (heals, smoke, grenade, scopes, armour) on the ground in front of you: a teammate (or you) can pick it up again
     const R = this.R, cb = R.wallet && R.wallet.cb, b = R.me.body; if (!cb || !this.sim || this.dropping || this.down) return false;
+    R.fireHeld = false; if (R.nadeT > 0 && !R.nadeRel && R.nadeAbort) R.nadeAbort();   /* v863 */
     const n = k === 'grenade' ? cb.nades | 0 : (cb.inv && cb.inv[k]) | 0; if (n <= 0) return false; const wlv = k === 'vest' ? cb.vestLv : k === 'helmet' ? cb.helmLv : 0;
     if (k === 'grenade') { cb.nades = n - 1; if (R.weapon === 'grenade' && cb.nades <= 0) R.equip(this.guns()[0] || 'fist'); } else { cb.inv[k] = n - 1; if (k === 'vest' && cb.inv.vest <= 0) cb.vestHp = 0; if (k === 'helmet' && cb.inv.helmet <= 0) cb.helmHp = 0; if (k === 'scope' && cb.inv.scope <= 0 && R.telescope) { try { R.telescope = false; } catch (e) { /* noop */ } } }
     const dp = this.dropSpot(b), it = this.sim.dropLoot(k, dp.x, dp.z); this.dropY(it, b); it.ud = 1; if (wlv) it.lv = wlv; if ((k === 'vest' || k === 'helmet') && cb.inv[k] <= 0 && this.armorNext(k)) R.toast && R.toast('DROPPED ' + (LOOT_NAME[k] || k.toUpperCase()) + ' ' + ARMOR[wlv || 1].n + '  -  your spare ' + ARMOR[(k === 'vest' ? cb.vestLv : cb.helmLv)].n + ' is on', 3);
@@ -1518,7 +1520,7 @@ export class CombatScene {
     if (k === 'gas') return this.placeGas();
     if (k === 'flare') return this.fireFlare();
     if (k === 'oil') { if (!this.oil || !this.oil.startPour()) return false; cb.inv.oil = Math.max(0, (cb.inv.oil | 0) - 1); A.sfx.click && A.sfx.click(); R.syncAct && R.syncAct(); this.updateHud && this.updateHud(); if (this.inv) { this.inv.render(); this.inv.toggle(false); } return true; }
-    if (k === 'smoke' || k === 'molotov' || k === 'shield') { R.nadeKind = k; const ok = R.throwNade(); if (!ok) R.nadeKind = null; else if (this.inv) this.inv.toggle(false); return ok; }
+    if (k === 'smoke' || k === 'molotov' || k === 'shield') { const ok = this.cycleThrow(k, true); if (ok && this.inv) this.inv.toggle(false); return ok; }   /* v863: a TAP on a throwable in the bag only takes it in the HAND (FIRE throws it): it used to THROW at once, so tapping a smoke / molotov / shield to drop it threw it */
     const U = USE[k]; if (!U) return false; if (this.using) { this.using = null; R.toast && R.toast('CANCELLED'); return false; }
     if (this.hp >= MY_DMG) { R.toast && R.toast('HEALTH IS FULL'); return false; }
     this.using = { k, t: 0, dur: U.dur, given: 0 }; R.aiming = false; R.fireHeld = false;   /* v414: no shooting / ammo use while healing */ if (this.inv) this.inv.toggle(false); return true;
