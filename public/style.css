@@ -363,7 +363,7 @@ body.city-mode #t-jump, body.city-mode #t-dive { display: none !important; }
 body.driving.city-mode #car-hp { display: none !important; }
 #car-hp i { display: block; height: 100%; width: 100%; background: #4ade80; transition: width .25s, background .25s; }
 
-#minimap { display: none; position: absolute; left: max(12px, env(safe-area-inset-left), 2vw); top: max(10px, env(safe-area-inset-top), 2vh); width: clamp(88px, 19vmin, 142px); height: clamp(88px, 19vmin, 142px); border-radius: 8px; opacity: .68; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 2px 10px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; z-index: 18; }
+#minimap { display: none; position: absolute; left: max(12px, env(safe-area-inset-left), 2vw); top: max(10px, env(safe-area-inset-top), 2vh); width: clamp(112px, 24vmin, 180px); height: clamp(112px, 24vmin, 180px); border-radius: 8px; opacity: .68; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 2px 10px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; z-index: 18; }
 body.in-race.city-mode #minimap { display: block; }
 
 /* ---- title menu: one row of buttons at the bottom so the four characters on the stage are never hidden behind them ---- */
@@ -800,7 +800,7 @@ body.touch #b-auto { display: none !important; }
 body.touch.in-race.city-mode #b-gm, body.touch.in-race.city-mode #b-full { width: 34px; height: 34px; }
 body.touch.in-race.city-mode #b-gm { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
 body.touch.in-race.city-mode #b-full { display: none; }
-body.touch.in-race.city-mode #minimap { width: clamp(78px, 17vmin, 112px); height: clamp(78px, 17vmin, 112px); opacity: .92; }
+body.touch.in-race.city-mode #minimap { width: clamp(98px, 22vmin, 142px); height: clamp(98px, 22vmin, 142px); opacity: .92; }
 body.touch #joy { width: 128px; height: 128px; margin: -64px 0 0 -64px; background: rgba(110,110,110,.28); }
 body.touch #joy-knob { width: 50px; height: 50px; background: rgba(255,255,255,.4); }
 body.touch.in-race.city-mode:not(.driving) #joy:not(.on) { left: calc(max(18px, 3vw) + 64px); top: calc(100vh - 12vh - 64px); }
@@ -1216,8 +1216,8 @@ body.jang-mode #kb-hint { display: none !important; }
 body.touch.in-race.driving #joy.locked { display: none !important; }
 
 /* ---- v215 team voice chat: mic + speaker under the minimap (same place on phone and laptop), teammate list with a green ring while they talk */
-#vc { display: none; position: fixed; z-index: 45; pointer-events: auto; left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(88px, 19vmin, 142px) + 10px); top: max(10px, env(safe-area-inset-top), 2vh); font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-body.touch #vc { left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(78px, 17vmin, 112px) + 10px); }
+#vc { display: none; position: fixed; z-index: 45; pointer-events: auto; left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(112px, 24vmin, 180px) + 10px); top: max(10px, env(safe-area-inset-top), 2vh); font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+body.touch #vc { left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(98px, 22vmin, 142px) + 10px); }
 body.vc-on.in-race.city-mode #vc { display: block; }
 body.vc-on.in-lobby #vc, body.in-lobby #vc.lob { display: block; left: max(14px, env(safe-area-inset-left)); top: 64px; z-index: 60; }   /* v284: mic + speaker in the main lobby too (the voice channel was already connected there) */
 #vc-btns { display: flex; gap: 8px; }
