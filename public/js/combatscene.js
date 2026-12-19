@@ -237,7 +237,7 @@ export class CombatScene {
     this.down = false; this.reviving = null; this.rvHide(); if (this.reviveBtn) this.reviveBtn.style.display = 'none'; if (this.fdBtn) this.fdBtn.style.display = 'none'; this._fdUntil = 0; this.spec = null; this.specHide();
     if (this.bw) { this.group.remove(this.bw); for (const q of this.bombs) this.group.remove(q.m); this.bw = null; this.bombs = null; } if (this.airs) { for (const a of this.airs) { this.group.remove(a.plane); this.group.remove(a.crate); } A.planeSound(null); this.airs = null; } this._bk = -1; this._bmsg = 0;
     if (this.flFx) { for (const f of this.flFx) { this.group.remove(f.sm); this.group.remove(f.star); this.group.remove(f.halo); for (const q of f.tr) this.group.remove(q); } this.flFx = null; } this.flareHold = 0; this._flPend = 0; this._flT = 0;
-    zoneFx(false); zoneNear(0, 0, false); if (this.zw) { this.group.remove(this.zw); this.zw = null; } if (this.zl) { this.group.remove(this.zl); this.zl = null; } this.Z = null; this.z = null; if (this.R.minimap) { this.R.minimap.zone = null; this.R.minimap.droidPin = null; this.R.minimap.droidDead = null; if (this.dpinSp) this.dpinSp.visible = false; this.R.minimap.bomb = null; this.R.minimap.air = null; }
+    zoneFx(false); zoneNear(0, 0, false); if (this.zw) { this.group.remove(this.zw); this.zw = null; } if (this.zl) { this.group.remove(this.zl); this.zl = null; } this.Z = null; this.z = null; if (this.R.minimap) { this.R.minimap.zone = null; this.R.minimap.droidPin = null; this.R.minimap.droidDead = null; this.R.minimap.steps = []; this._fpT = null; if (this.dpinSp) this.dpinSp.visible = false; this.R.minimap.bomb = null; this.R.minimap.air = null; }
     if (this._dnEl) { this._dnEl.style.display = 'none'; this._dnTx = ''; } if (this.R.minimap) this.R.minimap.downs = [];   /* v589: the red 'TEAMMATE IS DOWN' banner (+ map pin) must go when the match ends / you leave / a new game starts */
     this.endDrop(); this.sim = null; this.on = false; this.group.visible = false; if (this.R.world && this.R.world.group) this.R.world.group.visible = !this.R.jang; this.showHud(false); document.body.classList.remove('jang-fight', 'jang-spec'); this._spB = false; this._fight = null; if (this.slotEl) this.slotEl.style.display = 'none'; if (this.tipEl) { this.tipEl.style.display = 'none'; this._tipOn = false; } A.setCommentary(OPT.punjabi !== false);
   }
@@ -930,7 +930,22 @@ export class CombatScene {
     }
     { const D = this.droidAlive(); if (this.R.minimap) this.R.minimap.droidPin = D ? { x: D.x, z: D.z } : null; }
     this.deadDroidPin(T, c);   /* v866: a dropped PIN where my dead INTELLIDROID lies (world + minimap + big map) */   /* v568: the droid's place on the minimap + big map (also on the parachute) */
+    this.stepMarks(T, c);   /* v867: red footprints on the minimap + big map where a nearby enemy is walking */
     this.enemyMarks(T);
+  }
+  /* v867 RED FOOTPRINTS (PUBG Mobile style): every footstep of an ENEMY (bot, AI squad, other-team player; never my team or my droid) within 20 m leaves one small foot mark on the minimap and the big map, dark red when close and pink when far, fading in 2.5 s.
+     Running / walking on foot only: a crouch-walker shows only within 8 m, a prone player never. The mark is a little off (about 1 m) like PUBG's 'direction' hint, at most 12 marks at once, none while I drop from the plane. */
+  stepMarks(T, c) {
+    const mm = this.R.minimap; if (!mm) return; const now = performance.now(), L = mm.steps || (mm.steps = []);
+    while (L.length && (now - L[0].t > 2500 || L.length > 12)) L.shift();
+    if (this.dropping || !this.sim) return; if (!this._fpT) this._fpT = new Map();
+    const emit = (key, wx, wz, yaw, spd, stn) => {
+      if (stn >= 2 || !(spd > 0.8)) return; const d = Math.hypot(wx - c.x, wz - c.z); if (d > (stn === 1 ? 8 : 20)) return;
+      const nx = (this._fpT.get(key) || 0); if (now < nx) return; this._fpT.set(key, now + (spd > 3.5 ? 330 : 520) * (stn === 1 ? 1.4 : 1));
+      const sd = (this._fpS = (this._fpS || 0) + 1) & 1, jx = (Math.random() - 0.5) * 1.6, jz = (Math.random() - 0.5) * 1.6;
+      L.push({ x: wx + jx, z: wz + jz, yaw, side: sd, t: now }); };
+    for (const b of this.sim.bots) { if (!b.alive || b.placed === false || (b.droid && b.dtm === T.tm)) continue; emit('b' + b.id, CMB.x + b.x, CMB.z + b.z, b.yaw || 0, b.speed || 0, b.stn | 0); }
+    for (const [id, g] of this.mates) { if (g.tm === T.tm || id === -777 || !g.has || g.ph !== 4 || g.dd || g.al === 0 || (g.st | 0) & 4) continue; const gs = g.st | 0; emit('m' + id, g.x, g.z, g.r || 0, g.vv || 0, (gs & 2) ? 2 : (gs & 1) ? 1 : 0); }
   }
   /* v498 ANDROID: on the low graphics tier a bot is a few blurry pixels in the same colours as the ground. Every living enemy 14-160 m away gets a small RED arrow over his head (it is hidden when something is in front of it, so it never shows through a wall); it grows with the distance so it stays about as big on the screen. Only the nearest 12 get one. */
   enemyMarks(T) {
