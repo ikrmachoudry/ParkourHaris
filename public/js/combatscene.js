@@ -1227,17 +1227,17 @@ export class CombatScene {
     o = o || {}; const now = performance.now(), key = a + '|' + b; if (this._kfK === key && now - (this._kfT || 0) < 1200) return; this._kfK = key; this._kfT = now;
     let f = this.kfEl; if (!f || !f.isConnected) { f = this.kfEl = document.createElement('div'); f.id = 'kfeed'; document.body.appendChild(f); }
     const esc = (t) => String(t == null ? '' : t).replace(/[<>&"']/g, ''), e = document.createElement('div'); e.className = 'kfr' + (o.me ? ' me' : '') + (o.dead ? ' dead' : '');
-    e.innerHTML = '<span class="kfk">' + esc(a) + '</span>' + this.kfIcon(w) + (o.hs ? '<i class="kfh" title="Headshot"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2" fill="none" stroke="#ff3b30" stroke-width="1.8"/><path d="M8 0.5v4M8 11.5v4M0.5 8h4M11.5 8h4" stroke="#ff3b30" stroke-width="1.8"/></svg></i>' : '') + '<span class="kfv">' + esc(b) + '</span>';
+    e.innerHTML = '<span class="kfk">' + esc(a) + '</span>' + this.kfIcon(w) + (o.hs ? '<i class="kfh" title="Headshot"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2" fill="none" stroke="#ff3b30" stroke-width="1.8"/><path d="M8 0.5v4M8 11.5v4M0.5 8h4M11.5 8h4" stroke="#ff3b30" stroke-width="1.8"/></svg></i>' : '') + (o.dn ? '<b class="kfd">DOWN</b>' : '') + '<span class="kfv">' + esc(b) + '</span>';   /* v870: a red DOWN tag = knocked down (not dead yet) */
     f.appendChild(e); while (f.children.length > 5) f.firstChild.remove(); setTimeout(() => { e.style.opacity = 0; }, 5200); setTimeout(() => e.remove(), 5800);
   }
   /* a kill that the SERVER relayed (a player died: killed by another player, a bot, the droid, the zone) */
-  onKf(m) { const T = this.R.jangTeam, me = T && T.myId; this.kfeed(String(m.k || '').slice(0, 18), m.w, String(m.v || '').slice(0, 18), { me: m.ki !== undefined && m.ki === me, dead: m.vi === me, hs: !!m.h }); }
+  onKf(m) { const T = this.R.jangTeam, me = T && T.myId; this.kfeed(String(m.k || '').slice(0, 18), m.w, String(m.v || '').slice(0, 18), { me: m.ki !== undefined && m.ki === me, dead: m.vi === me, hs: !!m.h, dn: !!m.dn }); }
   /* I died: tell the room who killed me with what (solo / droid mode: show it here) */
-  kfDeath() {
-    const now = performance.now(); if (!(this.hp <= 0 || this.down || this.deadT > 0) || now - (this._kfDAt || 0) < 2500) return; this._kfDAt = now;
+  kfDeath(dn) {   /* v870: dn = I was only KNOCKED DOWN (a teammate can still revive me): the same feed line with a red DOWN tag, every time it happens */
+    const now = performance.now(), gk = dn ? '_kfNAt' : '_kfDAt'; if (!(this.hp <= 0 || this.down || this.deadT > 0) || now - (this[gk] || 0) < 2500) return; this[gk] = now;
     const T = this.R.jangTeam, lh = this.lastHit, pv = this.lastBy && now - (this.lastByAt || 0) < 9000; let kp = 0, kn = '', w = '';
     if (pv) { kp = this.lastBy; w = this.lastByW || ''; } else if (lh && now - lh.at < 6000) { kn = String(lh.who || ''); w = lh.w || ''; if (/YOUR OWN/.test(kn) && T) kp = T.myId; } else { kn = 'BLUE ZONE'; w = 'zone'; }
-    if (this.shared && T && T.net) T.net.send({ t: 'kf', kp, kn, w: String(w).slice(0, 12) }); else this.kfeed(kn || this.nameOf(kp), w, this.myName(), { dead: true });
+    if (this.shared && T && T.net) T.net.send({ t: 'kf', kp, kn, w: String(w).slice(0, 12), dn: dn ? 1 : 0 }); else this.kfeed(kn || this.nameOf(kp), w, this.myName(), { dead: true, dn: !!dn });
   }
   setBotDiff() { const d = this.practice ? 'easy' : (OPT.diff || 'medium'), T = this.R.jangTeam; if (this.shared) { if (T && T.net) T.net.send({ t: 'cdiff', d, n: botCount(d, !!this.R.isTouch, true) }); } else if (this.sim && this.sim.setDiff) this.sim.setDiff(d); }   // v331: BOT DIFFICULTY (solo: the sim; shared match: the room host's choice goes to the server)
   hitX(kill) {
@@ -1360,6 +1360,7 @@ export class CombatScene {
   goDown() {
     this.ejectCar(); const R = this.R, T = R.jangTeam; this.down = true; this.downT = 40; this.hp = 1; R.me.body.stun = 0; R.fireHeld = false; R.aiming = false; R.prone = true; R.crouch = false; R.weapon = null; R.telescope = false; this.using = null;   /* v396: knocked down = crawl on the knees (move keys only) to a teammate */ A.voice.death(0.6, this.isFem());
     if (this.ov) { this.ov.style.display = 'grid'; } R.toast && R.toast('YOU ARE DOWN - a teammate can revive you', 4);
+    try { this.kfDeath(true); } catch (e) { /* noop */ }   /* v870: the feed says WHO was knocked down and by WHOM, every time */
   }
   getUp(hp) { this.down = false; this.downT = 0; this.hp = hp; this.R.me.body.stun = 0; this.R.prone = false; if (this.ov) this.ov.style.display = 'none'; this.R.toast && this.R.toast('YOU WERE REVIVED', 3); }
   forceDroidRevive() { if (!this.down || this.over || performance.now() < (this._fdUntil || 0)) return; const T = this.R.jangTeam || this.soloT, D = this.droidAlive(); if (!T || !D || !this.sim || !this.sim.forceDroid) return; this._fdUntil = performance.now() + 8000; try { this.sim.forceDroid(T.tm); } catch (e) { console.warn(e); } this.R.toast && this.R.toast('INTELLIDROID ORDERED TO REVIVE YOU', 3); }   /* v780 */
