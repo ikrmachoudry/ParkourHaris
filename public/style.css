@@ -800,7 +800,7 @@ body.touch #b-auto { display: none !important; }
 body.touch.in-race.city-mode #b-gm, body.touch.in-race.city-mode #b-full { width: 34px; height: 34px; }
 body.touch.in-race.city-mode #b-gm { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
 body.touch.in-race.city-mode #b-full { display: none; }
-body.touch.in-race.city-mode #minimap { width: clamp(98px, 22vmin, 142px); height: clamp(98px, 22vmin, 142px); opacity: .92; }
+body.touch.in-race.city-mode #minimap { width: clamp(128px, 33vmin, 176px); height: clamp(128px, 33vmin, 176px); opacity: .92; }
 body.touch #joy { width: 128px; height: 128px; margin: -64px 0 0 -64px; background: rgba(110,110,110,.28); }
 body.touch #joy-knob { width: 50px; height: 50px; background: rgba(255,255,255,.4); }
 body.touch.in-race.city-mode:not(.driving) #joy:not(.on) { left: calc(max(18px, 3vw) + 64px); top: calc(100vh - 12vh - 64px); }
@@ -1217,7 +1217,7 @@ body.touch.in-race.driving #joy.locked { display: none !important; }
 
 /* ---- v215 team voice chat: mic + speaker under the minimap (same place on phone and laptop), teammate list with a green ring while they talk */
 #vc { display: none; position: fixed; z-index: 45; pointer-events: auto; left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(112px, 24vmin, 180px) + 10px); top: max(10px, env(safe-area-inset-top), 2vh); font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-body.touch #vc { left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(98px, 22vmin, 142px) + 10px); }
+body.touch #vc { left: calc(max(12px, var(--sal, env(safe-area-inset-left)), 2vw) + clamp(128px, 33vmin, 176px) + 10px); }
 body.vc-on.in-race.city-mode #vc { display: block; }
 body.vc-on.in-lobby #vc, body.in-lobby #vc.lob { display: block; left: max(14px, env(safe-area-inset-left)); top: 64px; z-index: 60; }   /* v284: mic + speaker in the main lobby too (the voice channel was already connected there) */
 #vc-btns { display: flex; gap: 8px; }
@@ -2355,3 +2355,11 @@ body.touch #hud-ammo .am-n { font-size: 30px; } body.touch #hud-ammo .am-s { fon
 #cursor-tip { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 90; display: none; pointer-events: none; padding: 6px 14px; border-radius: 16px; background: rgba(12, 14, 18, .82); color: #ffd23f; border: 1px solid rgba(255, 210, 63, .7); font: 800 12px/1.2 system-ui, Arial, sans-serif; letter-spacing: .6px; white-space: nowrap; }
 #cursor-tip.show { display: block; }
 body.cursor-mode #c-follow, body.cursor-mode #c-rev, body.cursor-mode #c-fdroid, body.cursor-mode #c-getin, body.cursor-mode #c-spnext, body.cursor-mode .c-btn { box-shadow: 0 0 0 2px rgba(255, 210, 63, .9), 0 0 14px rgba(255, 210, 63, .55); }
+/* v873 PHONE: the black notification boxes were too big and ate the play screen. Smaller text, tighter padding, thinner border, more see-through. (Laptop unchanged.) */
+body.touch #jang-msg { top: calc(max(6px, env(safe-area-inset-top)) + 54px); max-width: min(470px, calc(100vw - 300px)); padding: 3px 10px; border-width: 1px; border-radius: 9px; background: rgba(8, 12, 22, .6); font-size: clamp(11px, 1.4vw + 2px, 14px); letter-spacing: .02em; line-height: 1.15; text-shadow: 0 1px 0 #000; }
+body.touch #jang-msg.long { font-size: clamp(11px, 1.2vw + 2px, 13px); padding: 3px 9px; max-width: min(500px, calc(100vw - 280px)); }
+body.touch #dn-warn { top: 60px !important; font-size: 12px !important; letter-spacing: .3px !important; }
+body.touch #dn-warn div { padding: 2px 9px !important; border-width: 1px !important; border-radius: 8px !important; margin: 2px auto !important; }
+body.touch #kfeed { font-size: clamp(9px, 1.35vh, 11px); gap: 2px; }
+body.touch #kfeed .kfr { padding: 2px 6px; gap: 5px; max-width: min(300px, 46vw); border-right-width: 2px; }
+body.touch #kfeed .kfd { font-size: 8px; padding: 2px 4px; }
