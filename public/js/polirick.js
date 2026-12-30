@@ -35,6 +35,7 @@ export function routePoint(s) {
 }
 
 export class PoliDirector extends ZombieDirector {
+  get hasDroids() { return false; }   // v877: the INTELLIDROID helper is only for the ZOMBIE ATTACK mission
   reset() {
     super.reset();
     this.rick = { x: RICK_START.x, z: RICK_START.z, yaw: RICK_START.yaw, sp: 0, drv: 0, hp: RICK_HP, carhp: 100, at: 0 };

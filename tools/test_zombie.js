@@ -37,11 +37,42 @@ function run(opt) {
 // 5) a hit on a zombie of the wrong id / by a stranger does nothing
 { const D = new ZombieDirector({ getP: () => null }); D.start([1]); ok(!D.hit(1, 99, 50) && !D.hit(2, 1, 50), 'bogus hits ignored'); }
 // 6) the door and garage openings: a zombie walking in through either one is a breach, one walking along the wall is not
-{ for (const g of ['door', 'garage']) { let res = null; const D = new ZombieDirector({ getP: () => null, onEnd: (o, w) => { res = w; } }); D.start([1]); D.T = 6; D.st = 'fight'; D.round = 1; D.left = 0;
+{ for (const g of ['door', 'garage']) { let res = null; const D = new ZombieDirector({ getP: () => null, onEnd: (o, w) => { res = w; } }); D.noDroids = true; D.start([1]); D.T = 6; D.st = 'fight'; D.round = 1; D.left = 0;
     const p = homeW(HOME, HOME_RUN[g], 8); D.zs.push({ id: 1, x: p.x, z: p.z, yaw: Math.PI, hp: 100, vm: 1, door: g, atk: 0, hurt: 0, dead: 0, att: 0 }); D.nextId = 2;
     for (let t = 0; t < 60 && !res; t += 0.05) D.tick(0.05); ok(res === 'breach', 'a zombie walks in through the ' + g); }
-  let res = null; const D = new ZombieDirector({ getP: () => null, onEnd: (o, w) => { res = w; } }); D.start([1]); D.T = 6; D.st = 'fight'; D.round = 1; D.left = 0;
+  let res = null; const D = new ZombieDirector({ getP: () => null, onEnd: (o, w) => { res = w; } }); D.noDroids = true; D.start([1]); D.T = 6; D.st = 'fight'; D.round = 1; D.left = 0;
   const p = homeW(HOME, -9, 3); D.zs.push({ id: 1, x: p.x, z: p.z, yaw: 0, hp: 100, vm: 1, door: 'door', atk: 0, hurt: 0, dead: 0, att: 0 }); D.nextId = 2; D.zs[0].hp = 100;
   // push him straight at the left wall (no player, so he heads for the door: he must go AROUND, not through)
   for (let t = 0; t < 8 && !res; t += 0.05) D.tick(0.05); { const l = homeL(HOME, D.zs[0].x, D.zs[0].z); ok(!res && !(l.x > -6.2 && l.x < 6.2 && l.z < 1.0), 'a zombie never goes through a wall (' + l.x.toFixed(1) + ',' + l.z.toFixed(1) + ')'); } }
+
+// ---- v877 INTELLIDROID (the red helper): follows, shoots, is bitten down, is revived by standing next to it, stays out of the house; the POLI RICKSHAW mission has none
+import { DROID_HP, DROID_REV_S } from '../public/js/zombie.js';
+import { PoliDirector } from '../public/js/polirick.js';
+const mkD = (P, ev, snaps) => new ZombieDirector({ getP: (id) => P[id] || null, onSnap: (m) => { if (snaps) snaps.push(m); for (const e of m.ev) ev.push(e[0]); } });
+{ // follows its owner (30 m away) and gets close
+  const ev = [], snaps = [], P = { 1: { x: homeSpawnPos(0).x, y: 0, z: homeSpawnPos(0).z + 30, a: 0 } }; const D = mkD(P, ev, snaps); D.start([1]);
+  for (let t = 0; t < 20; t += 0.05) D.tick(0.05); const d0 = D.dr[1]; ok(Math.hypot(d0.x - P[1].x, d0.z - P[1].z) < 3.2, 'the droid walks up to its owner (' + Math.hypot(d0.x - P[1].x, d0.z - P[1].z).toFixed(1) + ' m)');
+  const sn = snaps[snaps.length - 1]; ok(Array.isArray(sn.d) && sn.d.length === 1 && sn.d[0][0] === 1 && sn.d[0].length === 7 && sn.d[0][5] === DROID_HP, 'the snapshot carries [owner,x,z,yaw,state,hp,revive%]'); }
+{ // shoots and kills on its own
+  const ev = [], h = homeSpawnPos(0), P = { 1: { x: h.x, y: 0, z: h.z, a: 0 } }; const D = mkD(P, ev); D.start([1]);
+  for (let t = 0; t < 120 && !ev.includes('zdie'); t += 0.05) D.tick(0.05); ok(ev.includes('dshot') && ev.includes('zdie') && D.kills >= 1, 'the droid shoots and kills zombies without the player (kills=' + D.kills + ')'); }
+{ // bitten down by a pack, then revived by a player standing next to it
+  const ev = [], P = { 1: { x: 0, y: 0, z: 0, a: 0 } }; const D = mkD(P, ev); D.start([1]); D.T = 6; D.st = 'fight'; D.round = 3; D.left = 99; D.spT = 1e9; const Dr = D.dr[1]; const p0 = homeW(HOME, 0, 20); Dr.x = p0.x; Dr.z = p0.z;
+  P[1] = { x: Dr.x, y: 0, z: Dr.z - 2.2, a: 0 };   // the owner stands 2.2 m behind it (so it stays put and fights)
+  for (let i = 0; i < 16; i++) { const p = homeW(HOME, (i % 8 - 3.5) * 0.45, 20.9 + Math.floor(i / 8) * 0.3); D.zs.push({ id: D.nextId++, x: p.x, z: p.z, yaw: 0, hp: 100, vm: 1, door: 'door', atk: 0, hurt: 0, dead: 0, att: 0 }); }
+  for (let t = 0; t < 40 && Dr.hp > 0; t += 0.05) { D.tick(0.05); D.hp[1] = 100; D.down[1] = 0; }
+  ok(Dr.hp === 0 && ev.includes('dbite') && ev.includes('ddown'), 'zombies bite the droid down (dbite + ddown events)');
+  D.zs.length = 0; P[1] = { x: Dr.x + 9, y: 0, z: Dr.z, a: 0 }; for (let t = 0; t < 12; t += 0.05) D.tick(0.05); ok(Dr.hp === 0 && Dr.rev === 0 && !ev.includes('drev'), 'a player 9 m away does NOT revive it');
+  P[1] = { x: Dr.x + 1.2, y: 0, z: Dr.z, a: 0 }; let tt = 0; for (; tt < 10 && Dr.hp === 0; tt += 0.05) D.tick(0.05); for (let k = 0; k < 3; k++) D.tick(0.05); ok(Dr.hp > 0 && ev.includes('drev') && tt >= DROID_REV_S - 0.2 && tt <= DROID_REV_S + 0.6, 'standing next to it ' + tt.toFixed(1) + ' s revives it (hp ' + Dr.hp + ')'); }
+{ // an interrupted revive loses progress slowly; a knocked-down player cannot revive
+  const ev = [], P = { 1: { x: 0, y: 0, z: 0, a: 0 } }; const D = mkD(P, ev); D.start([1]); const Dr = D.dr[1]; Dr.hp = 0; P[1] = { x: Dr.x + 1, y: 0, z: Dr.z, a: 0 };
+  for (let t = 0; t < 2; t += 0.05) D.tick(0.05); const r1 = Dr.rev; P[1] = { x: Dr.x + 30, y: 0, z: Dr.z, a: 0 }; for (let t = 0; t < 2; t += 0.05) D.tick(0.05); ok(r1 > 1.5 && Dr.rev < r1 && Dr.rev > 0, 'progress drops slowly when you walk away (' + r1.toFixed(1) + ' -> ' + Dr.rev.toFixed(1) + ')');
+  P[1] = { x: Dr.x + 1, y: 0, z: Dr.z, a: 0 }; Dr.rev = 0; for (let t = 0; t < 3; t += 0.05) { D.down[1] = 5; D.tick(0.05); } ok(Dr.rev === 0 && Dr.hp === 0, 'a knocked-down player cannot revive it'); }
+{ // the owner is inside the house: the droid stops outside the walls
+  const ev = [], inside = homeW(HOME, 0, -3), P = { 1: { x: inside.x, y: 0, z: inside.z, a: 0 } }; const D = mkD(P, ev); D.start([1]); for (let t = 0; t < 40; t += 0.05) D.tick(0.05); const l = homeL(HOME, D.dr[1].x, D.dr[1].z);
+  ok(!(l.x > -6.2 && l.x < 6.2 && l.z > -7.4 && l.z < 1.4), 'the droid never stands inside the house walls (' + l.x.toFixed(1) + ',' + l.z.toFixed(1) + ')'); }
+{ // two players = two droids; a new round heals a living droid but not a downed one; POLI has none
+  const ev = [], P = { 1: homeSpawnPos(0), 2: homeSpawnPos(1) }; const D = mkD(P, ev); D.start([1, 2]); ok(Object.keys(D.dr).length === 2, 'one droid per player');
+  D.dr[1].hp = 40; D.dr[2].hp = 0; D.round = 1; D.newRound(); ok(D.dr[1].hp === 90 && D.dr[2].hp === 0, 'a new round heals a living droid (+50) but a downed one stays down (' + D.dr[1].hp + ',' + D.dr[2].hp + ')');
+  const sn = []; const PD = new PoliDirector({ getP: () => null, onSnap: (m) => sn.push(m) }); PD.start([1]); for (let t = 0; t < 1; t += 0.05) PD.tick(0.05); ok(sn.length && sn.every((m) => m.d === undefined) && Object.keys(PD.dr).length === 0, 'the POLI RICKSHAW mission has no droid'); }
 console.log(fails ? 'ZOMBIE FAILED ' + fails : 'ZOMBIE OK'); process.exit(fails ? 1 : 0);

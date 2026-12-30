@@ -4,19 +4,23 @@ import * as THREE from 'three';
 import { makeHero } from './glbactor.js';
 import * as A from './audio.js';
 import { HeroActor } from './actor.js';
-import { homeSpawnPos, ROUND_COUNT } from './zombie.js';
+import { homeSpawnPos, ROUND_COUNT, DROID_REV_S, DROID_HP } from './zombie.js';
 import { STATION, RICK_IDX, PARKSTOP } from './polirick.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const ZDMG = { fist: 18, kick: 26, bat: 45, pistol: 34, ak: 26, sniper: 100, grenade: 100 };   // out of 100 zombie health: a bat takes 3 swings, an AK 4 bullets, a sniper bullet or a close grenade 1
+// v877 INTELLIDROID (Punjabi GTA only): the red helper every player gets in the ZOMBIE ATTACK mission. The director (zombie.js) simulates it; this draws it (a GTA hero body in red, a rifle,
+// a name tag with its health / revive progress). It uses only GTA assets (hero1.glb + the zombie-death clip), nothing from Jang.
+const DROID_LOOK = { role: 'civilian', top: '#c4161c', pants: '#5a0d10', shoes: '#2a0608', skinTone: '#c4161c', hair: '#200505', hat: null, sleeve: 5 };
 const DELAY = 0.13;   // seconds the picture lags behind the newest snapshot (so 10 Hz data looks smooth)
 
 export class ZombieScene {
   constructor(race) { this.R = race; this.snaps = []; this.act = new Map(); this.free = []; this.hud = null; this.on = false; this.myHp = 100; this.round = 0; this.left = 0; this.down = false; this.t = 0; this.state = ''; this.tmp = new THREE.Vector3(); this.rt = new THREE.Vector3(); this.poli = false; this.po = null; this.vrCd = new Map(); this.rickT = 0; this.wasDrv = false; this.off = null; this.ring = null; }
   get active() { return this.on; }
   clear() {
-    this.snaps.length = 0; for (const [, a] of this.act) { a.g.visible = false; this.free.push(a); } this.act.clear(); this.on = false; this.down = false; this.round = 0; this.left = 0; this.myHp = 100; this.po = null; this.wasDrv = false; if (this.off) this.off.group.visible = false; if (this.ring) this.ring.visible = false; this.showHud(false);
+    this.snaps.length = 0; for (const [, a] of this.act) { a.g.visible = false; this.free.push(a); } this.act.clear(); this.clearDroids(); this.on = false; this.down = false; this.round = 0; this.left = 0; this.myHp = 100; this.po = null; this.wasDrv = false; if (this.off) this.off.group.visible = false; if (this.ring) this.ring.visible = false; this.showHud(false);
   }
+  clearDroids() { if (!this.dact) return; for (const [, a] of this.dact) { try { this.R.scene.remove(a.g); a.m.dispose(); if (a.tag) { a.tag.material.map.dispose(); a.tag.material.dispose(); } } catch { /* noop */ } } this.dact.clear(); }
   dispose() { this.clear(); for (const a of this.free) { try { this.R.scene.remove(a.g); a.m.dispose(); } catch { /* noop */ } } this.free.length = 0; if (this.hud && this.hud.parentNode) this.hud.parentNode.removeChild(this.hud); this.hud = null; if (this.off) { this.R.scene.remove(this.off.group); this.off.dispose(); this.off = null; } if (this.ring) { this.R.scene.remove(this.ring); this.ring = null; } for (const k of ['hpBar', 'vig']) { if (this[k] && this[k].parentNode) this[k].parentNode.removeChild(this[k]); this[k] = null; } }
   // ---- the HUD: round, zombies left, my health
   showHud(on) {
@@ -82,7 +86,7 @@ export class ZombieScene {
   apply(m) {
     const R = this.R; this.on = true; this.showHud(true);
     const map = new Map(); for (const e of m.z || []) map.set(e[0], e);
-    this.snaps.push({ t: performance.now() / 1000, map }); if (this.snaps.length > 6) this.snaps.shift();
+    const dm = new Map(); for (const e of m.d || []) dm.set(e[0], e); this.snaps.push({ t: performance.now() / 1000, map, dm }); if (this.snaps.length > 6) this.snaps.shift();
     if (m.po) { this.po = m.po; const car = this.poli ? R.cars[RICK_IDX] : null; if (car && car.st.hp > m.po.r[2]) car.st.hp = m.po.r[2]; }   // the zombies wear the rickshaw down: it smokes, burns and blows like any car
     this.round = m.r | 0; this.left = m.q | 0; this.state = m.s; const me = R.localId; if (m.hp && m.hp[me] !== undefined) { if (m.hp[me] < this.myHp - 0.5) { /* the bite itself is handled by the 'zbite' event */ } this.myHp = m.hp[me]; }
     this.down = !!(m.dn && m.dn[me]);
@@ -94,7 +98,7 @@ export class ZombieScene {
   event(k, a, b) {
     const R = this.R, M = R.mission, me = R.localId, cam = R.camera.position;
     const spatial = (x, z) => { const d = Math.hypot(x - cam.x, z - cam.z), v = clamp(1 - d / 55, 0, 1); this.rt.setFromMatrixColumn(R.camera.matrixWorld, 0); const dx = x - cam.x, dz = z - cam.z, l = Math.hypot(dx, dz) || 1; return { v, pan: clamp(this.rt.x * dx / l + this.rt.z * dz / l, -1, 1), far: clamp(d / 55, 0, 1) }; };
-    if (k === 'zround') { M.big('ROUND ' + a, 2400, '#7cff4a'); M.sub(b + ' ZOMBIES ARE COMING' + (a === ROUND_COUNT ? ' - THE LAST ROUND!' : ''), 4000); A.sfx.pickup && A.sfx.pickup(); }
+    if (k === 'zround') { M.big('ROUND ' + a, 2400, '#7cff4a'); M.sub(b + ' ZOMBIES ARE COMING' + (a === ROUND_COUNT ? ' - THE LAST ROUND!' : a === 1 && !this.poli ? ' - YOUR RED INTELLIDROID FIGHTS WITH YOU' : ''), 4000); A.sfx.pickup && A.sfx.pickup(); }
     else if (k === 'zclear') { if (a < ROUND_COUNT) { M.big('ROUND ' + a + ' CLEAR', 2200, '#5ef0a0'); M.sub('CATCH YOUR BREATH - YOU HEAL A LITTLE BETWEEN ROUNDS', 4500); } }
     else if (k === 'zspawn') { const p = this.posOf(a); if (p && Math.random() < 0.35) { const s = spatial(p.x, p.z); if (s.v > 0.05) A.voice.zgroan(0.9 * s.v, s.pan, s.far); } }
     else if (k === 'zhit') { const p = this.posOf(a); if (p) { const s = spatial(p.x, p.z); R.particles.emit(p.x, this.groundY(p.x, p.z) + 1.2, p.z, 7, { color: '#7b1313', speed: 2.6, up: 1.8, life: 0.35, size: 0.18 }); if (s.v > 0.05 && Math.random() < 0.6) A.voice.zgroan(0.55 * s.v, s.pan, s.far); } }
@@ -110,6 +114,10 @@ export class ZombieScene {
     else if (k === 'pamb') { M.sub('ZOMBIES AHEAD!', 1800); }
     else if (k === 'prick') { const c = R.cars[RICK_IDX]; if (R.drive === c) { R.hurtFx(0.25); R.shake = Math.max(R.shake || 0, 0.3); } A.sfx.hit && A.sfx.hit(); }
     else if (k === 'poff') { M.sub('THE OFFICER IS BEING BITTEN!', 1800); }
+    else if (k === 'dshot') { const d = this.droidPos(a), z = this.posOf(b); if (d && z) { const dx = z.x - d.x, dz = z.z - d.z, l = Math.hypot(dx, dz) || 1; R.onFx({ x: d.x + dx / l * 0.6, y: this.groundY(d.x, d.z) + 1.35, z: d.z + dz / l * 0.6, dx: dx / l, dz: dz / l, l, w: 1 }); } }
+    else if (k === 'dbite') { const d = this.droidPos(a); if (d) { const s = spatial(d.x, d.z); R.particles.emit(d.x, this.groundY(d.x, d.z) + 1.1, d.z, 8, { color: '#ff3b3b', speed: 2.6, up: 1.8, life: 0.35, size: 0.2 }); A.voice.zbite(Math.max(0.3, 0.8 * s.v + 0.15), s.pan); } }
+    else if (k === 'ddown') { if (a === me) { M.big('YOUR INTELLIDROID IS DOWN', 3000, '#ff5a5a'); M.sub('STAND NEXT TO IT FOR ' + DROID_REV_S + ' SECONDS TO REVIVE IT', 5000); } A.sfx.hit && A.sfx.hit(); }
+    else if (k === 'drev') { if (a === me) { M.big('INTELLIDROID IS BACK', 2000, '#5ef0a0'); } A.sfx.pickup && A.sfx.pickup(); }
     else if (k === 'zbreach') { M.big('A ZOMBIE GOT INTO THE HOUSE!', 3600, '#ff3030'); }
   }
   respawn() {
@@ -145,6 +153,42 @@ export class ZombieScene {
       if (st !== 2) { a.gt -= dt; if (a.gt <= 0) { a.gt = 3.5 + Math.random() * 5; const v = clamp(1 - dist / 50, 0, 1); if (v > 0.05) { const dx = x - cam.x, dz = z - cam.z, l = Math.hypot(dx, dz) || 1; this.rt.setFromMatrixColumn(R.camera.matrixWorld, 0); A.voice.zgroan(0.8 * v, clamp(this.rt.x * dx / l + this.rt.z * dz / l, -1, 1), clamp(dist / 50, 0, 1)); } } }
     }
     for (const [id, a] of [...this.act]) if (!seen.has(id)) { a.g.visible = false; this.free.push(a); this.act.delete(id); }
+    this.updateDroids(dt, s0, s1, k);
+  }
+  // ---- the INTELLIDROIDs (one per player; 'd' in every snapshot: [owner, x, z, yaw, state 0 walk / 1 shooting / 2 down, hp, revive %])
+  droidPos(owner) { const s = this.snaps[this.snaps.length - 1], e = s && s.dm && s.dm.get(owner); return e ? { x: e[1], z: e[2] } : null; }
+  droidActor() {
+    const m = makeHero(1, DROID_LOOK); m.group.rotation.order = 'YXZ'; this.R.scene.add(m.group);
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); tag.scale.set(1.25, 0.31, 1); tag.position.y = 2.15; m.group.add(tag);
+    return { m, g: m.group, cv, tag, key: '', y: 0, px: 0, pz: 0, sp: 0, dead: 0, tinted: false };
+  }
+  droidTag(a, text, col, frac) {   // the name tag: a dark plate, the words, a thin bar (health, or revive progress when it is down)
+    const key = text + '|' + col + '|' + Math.round(frac * 40); if (a.key === key) return; a.key = key;
+    const g = a.cv.getContext('2d'); g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(12,4,4,.78)'; g.beginPath(); g.roundRect ? g.roundRect(4, 4, 248, 56, 12) : g.rect(4, 4, 248, 56); g.fill();
+    g.fillStyle = col; g.font = '800 23px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 24);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(24, 44, 208, 8); g.fillStyle = col; g.fillRect(24, 44, 208 * clamp(frac, 0, 1), 8); a.tag.material.map.needsUpdate = true;
+  }
+  updateDroids(dt, s0, s1, k) {
+    const R = this.R, cam = R.camera.position; if (!this.dact) this.dact = new Map(); const seen = new Set(), dm1 = s1.dm;
+    if (dm1) for (const [id, e1] of dm1) {
+      const e0 = (s0.dm && s0.dm.get(id)) || e1; seen.add(id);
+      let a = this.dact.get(id); if (!a) { a = this.droidActor(); this.dact.set(id, a); a.px = e1[1]; a.pz = e1[2]; a.y = this.groundY(e1[1], e1[2]); }
+      const x = e0[1] + (e1[1] - e0[1]) * k, z = e0[2] + (e1[2] - e0[2]) * k; let dy = e1[3] - e0[3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const yaw = e0[3] + dy * k, st = e1[4], hp = e1[5], rev = e1[6];
+      const sp = Math.hypot(x - a.px, z - a.pz) / Math.max(dt, 1e-3); a.px = x; a.pz = z; a.sp = a.sp * 0.8 + sp * 0.2;
+      a.y += (this.groundY(x, z) - a.y) * Math.min(1, dt * 12); const g = a.g; g.position.set(x, a.y, z); g.rotation.y = yaw;
+      const dist = Math.hypot(x - cam.x, z - cam.z); g.visible = dist < 120;
+      if (!a.tinted && a.m.shell) {   // the red guy: the body meshes (not the gun or gear) get a red colour (and a faint red glow so it shows at night)
+        a.tinted = true; a.m.shell.traverse((o) => { if (o.isSkinnedMesh && o.material) { const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((q) => { const c = q.clone(); if (c.color) c.color.set('#ff3030'); if (c.emissive) c.emissive.set('#3a0505'); return c; }); o.material = Array.isArray(o.material) ? mats : mats[0]; } });
+      }
+      if (st === 2) a.dead += dt; else a.dead = 0;
+      if (g.visible) a.m.update(dt, { swim: false, weapon: st === 2 ? null : 'ak', aiming: st === 1, shooting: st === 1, speed: st === 2 ? 0 : Math.min(a.sp, 5), grounded: true, vy: 0, stun: 0, dive: 0, zpose: st === 2 ? 'zDeath' : null, zp: st === 2 ? Math.min(1, a.dead / 2.4) : 0 });
+      const mine = id === R.localId;
+      if (st === 2) this.droidTag(a, rev > 0 ? 'REVIVING ' + rev + '%' : mine ? 'DOWN - STAND NEXT TO IT' : 'INTELLIDROID - DOWN', rev > 0 ? '#5ef0a0' : '#ff6a6a', rev > 0 ? rev / 100 : 0);
+      else this.droidTag(a, 'INTELLIDROID', hp > 60 ? '#ff7a7a' : hp > 30 ? '#ffd23f' : '#ff4040', hp / DROID_HP);
+      a.tag.visible = g.visible && dist > 1.5 && dist < 45; { const q = clamp(dist / 9, 0.3, 1); a.tag.scale.set(1.25 * q, 0.31 * q, 1); }   // small, and smaller still when it is right in front of the camera
+    }
+    for (const [id, a] of [...this.dact]) if (!seen.has(id)) { try { R.scene.remove(a.g); a.m.dispose(); a.tag.material.map.dispose(); a.tag.material.dispose(); } catch { /* noop */ } this.dact.delete(id); }
   }
   // ---- the player's attacks on the zombies (called by main.js): every one is sent to the director, which keeps the health
   list() { const out = [], s = this.snaps[this.snaps.length - 1]; if (!s) return out; for (const [id, a] of this.act) { const e = s.map.get(id); if (e && e[4] !== 2) out.push({ id, x: a.px !== undefined ? a.px : e[1], z: a.pz !== undefined ? a.pz : e[2] }); } return out; }

@@ -13,6 +13,9 @@ export const ROUND_COUNT = 5;
 // [zombies in the round, speed m/s]: few and slow at first (a brisk walk would catch nobody), a few more and a bit faster every round
 export const ROUNDS = [{ n: 6, v: 0.95 }, { n: 9, v: 1.15 }, { n: 12, v: 1.35 }, { n: 15, v: 1.6 }, { n: 19, v: 1.85 }];
 export const Z_HP = 100, PLAYER_HP = 100, AGGRO = 17, BITE_R = 1.15, BITE_EVERY = 1.1, DOWN_S = 5, INTRO_S = 3, CLEAR_S = 6, DEAD_KEEP = 3.4;
+// v877 INTELLIDROID (Punjabi GTA only): every player gets an AI helper (the red guy). It follows its owner, shoots the nearest zombie in range, the zombies bite it like a player, and it
+// lies DOWN at 0 hp until a standing player stays next to it for DROID_REV_S seconds. It lives in the director, so the server and every online player see the same droid.
+export const DROID_HP = 120, DROID_RANGE = 13, DROID_DMG = 20, DROID_EVERY = 0.42, DROID_SPEED = 3.4, DROID_FOLLOW = 2.4, DROID_REV_S = 4, DROID_REV_R = 2.4;
 export const HOME = HOMES[2];   // Hanbal's house (yaw 0: the front door faces +z)
 export const HOME_RUN = { door: 3.4, garage: -3.3 };   // local x of the middle of the front door gap (2.7..4.1) and of the garage opening (-5.5..-1.1)
 // where the zombies come out (house-local x, z; +z = the street in front): every one of these was checked to have a clear straight line to both openings
@@ -26,10 +29,14 @@ export class ZombieDirector {
   // getP(id) -> { x, y, z, a }; onEnd(ok, why); onEv(key, extra); onSnap(msg)
   constructor({ getP, onEnd, onEv, onSnap }) { this.getP = getP; this.onEnd = onEnd || (() => {}); this.onEv = onEv || (() => {}); this.onSnap = onSnap || (() => {}); this.members = []; this.reset(); }
   reset() {
-    this.T = 0; this.st = 'brief'; this.stT = 0; this.round = 0; this.zs = []; this.nextId = 1; this.left = 0; this.spT = 0; this.hp = {}; this.down = {}; this.kills = 0; this.ended = false; this.snapT = 0; this.ev = []; this.seed = 7777; this.dmin = 0;
+    this.T = 0; this.st = 'brief'; this.stT = 0; this.round = 0; this.zs = []; this.nextId = 1; this.left = 0; this.spT = 0; this.hp = {}; this.down = {}; this.kills = 0; this.ended = false; this.snapT = 0; this.ev = []; this.seed = 7777; this.dmin = 0; this.dr = {};
   }
   rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
-  start(members) { this.members = [...members]; this.reset(); for (const id of this.members) this.hp[id] = PLAYER_HP; }
+  start(members) {
+    this.members = [...members]; this.reset(); for (const id of this.members) this.hp[id] = PLAYER_HP;
+    if (this.hasDroids) this.members.forEach((id, i) => { const p = homeW(HOME, 2.2 + (i % 4) * 1.1, 5.9 + Math.floor(i / 4) * 0.8); this.dr[id] = { x: p.x, z: p.z, yaw: Math.atan2(HOME.x - p.x, HOME.z - p.z) + Math.PI, hp: DROID_HP, rev: 0, cd: 0.5, sh: 0, st: 0 }; });
+  }
+  get hasDroids() { return !this.noDroids; }   // PoliDirector turns this off; a test can set noDroids
   end(ok, why) { if (this.ended) return; this.ended = true; this.st = ok ? 'done' : 'fail'; this.push(); this.onEnd(ok, why); }
   say(k, a, b) { this.ev.push([k, a === undefined ? 0 : a, b === undefined ? 0 : b]); }
   alive() { let n = 0; for (const z of this.zs) if (z.hp > 0) n++; return n; }
@@ -37,13 +44,13 @@ export class ZombieDirector {
   hit(id, zid, dmg) {
     if (!this.members.includes(id) || this.st === 'done' || this.st === 'fail') return false;
     const z = this.zs.find((q) => q.id === zid); if (!z || z.hp <= 0) return false;
-    dmg = Math.max(1, Math.min(200, +dmg || 0)); z.hp -= dmg; z.hurt = 0.25;
-    if (z.hp <= 0) { z.hp = 0; z.dead = DEAD_KEEP; this.kills++; this.say('zdie', z.id, id); } else this.say('zhit', z.id, id);
+    dmg = Math.max(1, Math.min(200, +dmg || 0)); this.dmgZ(z, dmg, id);
     return true;
   }
+  dmgZ(z, dmg, by) { z.hp -= dmg; z.hurt = 0.25; if (z.hp <= 0) { z.hp = 0; z.dead = DEAD_KEEP; this.kills++; this.say('zdie', z.id, by); } else this.say('zhit', z.id, by); }
   newRound() {
     this.round++; const R = ROUNDS[this.round - 1]; this.left = R.n; this.spT = 1.2; this.st = 'intro'; this.stT = 0;
-    for (const id of this.members) this.hp[id] = Math.min(PLAYER_HP, (this.hp[id] || 0) + (this.round > 1 ? 50 : 100));   // a breather heals half
+    for (const id of this.members) { this.hp[id] = Math.min(PLAYER_HP, (this.hp[id] || 0) + (this.round > 1 ? 50 : 100)); const D = this.dr[id]; if (D && D.hp > 0) D.hp = Math.min(DROID_HP, D.hp + (this.round > 1 ? 50 : 0)); }   // a breather heals half (the droid too, but a downed droid stays down until it is revived)
     this.say('zround', this.round, R.n);
   }
   spawn() {
@@ -52,6 +59,34 @@ export class ZombieDirector {
     void R; this.zs.push(z); this.say('zspawn', z.id);
   }
   playersNear(x, z) { let best = 1e9, bp = null, bid = -1; for (const id of this.members) { if (this.down[id] > 0) continue; const P = this.getP(id); if (!P) continue; const d = hyp(P.x - x, P.z - z); if (d < best) { best = d; bp = P; bid = id; } } return { d: best, p: bp, id: bid }; }
+  // the nearest thing a zombie wants to bite: a standing player or a standing INTELLIDROID (d = distance, dr = the droid's owner id, 0 for a player)
+  targetNear(x, z) {
+    const r = this.playersNear(x, z); r.dr = 0; if (!this.hasDroids) return r;
+    let best = r.d, out = r; for (const id of this.members) { const D = this.dr[id]; if (!D || D.hp <= 0) continue; const d = hyp(D.x - x, D.z - z); if (d < best) { best = d; out = { d, p: D, id, dr: id }; } }
+    return out;
+  }
+  moveDroids(dt) {
+    for (const id of this.members) {
+      const D = this.dr[id]; if (!D) continue; const P = this.getP(id);
+      if (D.hp <= 0) {   // lying down: any standing player beside it revives it
+        let near = false; for (const m of this.members) { if (this.down[m] > 0) continue; const Q = this.getP(m); if (Q && hyp(Q.x - D.x, Q.z - D.z) < DROID_REV_R) { near = true; break; } }
+        D.rev = near ? D.rev + dt : Math.max(0, D.rev - dt * 0.5); D.st = 2; D.sh = 0;
+        if (D.rev >= DROID_REV_S) { D.hp = Math.round(DROID_HP * 0.8); D.rev = 0; D.st = 0; D.cd = 0.8; this.say('drev', id); }
+        continue;
+      }
+      let tz = null, bd = DROID_RANGE; for (const z of this.zs) { if (z.hp <= 0) continue; const d = hyp(z.x - D.x, z.z - D.z); if (d < bd) { bd = d; tz = z; } }
+      let mx = 0, mz = 0;
+      if (P) { const dx = P.x - D.x, dz = P.z - D.z, dd = hyp(dx, dz); if (dd > 45) { D.x = P.x - 1.5; D.z = P.z; } else if (dd > DROID_FOLLOW) { const sp = DROID_SPEED * (dd > 8 ? 1.6 : 1) * dt; mx = dx / dd * sp; mz = dz / dd * sp; } }
+      D.x += mx; D.z += mz;
+      const l = homeL(HOME, D.x, D.z); if (l.x > WALL.x0 - 0.5 && l.x < WALL.x1 + 0.5 && l.z > WALL.z0 - 0.5 && l.z < WALL.z1 + 0.5) {   // not through the house walls
+        const dists = [[l.x - (WALL.x0 - 0.5), 'l'], [WALL.x1 + 0.5 - l.x, 'r'], [WALL.z1 + 0.5 - l.z, 'f'], [l.z - (WALL.z0 - 0.5), 'b']].sort((p, q) => p[0] - q[0]); let nx = l.x, nz = l.z; const k = dists[0][1];
+        if (k === 'l') nx = WALL.x0 - 0.5; else if (k === 'r') nx = WALL.x1 + 0.5; else if (k === 'f') nz = WALL.z1 + 0.5; else nz = WALL.z0 - 0.5; const w = homeW(HOME, nx, nz); D.x = w.x; D.z = w.z; }
+      const wy = tz ? Math.atan2(tz.x - D.x, tz.z - D.z) : mx || mz ? Math.atan2(mx, mz) : D.yaw; let da = wy - D.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); D.yaw += da * Math.min(1, dt * 9);
+      D.cd -= dt; if (D.sh > 0) D.sh -= dt;
+      if (tz && D.cd <= 0 && Math.abs(da) < 0.5) { D.cd = DROID_EVERY; D.sh = 0.3; this.say('dshot', id, tz.id); if (this.rnd() < 0.8) this.dmgZ(tz, DROID_DMG, 0); }
+      D.st = D.sh > 0 ? 1 : 0;
+    }
+  }
   tick(dt) {
     if (this.ended) return;
     this.T += dt; this.stT += dt;
@@ -69,6 +104,7 @@ export class ZombieDirector {
         this.st = 'clear'; this.stT = 0;
       }
     } else if (this.st === 'clear') { if (this.stT >= CLEAR_S) this.newRound(); }
+    if (this.hasDroids) this.moveDroids(dt);
     this.moveZombies(dt);
     this.snapT += dt; if (this.snapT >= 0.1) { this.snapT = 0; this.push(); }
   }
@@ -77,13 +113,13 @@ export class ZombieDirector {
     for (const z of zs) {
       if (z.hp <= 0) { z.dead -= dt; continue; }
       if (z.hurt > 0) z.hurt -= dt;
-      const pl = this.playersNear(z.x, z.z); let tx, tz, chase = false;
+      const pl = this.targetNear(z.x, z.z); let tx, tz, chase = false;
       if (pl.p && pl.d < AGGRO) { tx = pl.p.x; tz = pl.p.z; chase = true; }
       else { const l = homeL(HOME, z.x, z.z), gx = HOME_RUN[z.door]; const out = homeW(HOME, gx, 3.0), inn = homeW(HOME, gx, -1.5); const near = l.z < 3.4 && Math.abs(l.x - gx) < 0.9; if (near) { tx = inn.x; tz = inn.z; } else { tx = out.x; tz = out.z; } }
       let dx = tx - z.x, dz = tz - z.z; const d = hyp(dx, dz) || 1;
       if (chase && d < BITE_R) {   // in reach: bite
         z.att = 1; z.yaw = Math.atan2(dx, dz); z.atk -= dt;
-        if (z.atk <= 0) { z.atk = BITE_EVERY; const dmg = 10 + this.round * 2; this.hp[pl.id] = Math.max(0, (this.hp[pl.id] === undefined ? PLAYER_HP : this.hp[pl.id]) - dmg); this.say('zbite', z.id, pl.id); if (this.hp[pl.id] <= 0) { this.down[pl.id] = DOWN_S; this.say('zdown', pl.id); } }
+        if (z.atk <= 0) { z.atk = BITE_EVERY; const dmg = 10 + this.round * 2; if (pl.dr) { const DD = this.dr[pl.dr]; DD.hp = Math.max(0, DD.hp - dmg); this.say('dbite', z.id, pl.dr); if (DD.hp <= 0) { DD.rev = 0; DD.st = 2; this.say('ddown', pl.dr); } continue; } this.hp[pl.id] = Math.max(0, (this.hp[pl.id] === undefined ? PLAYER_HP : this.hp[pl.id]) - dmg); this.say('zbite', z.id, pl.id); if (this.hp[pl.id] <= 0) { this.down[pl.id] = DOWN_S; this.say('zdown', pl.id); } }
         continue;
       }
       z.att = 0; z.atk = Math.min(z.atk, 0.45);
@@ -108,7 +144,7 @@ export class ZombieDirector {
   push() {
     const hp = {}; for (const id of this.members) hp[id] = Math.round(this.hp[id] === undefined ? PLAYER_HP : this.hp[id]);
     const dn = {}; for (const id of this.members) if (this.down[id] > 0) dn[id] = 1;
-    const msg = { t: 'm_zb', r: this.round, q: this.left + this.alive(), s: this.st, hp, dn, z: this.zs.map((z) => [z.id, r2(z.x), r2(z.z), r2(z.yaw), z.hp <= 0 ? 2 : z.att ? 1 : 0, Math.round(z.hp)]), ev: this.ev, k: this.kills, tm: this.stT };
+    const msg = { t: 'm_zb', d: this.hasDroids ? this.members.filter((id) => this.dr[id]).map((id) => { const D = this.dr[id]; return [id, r2(D.x), r2(D.z), r2(D.yaw), D.st, Math.round(D.hp), Math.round(D.rev * 100 / DROID_REV_S)]; }) : undefined, r: this.round, q: this.left + this.alive(), s: this.st, hp, dn, z: this.zs.map((z) => [z.id, r2(z.x), r2(z.z), r2(z.yaw), z.hp <= 0 ? 2 : z.att ? 1 : 0, Math.round(z.hp)]), ev: this.ev, k: this.kills, tm: this.stT };
     this.ev = []; this.onSnap(msg);
   }
 }
