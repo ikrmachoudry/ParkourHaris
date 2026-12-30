@@ -108,12 +108,12 @@ export class MissionClient {
     else if (m.t === 'm_st') { this.res = m.res || {}; this.chips(); }
     else if (m.t === 'm_end') {
       this.hold = false; this.freeze = false; this.showFin(false); if (this.mission === 'zombie' || this.mission === 'poli') { this.zs.clear(); if (m.pass) this.endZombie(); }
-      if (m.pass) { this.phase = 'done'; if (this.mission === 'zombie') A.playSong('prototype');   /* v875: the zombie-attack win song (GTA only) */ if (this.race.wallet) this.race.wallet.add(MISSION_PAY[this.mission] || MISSION_PAY_DEFAULT, 'mission'); this.big('MISSION PASSED', 5000, '#5ef0a0'); this.sub(this.mission === 'thief' ? 'THE THIEF IS DOWN - REWARD PAID' : this.mission === 'snipe' ? 'THE THIEF IS IN CUSTODY - REWARD PAID' : this.mission === 'zombie' ? 'THE HOUSE IS SAFE - $5,000 EACH' : this.mission === 'poli' ? 'THE OFFICER IS SAFE AT THE STATION - $4,000 EACH' : 'GREAT JUMPING!', 5000); A.sfx.pickup(); this.chips(true); }
+      if (m.pass) { this.phase = 'done'; if (this.mission === 'zombie') this.showSong();   /* v875: the zombie-attack win song (GTA only) */ if (this.race.wallet) this.race.wallet.add(MISSION_PAY[this.mission] || MISSION_PAY_DEFAULT, 'mission'); this.big('MISSION PASSED', 5000, '#5ef0a0'); this.sub(this.mission === 'thief' ? 'THE THIEF IS DOWN - REWARD PAID' : this.mission === 'snipe' ? 'THE THIEF IS IN CUSTODY - REWARD PAID' : this.mission === 'zombie' ? 'THE HOUSE IS SAFE - $5,000 EACH' : this.mission === 'poli' ? 'THE OFFICER IS SAFE AT THE STATION - $4,000 EACH' : 'GREAT JUMPING!', 5000); A.sfx.pickup(); this.chips(true); }
       else { this.phase = 'retry'; this.finished = true; this.big('MISSION FAILED', 3800, '#ff5a5a'); this.sub((this.mission === 'snipe' ? this.snipeWhy(m) : (REASON[m.why] || 'TRY AGAIN') + (m.who === R.localId ? ' (YOU)' : '')) + ' - RESTARTING FOR EVERYBODY', 7500, true); this.big('MISSION FAILED', 6500, '#ff5a5a'); A.sfx.bonk(); }
     } else if (m.t === 'm_idle') { if (this.race.combatOnly && this.race.onCombatDone) setTimeout(() => { const c = this.cs; if (c && c.over && (c._winT || c._winAt || c.victoryOpen)) return; if (this.race.onCombatDone) this.race.onCombatDone(); }, 1200);   /* v420: never pull the player out of the walk-round / victory page */ this.endZombie(); this.showFin(false); this.parkT = 1; this.parkAll = true; this.phase = 'idle'; this.hold = false; this.res = {}; this.big('', 1); this.sub('', 1); this.chips(); this.ts.clear(); this.ss.clear(); this.freeze = false; this.lobby = { in: [], total: this.lobby.total }; this.panelClosed = false; this.inPad = false; }
   }
   onGo(m) {
-    this.freeze = false; this.ss.clear(); this.chased = false; A.stopSong();   /* v875: a new mission silences the win song */
+    this.freeze = false; this.ss.clear(); this.chased = false; this.hideSong();   /* v875: a new mission closes the win-song player */
     if (m.mission === 'thief') return this.onGoThief(m);
     if (m.mission === 'snipe') return this.onGoSnipe(m);
     if (m.mission === 'zombie') return this.onGoZombie(m);
@@ -218,6 +218,21 @@ export class MissionClient {
     setTimeout(() => { if (this.dead) return; try { loadScreen.stage('START'); this.cs.begin(m, this.seat); loadScreen.stage('FILES'); } catch (e) { console.error(e); this.cover(true, 'ERROR: ' + (e && e.message || e)); setTimeout(() => this.cover(false), 5000); return; } this.cover(true, 'PREPARING THE BATTLE...'); let fin = false; const go = () => { if (fin) return; fin = true; loadScreen.stage('READY'); this.cs.gate = false; setTimeout(() => this.cover(false), 500); }; this.cs.prepare().then(go, go); setTimeout(() => { if (!fin && !this.dead) { console.warn('prepare watchdog'); go(); } }, 75000); }, 120);   /* v451: a phone that stalls while preparing (stuck at 90%) is let into the match after 75 s instead of waiting forever */   // v220: the loading screen stays until every file is in and everything has been drawn once
     this.big('COMBAT MISSION', 2600, '#ffb347'); this.sub('FIND WEAPONS ON THE GROUND - SHOOT THE SOLDIERS - SURVIVE 5 MINUTES  (R = RELOAD)', 7000); this.chips();
   }
+  // v875 (Punjabi GTA only): after WINNING the zombie attack the official YouTube player (Poppy Playtime "Prototype") opens in a small card with a close button. Created only now, so nothing is downloaded before a win and Jang never touches it. YouTube asks for a visible player of at least 200x200, so it is a card, not a hidden audio.
+  showSong() {
+    this.hideSong(); if (A.isMusicMuted && A.isMusicMuted()) return;
+    try {
+      const d = document.createElement('div'); d.id = 'win-song';
+      d.style.cssText = 'position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 70px);width:248px;background:rgba(10,10,14,.92);border:1px solid #7cff4a;border-radius:10px;padding:6px;z-index:60;box-shadow:0 4px 18px rgba(0,0,0,.6);font:700 11px system-ui,sans-serif;color:#fff;pointer-events:auto';
+      d.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 2px 5px"><span style="color:#7cff4a;letter-spacing:.5px">&#9835; NOW PLAYING: PROTOTYPE</span><button type="button" aria-label="Close" style="background:#2a2a32;color:#fff;border:0;border-radius:6px;padding:3px 9px;font:700 13px system-ui;cursor:pointer">X</button></div>' +
+        '<iframe width="236" height="200" src="https://www.youtube.com/embed/PLSPKHrBuec?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Prototype" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" style="border:0;border-radius:6px;display:block;background:#000"></iframe>';
+      d.querySelector('button').onclick = () => this.hideSong();
+      ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach((ev) => d.addEventListener(ev, (e) => e.stopPropagation()));   // taps on the card never reach the game
+      document.body.appendChild(d); this._songEl = d;
+      this._songMute = () => { if (A.isMusicMuted && A.isMusicMuted()) this.hideSong(); }; window.addEventListener('ph-musicmute', this._songMute);
+    } catch (e) { /* no card: the mission itself is unaffected */ }
+  }
+  hideSong() { const d = this._songEl; this._songEl = null; if (this._songMute) { window.removeEventListener('ph-musicmute', this._songMute); this._songMute = null; } if (d) { try { d.remove(); } catch (e) { /* noop */ } } }
   // leaves the zombie mission: the free kit goes back, the zombies disappear
   endZombie() {
     const R = this.race; if (R.wallet && R.wallet.kit) { R.wallet.kit = false; if (R.weapon && !R.wallet.owns(R.weapon)) R.weapon = null; R.syncAct && R.syncAct(); R.updateAmmoHud && R.updateAmmoHud(); }
@@ -364,5 +379,5 @@ export class MissionClient {
     const e = $('m-chips'); if (!e) return;
     e.innerHTML = this.phase === 'idle' ? '' : this.members.map((q) => `<span style="border-color:${this.colorOf(q.id)}">${all || this.res[q.id] ? '&#10003;' : '&middot;'}</span>`).join('');
   }
-  destroy() { this.dead = true; A.stopSong(); this.endZombie(); this.zs.dispose(); this.ts.dispose(); this.ss.dispose(); this.showPanel(false); this.showFin(false); this.big('', 1); this.sub('', 1); if (this.hub) this.hub.reset(); }
+  destroy() { this.dead = true; this.hideSong(); this.endZombie(); this.zs.dispose(); this.ts.dispose(); this.ss.dispose(); this.showPanel(false); this.showFin(false); this.big('', 1); this.sub('', 1); if (this.hub) this.hub.reset(); }
 }
