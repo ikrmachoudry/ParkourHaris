@@ -39,3 +39,6 @@ Shotgun firing (freesound_community): u_shotgun.mp3, supplied by the game's owne
 f_g0-f_g8.mp3 (short hurt grunts): 'Female RPG Voice Starter Pack' by cicifyre (CC0 1.0), opengameart.org/content/female-rpg-voice-starter-pack.
 f_scream0.mp3, f_scream1.mp3, f_death0.mp3, f_death1.mp3 (pain / death screams): 'Female screams' by congusbongus (CC BY 3.0; some takes CC0), opengameart.org/content/female-screams - cut from Freesound recordings by thanvannispen, tcrocker68, pushkin and Archeos - credit: congusbongus (and the four Freesound authors); and 'High pitch scream sounds(2)' by pauliuw (CC0 1.0). Which of the screams comes from which pack could not be told apart, so all four are credited under the stricter licence (CC BY 3.0).
 Trimmed, peak-normalised, mono 44.1 kHz mp3. Found via the pinned-source list of github.com/Dyltom/killer-tiger (scripts/fetch-voices.ts, CREDITS.md).
+
+--- v875: Punjabi GTA zombie-attack win song ---
+prototype.mp3 (Poppy Playtime - "Prototype"): NOT CC0 - copyrighted music, must be supplied by the game owner for private use (same as win.mp3). Played only after PASSING the ZOMBIE ATTACK mission in Punjabi GTA, streamed on demand; Jang never loads it. If the file is missing the game simply plays nothing.

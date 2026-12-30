@@ -339,7 +339,21 @@ function menuStop() {
 let menuBlock = false;
 export function hush(on) {   // v407: ON = silence the whole game mix (effects, loops, commentary, game music); OFF = bring it back
   hushed = !!on; if (ctx) { const t = ctx.currentTime; if (sfxG) sfxG.gain.cancelScheduledValues(t), sfxG.gain.setTargetAtTime(hushed ? 0 : SFX * sfxVol, t, 0.03); if (musG) musG.gain.setTargetAtTime(musGainNow(), t, 0.03); }
-  if (hushed) { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* noop */ } try { stopMusic(); } catch (e) { /* noop */ } }
+  if (hushed) { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* noop */ } try { stopMusic(); } catch (e) { /* noop */ } stopSong(); }
+}
+// v875 (Punjabi GTA only): a full song file streamed on demand (a <audio> element, so the 3-minute track is NOT decoded into memory and is NOT in the SAMPLES preload list: Jang never downloads it).
+// If the file is not there (or the phone refuses it) nothing happens - no error, no silence bug.
+let song = null;
+export function stopSong() { const s = song; song = null; if (!s) return; try { s.onended = s.onerror = null; s.pause(); s.removeAttribute('src'); s.load(); } catch (e) { /* noop */ } }
+export function playSong(name, vol = 0.85) {
+  stopSong();
+  if (muted || hushed || musMuted) return false;
+  try {
+    const el = new Audio(av('audio/' + name + '.mp3')); el.preload = 'auto'; el.volume = Math.max(0, Math.min(1, vol * Math.max(0.25, musVol)));
+    el.onerror = () => { if (song === el) song = null; }; el.onended = () => { if (song === el) song = null; };
+    song = el; const p = el.play(); if (p && p.catch) p.catch(() => { if (song === el) song = null; });
+    return true;
+  } catch (e) { song = null; return false; }
 }
 export function blockMenuMusic(b) { menuBlock = !!b; if (b) stopMusic(); }   // v359: the victory page keeps the menu song OFF until CONTINUE is pressed
 let inGame = false;
@@ -393,7 +407,7 @@ export function setSfxVolume(v) { sfxVol = Math.max(0, Math.min(1, v)); saveVol(
 export const getVolumes = () => ({ music: musVol, sfx: sfxVol });
 export function duckMusic(d) { ducked = !!d; if (musG) musG.gain.setTargetAtTime(musGainNow(), ctx.currentTime, 0.2); }
 export const isMusicMuted = () => musMuted;
-export function setMusicMuted(m) { musMuted = !!m; try { localStorage.setItem('pgta_mm', musMuted ? '1' : '0'); } catch (e) { /* private window */ } if (musG && ctx) musG.gain.setTargetAtTime(musGainNow(), ctx.currentTime, 0.05); try { window.dispatchEvent(new Event('ph-musicmute')); } catch (e) { /* noop */ } }
+export function setMusicMuted(m) { musMuted = !!m; if (musMuted) stopSong(); try { localStorage.setItem('pgta_mm', musMuted ? '1' : '0'); } catch (e) { /* private window */ } if (musG && ctx) musG.gain.setTargetAtTime(musGainNow(), ctx.currentTime, 0.05); try { window.dispatchEvent(new Event('ph-musicmute')); } catch (e) { /* noop */ } }
 export const audioReady = () => !!ctx;
 
 // ---- the arcade race cars (not the city vehicles): the same real engine recording
