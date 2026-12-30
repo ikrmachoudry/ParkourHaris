@@ -1630,6 +1630,7 @@ class Race {
     if (this.mflash && this.mflash.t > 0) { this.mflash.t -= dt; if (this.mflash.t <= 0) this.mflash.sp.visible = false; }
     for (const q of this.tracers) if (q.t > 0) { q.t -= dt; if (q.t <= 0) q.m.visible = false; else q.m.material.opacity = Math.min(0.9, q.t / 0.05); }
     if (this.recoilAcc > 0.0005) { const r = this.recoilAcc * Math.min(1, dt * 3.2); this.recoilAcc -= r; if (this.fireCd <= 0) this.camPitch = clamp(this.camPitch + r * 0.6, -0.8, this.pmax()); } else this.recoilAcc = 0;   // after the burst the aim settles part of the way back
+    if (!this.fireHeld) this._dry = false;   /* v878: FIRE released = the next press may click again */
     if (this.fireHeld && this.weapon && this.weapon !== 'sniper' && isGun(this.weapon) && !(this.fmSingle && this.fmSingle[this.weapon] && WEAPONS[this.weapon].auto)) this.fire();   // hold the fire button: AK and pistol keep firing
     { const cs = this.mission && this.mission.cs, armed = !!(this.weapon && isGun(this.weapon)); this.faceCam = !this.drive && b.stun <= 0 && !(b.swim > 0.3) && !(cs && cs.dropping) && !this.hang && Number.isFinite(this.camYaw) && (this.aimOn || armed || !!(cs && cs.on));   // PUBG: with a gun in hand (and always in the match) the body faces where the camera looks and turns with it; you strafe and back-pedal
       if (this.faceCam) { let d = this.camYaw + Math.PI - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * (this.aimOn || this.fireHeld ? 16 : 11)); } }
@@ -2152,7 +2153,7 @@ class Race {
   glNades() { const cb = this.wallet && this.wallet.cb; return cb ? cb.nades | 0 : (this.wallet && this.wallet.nades | 0); }
   fireGL() {
     const nw = performance.now(); if (nw < (this._glT || 0) || this.reloadT > 0) return false;
-    if (!(this.glNades() > 0)) { this._glT = nw + 600; A.sfx.empty && A.sfx.empty(); this.toast && this.toast('NO GRENADES for the launcher - pick some up, or press Y for bullets'); return false; }
+    if (!(this.glNades() > 0)) { this._glT = nw + 600; if (!(this.jang && this._dry)) { this._dry = true; A.sfx.empty && A.sfx.empty(); this.toast && this.toast('NO GRENADES for the launcher - pick some up, or press Y for bullets'); } return false; }
     if (!this.wallet.useNade()) return false;
     this._glT = nw + 2500; this.fireCd = 0.5; this.shootT = 0.55; this.aimT = 1.8;
     const b = this.me.body; if (Number.isFinite(this.camYaw)) b.yaw = this.camYaw + Math.PI;
@@ -2175,7 +2176,7 @@ class Race {
     if (OPT.ammo && this.wallet.s && !this.wallet.cb) { const s = this.wallet.s; s.mag[w] = W.mag; if (!(s.ammo[w] > 0)) s.ammo[w] = W.ammoPack || 30; }   // unlimited ammo switch
     if (this.glOn && GL_GUNS.has(w)) return this.fireGL();   /* v853: GRENADE LAUNCHER mode: the same button fires a grenade instead of a bullet */
     if (this.fireCd > 0 || this.reloadT > 0) return false;
-    if (this.wallet.mag(w) <= 0) { if (this.wallet.reserve(w) > 0) { this.reloadT = this.reloadTot = 1.3; A.sfx.empty && A.sfx.empty(); A.sfx.click(); this.updateAmmoHud(); } else { this.fireCd = 0.3; A.sfx.empty && A.sfx.empty(); } return false; }
+    if (this.wallet.mag(w) <= 0) { if (this.wallet.reserve(w) > 0) { this.reloadT = this.reloadTot = 1.3; A.sfx.empty && A.sfx.empty(); A.sfx.click(); this.updateAmmoHud(); } else { this.fireCd = 0.3; if (!(this.jang && this._dry)) { this._dry = true; A.sfx.empty && A.sfx.empty(); } } return false; }   /* v878 (Jang): an empty gun clicks ONCE per press, not every 0.3 s while FIRE is held or stuck */
     this._adsKick = 1; this.wallet.shoot(w); {   /* v538 PUBG-style recoil: the FIRST shots kick little, a long spray climbs (about +55% by the 10th bullet), the sideways sway keeps a direction for ~7 shots then may flip, standing > crouching > lying, aiming down the sights steadies it, and the attachments (grips / muzzle / stock) scale it */
     const nw = performance.now(); if (nw - (this._rcT || 0) > 380) this._rcN = 0; this._rcT = nw; const n = this._rcN = (this._rcN || 0) + 1;
     if (n === 1 || n % 7 === 0) this._rcDir = Math.random() < 0.5 ? -1 : 1;
@@ -3971,7 +3972,7 @@ window.__ph.startGta = () => startSingle(0);   /* v858: test hook */
   act('a-fmode', () => { if (race && !race.over && !race.menuOpen) race.toggleFireMode(); });
   act('a-aim', () => { if (race && !race.over && !race.menuOpen) race.toggleAim(); });
   act('a-sight', () => { if (race && !race.over && !race.menuOpen) race.toggleRScope(); });   /* v789: PUBG 'tap to switch sight': red dot <-> plain iron sights on a phone (key N on a keyboard) */
-  act('a-punch', () => { if (race && !race.over && !race.menuOpen) { race.fireHeld = true; race.punch(); } }, () => { if (race) race.fireHeld = false; });
+  act('a-punch', () => { if (race && !race.over && !race.menuOpen) { race._dry = false; race.fireHeld = true; race.punch(); } }, () => { if (race) race.fireHeld = false; });
   btn('t-jump', () => { if (race && !race.over) { press.jump = true; touch.jump = true; } }, () => { touch.jump = false; });
   btn('t-dive', () => { if (race && !race.over) press.dive = true; });
   btn('t-bat', () => { if (race && !race.over && !race.menuOpen) race.swing(); });
