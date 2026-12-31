@@ -1,7 +1,7 @@
 // MISSION 4 - ZOMBIE ATTACK: the director that plays the whole story (no DOM / three.js: it runs on the server in multiplayer and in the browser in single player;
 // every player only DRAWS what it broadcasts).
 //
-//  The undead are coming for HANBAL'S HOME.  Protect it for 7 rounds: if a single zombie gets through the FRONT DOOR or into the GARAGE the mission fails.
+//  The undead are coming for HANBAL'S HOME.  Protect it for 8 rounds: if a single zombie gets through the FRONT DOOR or into the GARAGE the mission fails.
 //  Each round brings more zombies, and they walk a little faster.  A zombie chases the nearest player (within AGGRO metres), otherwise it walks to the house.
 //  A bitten player is knocked down at 0 HP and gets up again at the front gate a few seconds later (that never fails the mission).
 //  The players' guns / bat / fists / grenades hit the zombies: the client tells the director ('m_zh') and the director keeps every zombie's health.
@@ -9,10 +9,10 @@ import { HOMES, homeW, homeL } from './gta.js';
 
 const hyp = Math.hypot;
 export const ZOMBIE_BRIEF_MS = 5000;
-export const ROUND_COUNT = 7;
-export const MAX_ALIVE = 20;   // v879: never more than this many living zombies at once (rounds 6 and 7 are bigger; a phone must not draw 28)
+export const ROUND_COUNT = 8;
+export const MAX_ALIVE = 20;   // v879: never more than this many living zombies at once (rounds 6 to 8 are bigger; a phone must not draw 34)
 // [zombies in the round, speed m/s]: few and slow at first (a brisk walk would catch nobody), a few more and a bit faster every round
-export const ROUNDS = [{ n: 6, v: 0.95 }, { n: 9, v: 1.15 }, { n: 12, v: 1.35 }, { n: 15, v: 1.6 }, { n: 19, v: 1.85 }, { n: 23, v: 2.05 }, { n: 28, v: 2.25 }];
+export const ROUNDS = [{ n: 6, v: 0.95 }, { n: 9, v: 1.15 }, { n: 12, v: 1.35 }, { n: 15, v: 1.6 }, { n: 19, v: 1.85 }, { n: 23, v: 2.05 }, { n: 28, v: 2.25 }, { n: 34, v: 2.45 }];
 export const Z_HP = 100, PLAYER_HP = 100, AGGRO = 17, BITE_R = 1.15, BITE_EVERY = 1.1, DOWN_S = 5, INTRO_S = 3, CLEAR_S = 6, DEAD_KEEP = 3.4;
 // v877 INTELLIDROID (Punjabi GTA only): every player gets an AI helper (the red guy). It follows its owner, shoots the nearest zombie in range, the zombies bite it like a player, and it
 // lies DOWN at 0 hp until a standing player stays next to it for DROID_REV_S seconds. It lives in the director, so the server and every online player see the same droid.

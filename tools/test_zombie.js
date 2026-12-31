@@ -2,7 +2,7 @@
 import { ZombieDirector, ROUNDS, ROUND_COUNT, HOME, HOME_RUN, SPAWN_LOCAL, homeSpawnPos, ZOMBIE_BRIEF_MS, PLAYER_HP, MAX_ALIVE } from '../public/js/zombie.js';
 import { homeL, homeW } from '../public/js/gta.js';
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('PASS', m); };
-ok(ROUNDS.length === ROUND_COUNT && ROUND_COUNT === 7, '7 rounds');
+ok(ROUNDS.length === ROUND_COUNT && ROUND_COUNT === 8, '8 rounds');
 ok(ROUNDS.every((r, i) => i === 0 || (r.n > ROUNDS[i - 1].n && r.v > ROUNDS[i - 1].v)), 'every round: more zombies and faster');
 ok(ROUNDS[0].n <= 8 && ROUNDS[0].v < 1.1, 'round 1 is easy');
 
@@ -23,12 +23,12 @@ function run(opt) {
   ok(r.res && !r.res.ok && r.res.why === 'breach', 'no defence: a zombie breaks into the house (t=' + (r.res && r.res.T.toFixed(0)) + 's)'); ok(r.ev.includes('zbreach'), 'breach event'); }
 // 2) everything that comes out is shot at once: five rounds, the mission is passed
 { const r = run({ maxT: 600, kill: () => true });
-  ok(r.res && r.res.ok, 'killing every zombie wins after 7 rounds (T=' + (r.res && r.res.T.toFixed(0)) + 's)'); ok(r.D.kills === ROUNDS.reduce((a, q) => a + q.n, 0), 'kills = ' + r.D.kills);
-  ok(r.ev.filter((k) => k === 'zround').length === 7 && r.ev.filter((k) => k === 'zclear').length === 7, '7 round starts, 7 clears'); }
+  ok(r.res && r.res.ok, 'killing every zombie wins after 8 rounds (T=' + (r.res && r.res.T.toFixed(0)) + 's)'); ok(r.D.kills === ROUNDS.reduce((a, q) => a + q.n, 0), 'kills = ' + r.D.kills);
+  ok(r.ev.filter((k) => k === 'zround').length === 8 && r.ev.filter((k) => k === 'zclear').length === 8, '8 round starts, 8 clears'); }
 // 3) a zombie that is killed 12 m from the house: the spawn points are all outside the walls, in front, and far enough away
 { for (const [x, z] of SPAWN_LOCAL) { const w = homeW(HOME, x, z), l = homeL(HOME, w.x, w.z); if (!(l.z > 3 && Math.hypot(l.x - 0, l.z) > 14)) { ok(false, 'spawn ' + x + ',' + z); break; } } ok(SPAWN_LOCAL.length >= 20, 'spawn points ' + SPAWN_LOCAL.length); }
 // v879: rounds 6 and 7 are the biggest and fastest, and no more than MAX_ALIVE zombies stand at once
-ok(ROUNDS[5].n === 23 && ROUNDS[6].n === 28 && ROUNDS.every((q, i) => !i || (q.n > ROUNDS[i - 1].n && q.v > ROUNDS[i - 1].v)), 'rounds 6 and 7 are bigger and faster than the ones before');
+ok(ROUNDS[5].n === 23 && ROUNDS[6].n === 28 && ROUNDS[7].n === 34 && ROUNDS.every((q, i) => !i || (q.n > ROUNDS[i - 1].n && q.v > ROUNDS[i - 1].v)), 'rounds 6 to 8 are bigger and faster than the ones before');
 { const D = new ZombieDirector({ getP: () => null }); D.noDroids = true; D.start([1]); D.st = 'fight'; D.round = 7; D.left = ROUNDS[6].n; D.spT = 0; let most = 0;
   for (let t = 0; t < 40; t += 0.05) { D.tick(0.05); for (const z of D.zs) { const p = homeW(HOME, -20, 25); z.x = p.x; z.z = p.z; } most = Math.max(most, D.alive()); }
   ok(most === MAX_ALIVE && D.left === ROUNDS[6].n - MAX_ALIVE, 'at most ' + MAX_ALIVE + ' alive at once (saw ' + most + ', ' + D.left + ' waiting)');
