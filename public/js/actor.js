@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildHeroChar, poseChar, ensureHeal, ensurePour, ensureFlare, animBandage } from './hchar.js';
 import { flareGunModel } from './flaregun.js';
+import { ensurePhone } from './gtaphone.js';
 import { wcls } from './economy.js';
 
 // four player looks (character ids 0..3): each wears a cap in the player's own colour (matches the map dot) - no pedestrian wears one, so players stand out in a crowd, plus a cop and a few pedestrians for later
@@ -14,7 +15,8 @@ export const HERO_LOOKS = [
 ];
 export const heroLook = (id) => HERO_LOOKS[((id | 0) % 4 + 4) % 4];
 
-const _q = new THREE.Quaternion();
+const _q = new THREE.Quaternion(), _pe = new THREE.Euler();
+const PHONE_ARM = [['upperarm.R', -0.35, 0, 0.3, 'XYZ'], ['forearm.R', -1.6, 0.7, 0, 'YXZ'], ['hand.R', 0, 0, 0, 'XYZ']];   // hand in front of the chest
 const HEALPOSE = [null, 'healMed', 'healInj', 'healPil'], HEALK = [null, 'hmed', 'hinj', 'hpil'];
 export class HeroActor {
   constructor(id, look) {
@@ -41,7 +43,8 @@ export class HeroActor {
     if (st.grounded || st.swim || st.seated) this.inAir = false;
     if (name === 'jump') t = Math.max(-1, Math.min(1, (st.vy || 0) / 7));
     if (st.stun > 0 && !st.seated) name = 'fall';
-    const w = st.weapon && (!st.seated || name === 'paxGun') ? st.weapon : null;   // 'bat' | 'pistol' | 'ak' | (combat guns)
+    const ph = !!st.phone && !st.seated && !st.swim && !st.prone && !st.stun && !st.zpose && !st.down && !st.jet && !st.skydive && !st.vault && !st.ladder;   // v882: the phone is in the right hand
+    const w = !ph && st.weapon && (!st.seated || name === 'paxGun') ? st.weapon : null;   // 'bat' | 'pistol' | 'ak' | (combat guns)
     const wc = w ? wcls(w) : null;   // the pose family
     if (w && (name === 'idle' || name === 'walk' || name === 'crouch' || name === 'crouchwalk' || name === 'stairUp')) {
       const mv = sp > 0.25, sU = name === 'stairUp' && !st.aiming;
@@ -74,6 +77,7 @@ export class HeroActor {
     if (name === 'ride') { const q = st.ride, r = this.ch.ride || (this.ch.ride = { s: 0, r: 0, a: 0, v: 0 }), k = Math.min(1, dt * 9); if (q) { r.s += (q.s - r.s) * k; r.r += (q.r - r.r) * k; r.a += (q.a - r.a) * Math.min(1, dt * 4); r.v += (q.v - r.v) * k; } else { r.s *= 1 - k; r.r *= 1 - k; r.a *= 1 - k; r.v *= 1 - k; } }   // v617: the rider moves with the bike
     poseChar(this.ch, DRV[name] || name, t, 1);
     { const W = this.ch.wmesh; if (st.flare && !st.seated && !st.swim && !st.prone && !st.pour) { ensureFlare(this.ch, flareGunModel); this.ch.gun.visible = true; for (const k in W) W[k].visible = k === 'hflare'; } else if (st.pour && !st.seated && !st.swim && !st.prone) { ensurePour(this.ch); this.ch.gun.visible = true; for (const k in W) W[k].visible = k === 'hoil'; } else if (st.heal && !st.seated) { ensureHeal(this.ch); if (st.heal === 1) animBandage(this.ch, st.healT || this.t); this.ch.gun.visible = true; const hk = HEALK[st.heal]; for (const k in W) W[k].visible = k === hk; } else if (w) { this.ch.gun.visible = true; for (const k in W) W[k].visible = k === w; } else for (const k in W) W[k].visible = k === 'pistol'; }
+    if (ph) { ensurePhone(this.ch, st.phone); this.ch.gun.visible = true; const W = this.ch.wmesh; for (const k in W) W[k].visible = k === 'hphone'; }
     // blend from the previous frame's pose (fast, so it still looks crisp)
     const k = Math.min(1, dt * 16);
     for (const n in this.ch.bones) {
@@ -82,6 +86,8 @@ export class HeroActor {
       _q.copy(b.quaternion); p.q.slerp(_q, k); b.quaternion.copy(p.q);
       p.p.lerp(b.position, k); b.position.copy(p.p);
     }
+    this.phK = (this.phK || 0) + ((ph ? 1 : 0) - (this.phK || 0)) * Math.min(1, dt * 9);   // v882: the right arm comes up to look at the phone (added on top of standing / walking / running)
+    if (this.phK > 0.01) for (const [n, x, y, z, o] of PHONE_ARM) { const b = this.ch.bones[n]; if (b) { _q.setFromEuler(_pe.set(x, y, z, o)); b.quaternion.slerp(_q, this.phK); } }
     { // knocked down, GTA V style: thrown (head over heels in the air), rolls along the ground, lies there, then gets back up
       const g = this.ch.group, stunned = st.stun > 0, air = stunned && !st.grounded, sp2 = st.speed || 0;
       const tg = st.stun > 0.75 ? 1 : 0; this.lie = (this.lie || 0) + (tg - (this.lie || 0)) * Math.min(1, dt * (tg ? 9 : 3.2));   // lies flat quickly, gets up slowly
