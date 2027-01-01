@@ -97,8 +97,25 @@ const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 // Snapshot-type messages are superseded by the next one, so a client with a clogged socket (slow phone / bad wifi) simply skips
 // them instead of building a growing queue (that queue was the "everything lags and players freeze" bug).
 const LOSSY = new Set(['s', 'an', 'q', 'tf', 'pd']);
+const GTA_LOSSY = new Set(['pc', 'fx']);   // v881: Punjabi GTA only: police positions and shot tracers are also out of date a moment later
+// v881 (Punjabi GTA): a mission picture that a clogged phone can skip (the next one replaces it); one that carries events is always sent
+const staleSnap = (msg) => (msg.t === 'm_th' || msg.t === 'm_sn' || (msg.t === 'm_zb' && !(msg.ev && msg.ev.length)));
+const GTA_HOLD_MS = 60000;   // v881: how long a dropped Punjabi GTA player's place is kept for him to come back
+const online = (q) => !q.ghost && q.ws.readyState === 1;
+// v881: a held place never keeps somebody else out: full room -> give up a held place (the same name first)
+function makeSeat(r, name) {
+  while (r && !r.combat && r.players.size >= capOf(r)) {
+    const held = [...r.players.values()].filter((q) => q.ghost); if (!held.length) return;
+    removePlayer(held.find((q) => q.name === name) || held[0]);
+  }
+}
+// v881: the same person came back as a new player (page reloaded): his old held place goes away
+function dropOwnGhost(p) {
+  const r = p.room; if (!r || r.combat || p.name === 'Player') return;
+  for (const q of [...r.players.values()]) if (q !== p && q.ghost && q.name === p.name) removePlayer(q);
+}
 function bcast(room, o, exceptId) {
-  const s = JSON.stringify(o), lossy = LOSSY.has(o.t);
+  const s = JSON.stringify(o), lossy = LOSSY.has(o.t) || (!room.combat && GTA_LOSSY.has(o.t));
   for (const p of room.players.values()) {
     if (p.id === exceptId || p.ws.readyState !== 1) continue;
     if (lossy && p.ws.bufferedAmount > 12000) continue;
@@ -177,12 +194,12 @@ function clearTimers(room) {
   room.timers = [];
 }
 // the missions of a room (the Mission Lobby): one hub per room, created when the first player uses it
-function hubOf(room) { if (!room.hub) room.hub = new MissionHub((msg) => missionEmit(room, msg), { getP: (id) => { const q = room.players.get(id); return q ? { x: q.x || 0, y: q.y || 0, z: q.z || 0, a: q.a | 0 } : null; } }); return room.hub; }
+function hubOf(room) { if (!room.hub) room.hub = new MissionHub((msg) => missionEmit(room, msg), { getP: (id) => { const q = room.players.get(id); return q && !(q.ghost && !room.combat) ? { x: q.x || 0, y: q.y || 0, z: q.z || 0, a: q.a | 0 } : null; } }); return room.hub; }
 // Mission messages go only to the players IN the mission (the others keep playing in the open city); lobby / idle messages go to everybody.
 // 'm_busy' tells everybody who is inside a running mission, so players inside and outside never see or touch each other (GTA Online style private instance).
 function missionEmit(room, msg) {
   const h = room.hub, mem = h && h.members && h.members.length ? h.members : null;
-  if (!mem || msg.t === 'm_lobby' || msg.t === 'm_idle') bcast(room, msg); else for (const id of mem) { const q = room.players.get(id); if (q) send(q.ws, msg); }
+  if (!mem || msg.t === 'm_lobby' || msg.t === 'm_idle') bcast(room, msg); else for (const id of mem) { const q = room.players.get(id); if (q && !(!room.combat && staleSnap(msg) && q.ws.bufferedAmount > 12000)) send(q.ws, msg); }
   if (msg.t === 'm_go' || (msg.t === 'm_end' && !msg.pass) || msg.t === 'm_idle' || (msg.t === 'm_end' && msg.pass)) { room.busyIds = msg.t === 'm_go' || (msg.t === 'm_end' && !msg.pass) ? [...(mem || [])] : []; sendBusy(room); }
 }
 // who is inside a mission right now, told to everybody (also to a player who joins later, and again every few seconds so a missed / stale list can never leave two players invisible to each other)
@@ -303,7 +320,7 @@ function removePlayer(p) {
   p.room = null;
   if (room.hub) room.hub.drop(p.id, pids(room));
   if (room.players.size === 0) { clearTimers(room); if (room.hub) room.hub.reset(); rooms.delete(room.code); return; }
-  if (room.hostId === p.id) room.hostId = room.players.values().next().value.id;
+  if (room.hostId === p.id) room.hostId = ((!room.combat && [...room.players.values()].find(online)) || room.players.values().next().value).id;
   bcast(room, { t: 'left', id: p.id });
   bcast(room, lobbyMsg(room)); sendBusy(room);
   if (room.combat && room.phase === 'race') { const q0 = [...room.players.values()].find((q) => q.cs || q.csSnap); try { evalWin(room, q0 ? (q0.cs || q0.csSnap).rd : curRd(room), false); } catch (e) { console.error('evalWin', e); } }   // v667: someone left a running Jang match: maybe the others are all finished now / one team is left
@@ -317,7 +334,7 @@ function joinRoom(p, room) {
   p.room = room;
   p.char = room.combat ? (Number.isInteger(p.char) && p.char >= 0 && p.char < CHARACTERS.length ? p.char : 0) : freeChar(room, p.char, p.id); if (!(p.skin >= 0 && p.skin < 11) || (p.skin < 4 && p.skin !== p.char)) p.skin = p.char;   // a GTA hero look belongs to its slot; the Jang soldiers (4..8) can sit in any slot
   if (p.skin >= 4 && !room.combat) { const used = new Set([...room.players.values()].filter((q) => q.id !== p.id).map((q) => q.skin)); if (used.has(p.skin)) { let k = 4; while (k < 11 && used.has(k)) k++; p.skin = k < 11 ? k : p.char; } }
-  room.players.set(p.id, p); if (room.combat) ghosts.set(p.id, p);   // v806: sessions of Jang team-up players (resume after a dropped connection)
+  room.players.set(p.id, p); ghosts.set(p.id, p);   // v806: sessions of players (resume after a dropped connection); v881: Punjabi GTA players too
   p.finished = false; p.finTime = 0; p.x = 0; p.y = 0; p.z = 0;
   send(p.ws, { t: 'joined', id: p.id, code: room.code, tok: p.tok }); sendBusy(room, p);
   bcast(room, lobbyMsg(room));
@@ -359,6 +376,14 @@ wss.on('connection', (ws, req) => {
         const old = g.ws; g.ws = ws; g.seen = Date.now(); p = g; ws.isAlive = true;   // from now on this connection IS the old player
         if (old && old !== ws) { try { old.terminate(); } catch { /* gone already */ } }
         send(ws, { t: 'resumed', id: g.id, code: g.room.code }); sendBusy(g.room, g);
+        if (!g.room.combat) {   // v881 (Punjabi GTA): give him back what he missed while away
+          const r = g.room, h = r.hub, host = r.players.get(r.hostId);
+          if (!host || !online(host)) r.hostId = g.id;
+          bcast(r, lobbyMsg(r));
+          if (r.cars && Object.keys(r.cars).length) send(ws, { t: 'cars', cars: r.cars });
+          const inIt = h && h.phase !== 'idle' && (h.members || []).includes(g.id);
+          if (g.wasInMission && !inIt) send(ws, { t: 'm_idle' }); else if (inIt && h.phase === 'run') send(ws, { t: 'm_run', round: h.round });
+        }
         console.log('resume ok', g.id, g.room.code); break;
       }
       case 'ping': send(ws, { t: 'pong', c: m.c, s: Date.now() }); break;
@@ -383,12 +408,13 @@ wss.on('connection', (ws, req) => {
         const want = roomKey(m.room);
         if (want && rooms.has(want) && !(room && room.code === want)) {   // v433: the name is taken: instead of a dead end the player simply JOINS that room (like a PUBG custom room code)
           const ex = rooms.get(want);
+          makeSeat(ex, cleanName(m.name));
           if (ex.combat && m.combat && mapOf(ex) !== mapReq(m)) return send(ws, { t: 'err', msg: mapMsg(ex) });
           if (matchLive(ex) && !m.spec) return send(ws, { t: 'err', msg: liveMsg, live: 1 });   // v716: the client offers SPECTATE ONLY
           if (!!ex.combat !== !!m.combat || ex.players.size >= capOf(ex)) return send(ws, { t: 'err', msg: ex.players.size >= capOf(ex) ? `Room ${want} is full.` : `A room named ${want} already exists. Choose another name.` });
           if (!m.force) { const hp = ex.players.get(ex.hostId); return send(ws, { t: 'err', msg: `A room named ${want} already exists. Join it, or create a new room with a different name.`, exists: 1, room: want, n: ex.players.size, cap: capOf(ex), host: hp ? cleanName(hp.name) : '' }); }   /* v724: the name is taken: NOTHING happens silently any more - the player is told and chooses JOIN that room or CREATE a new one (the client asks; JOIN sends 'join', a new name sends a new 'create') */
           if (room) removePlayer(p);
-          p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; p.spec = !!(m.spec && matchLive(ex)); joinRoom(p, ex); break;
+          p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; p.spec = !!(m.spec && matchLive(ex)); joinRoom(p, ex); dropOwnGhost(p); break;
         }
         if (room) removePlayer(p);
         p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom;
@@ -415,11 +441,12 @@ wss.on('connection', (ws, req) => {
             return send(ws, { t: 'err', msg: `The room is full (${MAX_PLAYERS} players max).` });
           }
         }
+        makeSeat(r, cleanName(m.name));
         if (r.players.size >= capOf(r)) return send(ws, { t: 'err', msg: `Room is full (${capOf(r)} players max).` });
         if (matchLive(r) && !m.spec) return send(ws, { t: 'err', msg: liveMsg, live: 1 });
         if (room) removePlayer(p);
         p.name = cleanName(m.name); p.char = m.char | 0; p.skin = m.skin | 0; p.zom = !!m.zom; p.spec = !!(m.spec && matchLive(r));
-        joinRoom(p, r);
+        joinRoom(p, r); dropOwnGhost(p);
         break;
       }
       case 'dbgkill': {   // test-only (PH_DEBUG=1 on a local server, never set in production): kill every bot / one team's droid
@@ -749,6 +776,11 @@ wss.on('connection', (ws, req) => {
     if (rm) console.log('ws close', p.id, 'code', code, 'room', rm.code, 'phase', rm.phase, 'combat', !!rm.combat);
     if (rm && rm.combat && rm.phase === 'race' && p.jtm !== undefined && !p.spec && !p.ghost) {   // v806: keep his place in a running match for 75 s so he can resume
       const gp = p; p.ghost = setTimeout(() => { gp.ghost = null; try { removePlayer(gp); } catch (e) { console.error('removePlayer', e); } }, 75000); return; }
+    if (rm && !rm.combat && (rm.phase === 'race' || rm.phase === 'countdown') && !p.spec && !p.ghost) {   // v881 (Punjabi GTA): a dropped connection is not a LEAVE (that sends 'leave'): keep the place, he comes back by himself
+      const gp = p; p.ghost = setTimeout(() => { gp.ghost = null; try { removePlayer(gp); } catch (e) { console.error('removePlayer', e); } }, GTA_HOLD_MS);
+      p.wasInMission = !!(rm.hub && rm.hub.phase !== 'idle' && (rm.hub.members || []).includes(p.id));
+      if (rm.hostId === p.id) { const next = [...rm.players.values()].find(online); if (next) { rm.hostId = next.id; bcast(rm, lobbyMsg(rm)); } }   // the world (people, traffic) must not freeze for the others
+      return; }
     removePlayer(p); } catch (e) { console.error('removePlayer', e); } });
   ws.on('error', () => {});
 });

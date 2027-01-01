@@ -3102,8 +3102,8 @@ async function ensureNet() {
   net.on('close', () => { crashEv('ws-close', (race ? (race.jang ? 'in a Jang match' : 'in a match') : app.screen) + ' code ' + (net.lastClose ? net.lastClose.code : '?')); voiceStop();
     /* v772 AUTO-REJOIN: an iPhone drops the connection whenever Safari goes to the background (sending the room code on WhatsApp...) and every server update drops everybody. While the player is only in the team / lobby screen the game now reconnects by itself and joins the SAME room again (8 tries) instead of throwing him to the main menu. */
     /* v806 RESUME IN A RUNNING MATCH: laptop sleep / Wi-Fi change / iPhone background / server update used to throw the player out of a running Jang match.  Now the server keeps his place 75 s; the game reconnects by itself (a new socket, same id + secret) and the match goes on. */
-    if (app.rejoining && race && race.jang) return;   // a retry socket dropped again: the reconnect loop below keeps going
-    if (race && race.jang && app.room && app.tok && app.myId != null && !app.rejoining) {
+    if (app.rejoining && race && (race.jang || race.multi)) return;   // a retry socket dropped again: the reconnect loop below keeps going
+    if (race && (race.jang || race.multi) && app.room && app.tok && app.myId != null && !app.rejoining) {   // v881: Punjabi GTA online too
       app.rejoining = true; app.resumeFail = false; const t0 = Date.now(), rc = race; gtoast('Connection lost - reconnecting...');
       (async () => { let ok = false;
         for (let i = 0; i < 14 && !ok && !app.resumeFail && race === rc; i++) {
@@ -3187,6 +3187,7 @@ function onLobby(m) {
   { const tm = new Map(); for (const t of (m.teams || [])) for (const id of (t.ids || [])) tm.set(id, t.id); for (const q of m.players) q.team = tm.has(q.id) ? tm.get(q.id) : null; }   /* v664 VOICE FIX: the lobby message lists the teams separately and the players carry no team, so voiceMates() thought everybody was ONE group while the server (v429) only relays voice inside a group: as soon as a team was made the connect messages between different groups were thrown away, the connections stayed stuck on 'new' and nobody heard anybody. Every player now carries his team id (null = main lobby). */
   voiceSync();
   if (race && race.multi) { // someone joined / left mid-session: just refresh the room data
+    if (app.resumedAt && Date.now() - app.resumedAt < 3000) for (const id of [...race.remotes.keys()]) if (!m.players.some((q) => q.id === id)) race.removeRemote(id);   // v881: back after a drop: who left meanwhile
     for (const p of m.players) if (p.id !== app.myId && !race.remotes.has(p.id) && (m.phase === 'race' || m.phase === 'countdown')) race.addRemote(p);
     if (m.phase === 'lobby' && app.screen !== 'lobby') { race.destroy(); race = null; exitLock(); renderLobby(); show('lobby'); A.startMusic(99); }
     else if (app.screen === 'results') { const host = m.hostId === app.myId; if (app.resMode === 'multi') { $('b-res-next').textContent = host ? 'BACK TO LOBBY' : 'WAITING FOR HOST...'; $('b-res-next').disabled = !host; } }
