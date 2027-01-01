@@ -7,13 +7,20 @@ export const fmtMatch = (s) => {
   return (h ? h + ':' : '') + p(m) + ':' + p(x);
 };
 
+// v883: the city's own clock (daynight.js: the same sky for everybody) as a 12-hour time: 9:40 PM
+export const fmtClock = (hour) => { const t = ((Math.floor((hour || 0) * 60) % 1440) + 1440) % 1440, h = Math.floor(t / 60); return (h % 12 || 12) + ':' + String(t % 60).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+// what a phone shows: 'clock|match time'
+export const phoneText = (race) => fmtClock(race.dn ? race.dn.hour : 12) + '|' + fmtMatch(race.levelTime);
+
 // ---- the phone in the character's hand
 function draw(P, text) {
   const g = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height;
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#2563eb'); bg.addColorStop(1, '#0b1230'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '700 ' + (text.length > 5 ? 30 : 44) + 'px system-ui, sans-serif'; g.fillText(text, W / 2, H * 0.4);
-  g.font = '700 15px system-ui, sans-serif'; g.fillText('MATCH TIME', W / 2, H * 0.57);
+  const [clock, match] = text.split('|'), [hm, ap] = clock.split(' ');
+  g.font = '700 44px system-ui, sans-serif'; g.fillText(hm, W / 2, H * 0.32);
+  g.font = '700 26px system-ui, sans-serif'; g.fillText(ap, W / 2, H * 0.46);
+  g.font = '700 14px system-ui, sans-serif'; g.fillText('MATCH ' + match, W / 2, H * 0.7);
   P.tex.needsUpdate = true; P.text = text;
 }
 export function ensurePhone(ch, text) {
@@ -41,7 +48,10 @@ body.vc-on #b-phone{margin-left:96px}
 #gphone{position:fixed;z-index:44;top:50%;left:calc(50% + 70px);transform:translateY(-50%);height:min(56vh,270px);aspect-ratio:9/17;box-sizing:border-box;padding:7px;border-radius:24px;background:#111319;border:2px solid #4a5160;box-shadow:0 10px 30px rgba(0,0,0,.55);pointer-events:auto;font-family:system-ui,sans-serif}
 #gphone .scr{position:relative;width:100%;height:100%;border-radius:17px;background:linear-gradient(#2563eb,#0b1230);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;overflow:hidden}
 #gphone .notch{position:absolute;top:6px;width:34%;height:9px;border-radius:9px;background:#111319}
-#gphone b{font-size:min(9vh,42px);font-variant-numeric:tabular-nums;line-height:1.1}
+#gphone b{font-size:min(9vh,38px);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+#gphone b u{text-decoration:none}
+#gphone b i{font-style:normal;font-size:.48em;margin-left:3px}
+#gphone span{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:10px}
 #gphone small{font-size:11px;font-weight:700;letter-spacing:1px;opacity:.85}
 #gphone em{font-style:normal;font-size:12px;font-weight:700;position:absolute;bottom:12px;opacity:.9;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #gphone button{position:absolute;top:18px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.4);color:#fff;font:700 14px system-ui;cursor:pointer;touch-action:none}
@@ -60,12 +70,13 @@ export class PhoneHud {
     if (!on) { if (this.panel) this.panel.remove(); this.panel = null; return; }
     if (this.panel) return;
     const d = this.panel = document.createElement('div'); d.id = 'gphone';
-    d.innerHTML = '<div class="scr"><div class="notch"></div><b></b><small>MATCH TIME</small><em></em><button aria-label="Put phone away">&#10005;</button></div>';
-    d.querySelector('em').textContent = name || ''; d.querySelector('b').textContent = this.text;
+    d.innerHTML = '<div class="scr"><div class="notch"></div><b><u></u><i></i></b><span></span><small>MATCH TIME</small><em></em><button aria-label="Put phone away">&#10005;</button></div>';
+    d.querySelector('em').textContent = name || ''; this.paint(d);
     d.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target.tagName === 'BUTTON') { e.preventDefault(); this.onToggle(); } });
     document.body.appendChild(d);
   }
-  time(text) { if (text === this.text) return; this.text = text; if (this.panel) this.panel.querySelector('b').textContent = text; }
+  paint(d) { const [clock = '', match = ''] = this.text.split('|'), [hm = '', ap = ''] = clock.split(' '); d.querySelector('u').textContent = hm; d.querySelector('i').textContent = ap; d.querySelector('span').textContent = match; }
+  time(text) { if (text === this.text) return; this.text = text; if (this.panel) this.paint(this.panel); }
   visible(v) { this.btn.style.display = v ? '' : 'none'; }
   dispose() { this.show(false); this.btn.remove(); }
 }

@@ -1,6 +1,6 @@
 // Parkour Haris - main: renderer, menus, lobby, race session, HUD, input, networking glue.
 import { initCrashLog, crashEv } from './crashlog.js';
-import { PhoneHud, fmtMatch } from './gtaphone.js';
+import { PhoneHud, phoneText } from './gtaphone.js';
 import './keybinds.js';   // v632: rebindable keys (capture-phase layer in front of the game's key handlers)
 import { FireSmokeFX } from './fire.js';
 import { potatoize } from './potato.js';
@@ -416,7 +416,7 @@ class Remote {
     this.sw = (this.flags & 16) ? Math.min(1, (this.sw || 0.001) + dt / 0.42) : 0;
     const WR = race && race.world, swimming = !!(WR && WR.terrain && WR.seaSwim && !(this.flags & (256 | PAX)) && this.y < WR.waterY + 0.1 && WR.terrain(this.x, this.z) < WR.waterY - 0.3);
     if (this.nadeA) { const nd = NADE_DUR[this.nadeToss | 0] || 1.12, el = (performance.now() - this.nadeA) / 1000; this.nadeT = el / nd; if (this.nadeHd) { const hf = NADE_HOLDF[this.nadeToss | 0] ?? 0.55; if (this.nadeT >= hf && el < 180) this.nadeT = hf; else this.nadeHd = false; } if (this.nadeT >= 1 || (this.flags & (2 | 256 | PAX))) { this.nadeA = 0; this.nadeT = 0; this.nadeHd = false; } }   // somebody else is throwing a grenade (started by his 'gr' message)
-    this.model.update(dt, { swim: swimming, speed: this.speed, grounded: swimming ? true : grounded, vy: this.vy, stun: this.flags & 2 ? 1 : 0, dive: this.flags & 4 ? 1 : 0, celebrate: !!(this.flags & 8), seated: !!(this.flags & (256 | PAX)), pax: !!(this.flags & PAX), bike: !!(this.onBike && (this.flags & (256 | PAX))), swing: this.sw, shield: !!(this.flags & 32), leader: !!this.leader, mega: !!(this.flags & 128), landed, crouch: !!(this.flags & 2097152), prone: !!(this.flags & 16777216), kick: !!(this.flags & 4194304), weapon: (this.flags & (256 | PAX | USEFLAG)) || (this.nadeA && this.nadeT >= (this.nadeToss ? 0.75 : 0.64)) || ((this.w & 8) && !(this.flags & (256 | PAX))) ? null : wnameOf(this.w), pour: !!(this.w & 8) && !(this.flags & (256 | PAX)), nade: this.nadeA ? this.nadeT : 0, nadeToss: this.nadeToss | 0, gesture: (this.flags & USEFLAG) ? 'phone' : undefined, heal: (this.flags & USEFLAG) ? ((this.w >> 5) & 3) : 0, aiming: !!(this.w & 4) && !(this.flags & (256 | PAX)), punch: (this.flags & 8388608) ? (this.pn = Math.min(0.95, (this.pn || 0.001) + dt / (!(this.flags & 4194304) && (this.w & 3) === 1 ? 0.85 : 0.62))) : (this.pn = 0), ...((this.w & 128) && race ? { phone: fmtMatch(race.levelTime), weapon: null, aiming: false, shooting: false } : null) });
+    this.model.update(dt, { swim: swimming, speed: this.speed, grounded: swimming ? true : grounded, vy: this.vy, stun: this.flags & 2 ? 1 : 0, dive: this.flags & 4 ? 1 : 0, celebrate: !!(this.flags & 8), seated: !!(this.flags & (256 | PAX)), pax: !!(this.flags & PAX), bike: !!(this.onBike && (this.flags & (256 | PAX))), swing: this.sw, shield: !!(this.flags & 32), leader: !!this.leader, mega: !!(this.flags & 128), landed, crouch: !!(this.flags & 2097152), prone: !!(this.flags & 16777216), kick: !!(this.flags & 4194304), weapon: (this.flags & (256 | PAX | USEFLAG)) || (this.nadeA && this.nadeT >= (this.nadeToss ? 0.75 : 0.64)) || ((this.w & 8) && !(this.flags & (256 | PAX))) ? null : wnameOf(this.w), pour: !!(this.w & 8) && !(this.flags & (256 | PAX)), nade: this.nadeA ? this.nadeT : 0, nadeToss: this.nadeToss | 0, gesture: (this.flags & USEFLAG) ? 'phone' : undefined, heal: (this.flags & USEFLAG) ? ((this.w >> 5) & 3) : 0, aiming: !!(this.w & 4) && !(this.flags & (256 | PAX)), punch: (this.flags & 8388608) ? (this.pn = Math.min(0.95, (this.pn || 0.001) + dt / (!(this.flags & 4194304) && (this.w & 3) === 1 ? 0.85 : 0.62))) : (this.pn = 0), ...((this.w & 128) && race ? { phone: phoneText(race), weapon: null, aiming: false, shooting: false } : null) });
   }
   dispose(scene) { scene.remove(this.model.group); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } this.model.dispose(); }
 }
@@ -1507,13 +1507,13 @@ class Race {
   // v882: the mobile phone (Punjabi GTA only): U or the round button takes it out; shooting, punching, aiming, reloading or being hit puts it away
   phoneToggle() { if (this.jang || this.over || this.downed || !this.meta.city) return; this.phoneOn = !this.phoneOn; if (this.phone) this.phone.show(this.phoneOn, app.name); A.sfx.click(); }
   phoneAway() { if (!this.phoneOn) return; this.phoneOn = false; if (this.phone) this.phone.show(false); }
-  phoneAnim() { return this.phoneOn ? { phone: fmtMatch(this.levelTime), weapon: null, aiming: false, shooting: false } : null; }
+  phoneAnim() { return this.phoneOn ? { phone: phoneText(this), weapon: null, aiming: false, shooting: false } : null; }
   phoneTick() {
     if (this.jang || !this.meta.city) return;
     if (!this.phone) this.phone = new PhoneHud(() => this.phoneToggle());
     const b = this.me && this.me.body;
     if (this.phoneOn && (this.over || this.downed || this.punchT > 0 || this.swingT > 0 || this.aiming || this.aimOn || this.reloadT > 0 || (b && b.stun > 0))) this.phoneAway();
-    this.phone.visible(!this.over); this.phone.time(fmtMatch(this.levelTime));
+    this.phone.visible(!this.over); this.phone.time(phoneText(this));
   }
   pouring() { const cs = this.mission && this.mission.cs; return !!(cs && cs.oil && cs.oil.pr && !this.drive); }   // v706: pouring petrol (the can is in the hand, the gun is put away)
   healing() { const cs = this.mission && this.mission.cs; return !!(cs && ((cs.using && !cs.using.pz) || cs.reviving) && !this.drive); }   // v515: a heal that is PAUSED (you ran / fired) is not 'healing' - you move and shoot normally
